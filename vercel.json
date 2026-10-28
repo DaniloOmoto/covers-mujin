@@ -17,6 +17,10 @@
     {
       "source": "/musica/:key",
       "destination": "/api/meta?type=song&key=:key"
+    },
+    {
+      "source": "/live/:date",
+      "destination": "/api/meta?type=live&date=:date"
     }
   ]
 }

@@ -1049,6 +1049,81 @@ body.can-edit .ro-only { display: none !important; }
 @media (max-width: 560px) { #to-top { padding: 12px; } #to-top span { display: none; } }
 @media (prefers-reduced-motion: reduce) { #to-top { animation: none; } }
 #toast:not([hidden]) ~ #to-top { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+
+/* share window for episode, song and live cards */
+.sc-back { position: fixed; inset: 0; z-index: 70; background: rgba(10,12,15,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.sc-box { width: min(760px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+.sc-box .hint { margin: 0; overflow-wrap: anywhere; }
+html.sc-open { overflow: hidden; }
+.ep-card-btn { appearance: none; border: 0; background: none; padding: 0; font: inherit; font-size: 12px; cursor: pointer; }
+.mv-card { font-size: inherit; color: var(--accent); font-weight: 600; }
+
+/* ---------- watching now ---------- */
+.w-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; margin-right: 7px; box-shadow: 0 0 0 0 rgba(239,68,68,.5); animation: wPulse 1.8s infinite; vertical-align: 1px; }
+@keyframes wPulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,.5); } 70% { box-shadow: 0 0 0 7px rgba(239,68,68,0); } 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); } }
+@media (prefers-reduced-motion: reduce) { .w-dot { animation: none; } }
+.watch { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; border-color: color-mix(in srgb, #ef4444 35%, var(--line)); }
+.watch-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.watch-head h2 { margin: 0; font-size: 17px; display: flex; align-items: center; }
+.watch-head .a-card-x { margin-left: auto; }
+.watch-meta { display: grid; grid-template-columns: 110px minmax(0, 1fr) 170px; gap: 10px; }
+.watch-add.cover-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto auto auto; gap: 10px; align-items: end; padding: 12px; border-radius: 12px; background: var(--track); border: 0; }
+.watch-add .check { padding-bottom: 9px; white-space: nowrap; }
+.watch-add input[type="text"] { font-size: 16px; }
+.w-add-btn { height: 40px; }
+.w-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.w-chips .hint { width: 100%; }
+.w-chip { cursor: pointer; font: inherit; font-size: 12.5px; }
+.w-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.w-list li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.w-list li.ft { margin-left: 26px; border-style: dashed; }
+.w-n { font-family: var(--f-mono); font-size: 12px; color: var(--muted); text-align: right; }
+.w-t { display: flex; flex-direction: column; min-width: 0; }
+.w-t b { overflow-wrap: anywhere; }
+.w-t small { color: var(--muted); }
+.w-acts { display: flex; gap: 2px; }
+.w-empty { margin: 0; }
+.watch-foot { display: flex; align-items: center; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.watch-foot .err { margin-right: auto; }
+.w-warn { margin: 0; }
+@media (max-width: 720px) {
+  .watch-meta { grid-template-columns: 90px minmax(0, 1fr); }
+  .watch-meta .field:last-child { grid-column: 1 / -1; }
+  .watch-add.cover-row { grid-template-columns: 1fr 1fr; }
+  .watch-add .field { grid-column: 1 / -1; }
+  .w-add-btn { grid-column: 1 / -1; height: 46px; font-size: 15px; }
+}
+
+/* ---------- guest page ---------- */
+.gp-ep { font-size: 14px; margin: 12px 0 6px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.gp-ep:first-of-type { margin-top: 0; }
+.gp-sim { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.gp-sim li { display: flex; flex-direction: column; gap: 2px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+.gp-sim a { color: var(--ink); text-decoration: none; }
+.gp-sim a:hover b { color: var(--accent); }
+.gp-h2 { margin: 16px 0 6px; font-size: 15px; }
+.gp-arts { line-height: 1.8; margin: 0; }
+.a-stats dd.small { font-size: 18px; }
+
+/* ---------- data review ---------- */
+.rv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rv-head { appearance: none; width: 100%; display: flex; gap: 12px; align-items: flex-start; text-align: left; font: inherit; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; cursor: pointer; }
+.rv-head:hover:not([disabled]) { background: var(--hover); }
+.rv-head[disabled] { cursor: default; opacity: .7; }
+.rv-n { min-width: 30px; height: 24px; padding: 0 7px; border-radius: 99px; background: var(--amber-soft); color: var(--amber); font-weight: 700; font-size: 12.5px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.rv-list li.ok .rv-n { background: var(--track); color: var(--muted); }
+.rv-t { display: flex; flex-direction: column; min-width: 0; }
+.rv-t small { color: var(--muted); font-size: 12px; }
+.rv-body { padding: 8px 12px 4px 54px; font-size: 13px; }
+.rv-body ul { margin: 0; padding-left: 16px; display: grid; gap: 3px; }
+.rv-body p { margin: 6px 0 0; }
+@media (max-width: 560px) { .rv-body { padding-left: 14px; } }
+@media (max-width: 720px) {
+  .watch-add.cover-row { padding: 12px; border-bottom: 0; row-gap: 10px; }
+  .watch-add.cover-row > .field, .watch-add.cover-row > .w-add-btn { grid-column: 1 / -1; }
+  .watch-add.cover-row > .check { grid-column: auto; padding-bottom: 0; }
+}
+.gp-ep a { color: var(--accent); text-decoration: none; font-family: var(--f-mono); } .gp-ep a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -1112,6 +1187,7 @@ body.can-edit .ro-only { display: none !important; }
         <div class="section-head">
           <h1>Episódios</h1><span class="pill" id="e-count"></span>
           <span class="spacer"></span>
+          <button class="btn needs-edit" id="e-watch-btn" type="button" data-act="watch-start"><span class="w-dot" aria-hidden="true"></span>Assistindo agora</button>
           <button class="btn primary needs-edit" id="e-new" type="button" data-act="new">+ Novo episódio</button>
         </div>
         <div class="toolbar">
@@ -1125,7 +1201,7 @@ body.can-edit .ro-only { display: none !important; }
             <option value="guest-desc">Convidado (Z–A)</option>
           </select>
         </div>
-        <div id="e-marathon"></div>
+        <div id="e-watch"></div><div id="e-marathon"></div>
         <div id="e-form-slot"></div>
         <div id="e-body" class="ep-list"></div>
       </section>
@@ -1164,10 +1240,15 @@ body.can-edit .ro-only { display: none !important; }
         <div class="section-head"><a class="btn sm ghost back" href="#ranking">← Ranking</a></div>
         <div id="a-body"></div>
       </section>
+      <section id="v-convidado" class="view" hidden>
+        <div class="section-head"><a class="btn sm ghost back" href="#episodios">← Episódios</a></div>
+        <div id="gp-body"></div>
+      </section>
 
       <section id="v-planilha" class="view" hidden>
         <div class="section-head"><h1>Planilha</h1></div>
         <div class="panels">
+          <div class="panel wide needs-edit review" id="review-panel" hidden></div>
           <div class="panel">
             <h2>Importar planilha</h2>
             <p class="hint">Aceita .xlsx, .xls ou .csv no formato da sua planilha. Células mescladas são entendidas: data, episódio e música valem para as linhas abaixo.</p>
@@ -1591,6 +1672,9 @@ function render() {
   renderGroups();
   renderDups();
   if (!$("#v-artista").hidden) renderArtist();
+  if (typeof renderWatch === "function") { if (state.watch && !state.watchHidden && !$("#e-watch").innerHTML) renderWatch(); }
+  if (typeof renderGuest === "function" && !$("#v-convidado").hidden) renderGuest();
+  if (typeof renderReview === "function" && !$("#v-planilha").hidden) renderReview();
   if (!$("#v-conexoes").hidden) renderConnections();
   hydrateArt();
 }
@@ -1624,7 +1708,7 @@ function periodEpisodes() {
 // The most recent live: every episode watched on the latest live date (or the last one entered).
 function lastLive(eps) {
   const dates = eps.map((e) => e.liveDate).filter(Boolean).sort();
-  if (dates.length) { const d = dates[dates.length - 1]; return { label: "da live de " + fmtDate(d), ids: new Set(eps.filter((e) => e.liveDate === d).map((e) => e.id)) }; }
+  if (dates.length) { const d = dates[dates.length - 1]; return { label: "da live de " + fmtDate(d), date: d, ids: new Set(eps.filter((e) => e.liveDate === d).map((e) => e.id)) }; }
   const last = eps.reduce((m, e) => (!m || (e.seq || 0) > (m.seq || 0) ? e : m), null);
   return last ? { label: "do último episódio", ids: new Set([last.id]) } : null;
 }
@@ -1709,7 +1793,7 @@ function detailHtml(r, rows) {
     const s = r.x;
     html += `<ul>${s.items.map((it) => `<li><span class="ep">${esc(epLabel(it.ep))}</span><span>${esc(it.ep.guest || "Sem convidado")}</span><span class="hint">· ${fmtDate(it.ep.videoDate)}</span></li>`).join("")}</ul>`;
     if (s.titles.size > 1) html += `<p class="alias">Grafias somadas: ${[...s.titles.keys()].map(esc).join(", ")}</p>`;
-    html += `<p class="to-page"><a class="btn sm" href="${esc(artistHref(s.artist))}">Abrir a página de ${esc(s.artist)} →</a> <span class="song-links"><a href="https://open.spotify.com/search/${encodeURIComponent(s.artist + " " + s.title)}" target="_blank" rel="noopener noreferrer">Spotify</a><a href="https://music.apple.com/search?term=${encodeURIComponent(s.artist + " " + s.title)}" target="_blank" rel="noopener noreferrer">Apple Music</a></span></p>`;
+    html += `<p class="to-page"><a class="btn sm" href="${esc(artistHref(s.artist))}">Abrir a página de ${esc(s.artist)} →</a>${typeof openShareCard === "function" ? ` <button class="btn sm ghost" type="button" data-share="song" data-artist="${esc(s.artist)}" data-title="${esc(s.title)}" data-n="${s.count}">Gerar card</button>` : ""} <span class="song-links"><a href="https://open.spotify.com/search/${encodeURIComponent(s.artist + " " + s.title)}" target="_blank" rel="noopener noreferrer">Spotify</a><a href="https://music.apple.com/search?term=${encodeURIComponent(s.artist + " " + s.title)}" target="_blank" rel="noopener noreferrer">Apple Music</a></span></p>`;
     html += pickerHtml({ type: "song", name: s.title, artist: s.artist });
   }
   return html + `</div>`;
@@ -1775,7 +1859,7 @@ function renderRanking(artists) {
   const dups = state.canEdit ? (artistsKind ? dupCandidates().length : titlePairs().length) : 0;
   let html = dups ? `<p class="notice dup-note">${dups === 1 ? "1 par de" : dups + " pares de"} ${artistsKind ? "nomes de artistas" : "títulos de músicas"} parece${dups === 1 ? "" : "m"} ser ${artistsKind ? "do mesmo artista" : "a mesma música"} e pode${dups === 1 ? "" : "m"} estar dividindo covers. <a href="#planilha" data-act="go-dups">Revisar</a></p>` : "";
   html += `<div class="table-tools">
-    <p class="mv-note">${live && rows[0] && rows[0].move !== undefined ? `+/− mostra a variação de posição desde a entrada ${esc(live.label)}.` : ""}</p>
+    <p class="mv-note">${live && rows[0] && rows[0].move !== undefined ? `+/− mostra a variação de posição desde a entrada ${esc(live.label)}.` : ""}${live && live.date && typeof openShareCard === "function" ? ` <button class="linkish mv-card" type="button" data-share="live" data-date="${esc(live.date)}">Card da live</button>` : ""}</p>
     <div class="tt-right">
       <label class="tt-sort">Ordenar <select id="r-sort" aria-label="Ordenar ranking">${sortOpts.map(([v, l]) => `<option value="${v}"${state.rSort === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
       <span class="tt-label">Exibir</span>${modeSeg}
@@ -1835,7 +1919,7 @@ function renderEpisodes(eps) {
     return `<article class="ep-card" id="epc-${esc(e.id)}">
       <div class="ep-head">
         <div class="ep-who">${e.guest ? avatarHtml({ type: "guest", name: e.guest, label: e.guest }) : ""}<div class="ep-title"><span class="epn">${esc(epLabel(e))}</span><h3>${typeof guestLinksHtml === "function" ? guestLinksHtml(e) : esc(e.guest || "Sem convidado")}</h3>
-          <div class="ep-meta"><span>Live ${fmtDate(e.liveDate)}</span><span>Vídeo ${fmtDate(e.videoDate)}</span><span>${plural(n, "música", "músicas")}</span>${e.num != null ? `<a class="ep-watch" href="https://www.youtube.com/results?search_query=${encodeURIComponent("리무진서비스 EP." + e.num)}" target="_blank" rel="noopener noreferrer" aria-label="Procurar o ${esc(epLabel(e))} no YouTube">▶ YouTube</a>` : ""}</div></div></div>
+          <div class="ep-meta"><span>Live ${fmtDate(e.liveDate)}</span><span>Vídeo ${fmtDate(e.videoDate)}</span><span>${plural(n, "música", "músicas")}</span>${e.num != null ? `<a class="ep-watch" href="https://www.youtube.com/results?search_query=${encodeURIComponent("리무진서비스 EP." + e.num)}" target="_blank" rel="noopener noreferrer" aria-label="Procurar o ${esc(epLabel(e))} no YouTube">▶ YouTube</a>` : ""}${typeof openShareCard === "function" && n ? `<button class="ep-watch ep-card-btn" type="button" data-share="episode" data-id="${esc(e.id)}" aria-label="Card do ${esc(epLabel(e))} para compartilhar">▣ Card</button>` : ""}</div></div></div>
         <div class="ep-actions needs-edit"><button class="btn sm" type="button" data-act="edit" data-id="${esc(e.id)}">Editar</button><button class="btn sm ghost" type="button" data-act="del" data-id="${esc(e.id)}">Excluir</button></div>
       </div>${del}
       <ul class="ep-covers">${perfs.map((p) => `<li><span class="song">${esc(p.song || "(sem título)")} ${p.main.intl ? '<span class="chip">INTL</span>' : ""}</span><span class="who">${artistLink(p.main.artist)}${p.feats.length ? ` <span class="ft-word">feat.</span> ${p.feats.map((f) => artistLink(f.artist)).join(", ")}` : ""}</span></li>`).join("")}</ul>
@@ -1862,7 +1946,7 @@ function readForm() {
   const ed = state.editing; if (!ed) return;
   ed.num = $("#f-num").value; ed.guest = $("#f-guest").value; ed.liveDate = $("#f-live").value; ed.videoDate = $("#f-video").value;
   let song = null;
-  ed.covers = [...document.querySelectorAll(".cover-row")].map((row) => {
+  ed.covers = [...document.querySelectorAll("#cover-rows .cover-row")].map((row) => {
     const feat = row.classList.contains("feat");
     const c = { artist: $(".c-artist", row).value, intl: $(".c-intl", row).checked, feat };
     if (feat) { c.song = song == null ? "" : song; c.orphan = song == null; }
@@ -1915,7 +1999,7 @@ function coverRowHtml(c) {
     <span class="row-actions"><button class="icon-btn mv" type="button" data-act="row-up" aria-label="Subir música" title="Subir (Alt+↑)">↑</button><button class="icon-btn mv" type="button" data-act="row-down" aria-label="Descer música" title="Descer (Alt+↓)">↓</button><button class="btn sm ghost" type="button" data-act="add-feat">+ feat</button><button class="icon-btn" type="button" data-act="rm-row" aria-label="Remover música">×</button></span>
   </div>`;
 }
-function renumberRows() { let n = 0; document.querySelectorAll(".cover-row:not(.feat) .idx").forEach((el) => (el.textContent = ++n)); }
+function renumberRows() { let n = 0; document.querySelectorAll("#cover-rows .cover-row:not(.feat) .idx").forEach((el) => (el.textContent = ++n)); }
 function closeForm() { state.editing = null; const slot = $("#e-form-slot"); slot.dataset.open = ""; render(); }
 async function saveForm(next) {
   readForm();
@@ -4707,7 +4791,7 @@ function marathonHtml() {
   const skipTxt = skipped.length ? ` · ${plural(skipped.length, "recap/especial não conta", "recaps/especiais não contam")}` : "";
   return `<details class="panel mara"${open ? " open" : ""}><summary><b>Guia de maratona</b> <span class="hint">${seen} de ${counted} episódios vistos (${pct}%)${missing.length ? ` · faltam ${missing.length}` : " · tudo visto!"}${skipTxt}</span></summary>
     <div class="mara-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
-    ${missing.length ? `<p class="mara-next">Próximo a assistir: <button class="btn sm" type="button" data-act="mara-ep" data-n="${missing[0]}">Ep. ${missing[0]}</button>
+    ${missing.length ? `<p class="mara-next">Próximo a assistir: <button class="btn sm" type="button" data-act="mara-ep" data-n="${missing[0]}">Ep. ${missing[0]}</button>${state.canEdit && typeof startWatch === "function" ? `<button class="btn sm primary" type="button" data-act="watch-start" data-n="${missing[0]}"><span class="w-dot" aria-hidden="true"></span>Assistir agora</button>` : ""}
       <span class="hint">Faltam: ${ranges.slice(0, 8).map(([a, b]) => (a === b ? `Ep. ${a}` : `Ep. ${a}–${b}`)).join(", ")}${ranges.length > 8 ? ` e mais ${ranges.length - 8} trechos` : ""}</span></p>` : ""}
     <div class="mara-grid" role="list" aria-label="Episódios de 1 a ${total}: vistos, que faltam e que não contam">${blocks.map(([a, b]) => `<div class="mara-row"><span class="mara-lbl">${a}–${b}</span><div class="mara-cells">${Array.from({ length: b - a + 1 }, (_, i) => {
       const n = a + i, e = have.get(n), sk = !e && skip.has(n);
@@ -4851,6 +4935,7 @@ function guestMenu(btn) {
   const n = allEpisodes().filter((e) => guestUnits(e, "guest").some((u) => u.key === key)).length;
   m.innerHTML = `<p class="g-menu-h">${esc(name)}</p>
     <button type="button" role="menuitem" data-act="g-eps" data-key="${esc(key)}" data-name="${esc(name)}">Ver só os episódios de ${esc(name)} <small>${plural(n, "episódio", "episódios")}</small></button>
+    ${typeof renderGuest === "function" ? `<button type="button" role="menuitem" data-act="g-page" data-key="${esc(key)}">Página de ${esc(name)}</button>` : ""}
     <button type="button" role="menuitem" data-act="x-go" data-v="${esc(key)}">Resumo em Conexões (Explorador)</button>`;
   m.hidden = false;
   const r = btn.getBoundingClientRect(), w = Math.min(280, window.innerWidth - 16);
@@ -4866,6 +4951,7 @@ document.addEventListener("click", (ev) => {
   const it = ev.target.closest && ev.target.closest("#guest-menu [data-act]");
   if (it) {
     closeGuestMenu();
+    if (it.dataset.act === "g-page") { location.hash = "convidado/" + encodeURIComponent(it.dataset.key); ev.stopPropagation(); return; }
     if (it.dataset.act === "g-eps") { state.eUnit = it.dataset.key; state.eUnitName = it.dataset.name; switchView("episodios"); render(); window.scrollTo && window.scrollTo(0, 0); }
     else { state.xUnit = it.dataset.v; state.xSel = ""; state.xFind = null; state.cView = "explore"; switchView("conexoes"); window.scrollTo && window.scrollTo(0, 0); }
     ev.stopPropagation(); return;
@@ -4925,12 +5011,25 @@ document.addEventListener("error", (ev) => {
     if (m) m.textContent = "Não foi possível gerar o card agora. Tente de novo em instantes.";
   }
 }, true);
+const slugOf = (s) => normText(s).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60) || "card";
+async function fetchCard(url, base) {
+  const r = await fetch(url); if (!r.ok) throw new Error("card " + r.status);
+  return new File([await r.blob()], `card-${slugOf(base)}.png`, { type: "image/png" });
+}
 async function cardFile(name) {
   const a = aggregateArtists().find((x) => x.name === name) || { name, main: 0, feat: 0 };
-  const r = await fetch(cardUrl(a)); if (!r.ok) throw new Error("card " + r.status);
-  const blob = await r.blob();
-  const slug = normText(name).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "artista";
-  return new File([blob], `card-${slug}.png`, { type: "image/png" });
+  return fetchCard(cardUrl(a), name);
+}
+// download, share (the image itself when the device can) or copy the link
+async function deliverCard(act, file, title, link) {
+  if (act === "share" && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title, text: link });
+  else if (act === "share" && navigator.share) await navigator.share({ title, url: link });
+  else if (act === "share") toast((await copyText(link)) ? "Este navegador não compartilha arquivos: o link foi copiado." : "Não foi possível compartilhar.");
+  else {
+    const url = URL.createObjectURL(file), el = document.createElement("a");
+    el.href = url; el.download = file.name; document.body.appendChild(el); el.click(); el.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
 }
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {
@@ -4948,20 +5047,8 @@ document.addEventListener("click", async (ev) => {
   }
   if (act === "card-link") { toast((await copyText(cardLink(name))) ? "Link copiado. Ao colar, aparece o card como prévia." : "Não foi possível copiar o link."); return; }
   b.disabled = true;
-  try {
-    const file = await cardFile(name);
-    if (act === "card-share" && navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: `${name} · Covers no Mujin`, text: cardLink(name) });
-    } else if (act === "card-share" && navigator.share) {
-      await navigator.share({ title: `${name} · Covers no Mujin`, url: cardLink(name) });
-    } else if (act === "card-share") {
-      toast((await copyText(cardLink(name))) ? "Este navegador não compartilha arquivos: o link foi copiado." : "Não foi possível compartilhar.");
-    } else {
-      const url = URL.createObjectURL(file), link = document.createElement("a");
-      link.href = url; link.download = file.name; document.body.appendChild(link); link.click(); link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    }
-  } catch (e) { if (e && e.name !== "AbortError") toast("Não foi possível gerar o card agora."); }
+  try { await deliverCard(act === "card-share" ? "share" : "download", await cardFile(name), `${name} · Covers no Mujin`, cardLink(name)); }
+  catch (e) { if (e && e.name !== "AbortError") toast("Não foi possível gerar o card agora."); }
   b.disabled = false;
 });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && state.cardFor && $("#a-card")) { state.cardFor = null; renderArtist(); hydrateArt(); } });
@@ -4989,17 +5076,405 @@ toTop.addEventListener("click", () => {
   if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
 });
 
+// ---------------------------------------------------------------- share cards for episodes, songs and lives (a small window)
+function shareTarget(b) {
+  const k = b.dataset.share;
+  if (k === "episode") {
+    const ep = state.eps.get(b.dataset.id); if (!ep) return null;
+    return { title: `${epLabel(ep)}${ep.guest ? " · " + ep.guest : ""}`, img: "/api/og?" + new URLSearchParams({ type: "episode", id: ep.id, v: String((ep.covers || []).length) }), link: location.origin + "/episodio/" + encodeURIComponent(ep.id), base: epLabel(ep) + " " + (ep.guest || "") };
+  }
+  if (k === "song") {
+    const key = artistKey(b.dataset.artist) + "|" + songKey(b.dataset.title);
+    return { title: `${b.dataset.title} · ${b.dataset.artist}`, img: "/api/og?" + new URLSearchParams({ type: "song", key, v: b.dataset.n || "" }), link: location.origin + "/musica/" + encodeURIComponent(key), base: b.dataset.artist + " " + b.dataset.title };
+  }
+  if (k === "live") {
+    const d = b.dataset.date, n = allEpisodes().filter((e) => e.liveDate === d).length;
+    return { title: `Live de ${fmtDate(d)}`, img: "/api/og?" + new URLSearchParams({ type: "live", date: d, v: String(n) }), link: location.origin + "/live/" + d, base: "live " + d };
+  }
+  if (k === "artist") {
+    const a = aggregateArtists().find((x) => x.name === b.dataset.name) || { name: b.dataset.name, main: 0, feat: 0 };
+    return { title: a.name, img: cardUrl(a), link: cardLink(a.name), base: a.name };
+  }
+  return null;
+}
+let shareCur = null, shareBack = null;
+function openShareCard(target, opener) {
+  closeShareCard();
+  shareCur = target; shareBack = opener || null;
+  const m = document.createElement("div");
+  m.id = "share-modal"; m.className = "sc-back";
+  m.innerHTML = `<div class="sc-box" role="dialog" aria-modal="true" aria-labelledby="sc-title">
+    <div class="a-card-head"><h2 id="sc-title">Card: ${esc(target.title)}</h2><button class="icon-btn a-card-x" type="button" data-sc="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
+    <div class="a-card-img"><img src="${esc(target.img)}" alt="Card de ${esc(target.title)}" width="1200" height="630" data-card-img><p class="hint a-card-msg" data-card-msg>Gerando o card…</p></div>
+    <div class="a-card-acts"><button class="btn sm primary" type="button" data-sc="download">Baixar imagem</button><button class="btn sm" type="button" data-sc="share">Compartilhar</button><button class="btn sm ghost" type="button" data-sc="link">Copiar link</button></div>
+    <p class="hint">O link ${esc(target.link.replace(/^https?:\/\//, ""))} mostra este card como prévia no WhatsApp, Discord e X.</p>
+  </div>`;
+  document.body.appendChild(m);
+  document.documentElement.classList.add("sc-open");
+  m.querySelector('[data-sc="close"]').focus();
+}
+function closeShareCard() {
+  const m = $("#share-modal"); if (!m) return;
+  m.remove(); document.documentElement.classList.remove("sc-open");
+  if (shareBack && document.body.contains(shareBack)) shareBack.focus();
+  shareCur = null; shareBack = null;
+}
+document.addEventListener("click", async (ev) => {
+  const open = ev.target.closest && ev.target.closest("[data-share]");
+  if (open) { ev.preventDefault(); const tg = shareTarget(open); if (tg) openShareCard(tg, open); return; }
+  const m = $("#share-modal"); if (!m) return;
+  if (ev.target === m) { closeShareCard(); return; } // click outside the box
+  const b = ev.target.closest && ev.target.closest("#share-modal [data-sc]"); if (!b || !shareCur) return;
+  const act = b.dataset.sc, tg = shareCur;
+  if (act === "close") { closeShareCard(); return; }
+  if (act === "link") { toast((await copyText(tg.link)) ? "Link copiado. Ao colar, aparece o card como prévia." : "Não foi possível copiar o link."); return; }
+  b.disabled = true;
+  try { await deliverCard(act, await fetchCard(tg.img, tg.base), tg.title + " · Covers no Mujin", tg.link); }
+  catch (e) { if (e && e.name !== "AbortError") toast("Não foi possível gerar o card agora."); }
+  b.disabled = false;
+});
+document.addEventListener("keydown", (ev) => {
+  const m = $("#share-modal"); if (!m) return;
+  if (ev.key === "Escape") { ev.stopPropagation(); closeShareCard(); return; }
+  if (ev.key === "Tab") { // keep the focus inside the window
+    const f = [...m.querySelectorAll("button")]; if (!f.length) return;
+    const i = f.indexOf(document.activeElement);
+    if (ev.shiftKey && i <= 0) { ev.preventDefault(); f[f.length - 1].focus(); }
+    else if (!ev.shiftKey && i === f.length - 1) { ev.preventDefault(); f[0].focus(); }
+  }
+}, true);
+
+
+// ======================================================================
+// "Assistindo agora" (register an episode while watching), guest page,
+// data review panel.
+// ======================================================================
+
+// ---------------------------------------------------------------- watching now
+// A draft lives in this browser until it is saved, so a reload in the middle of the live loses nothing.
+const todayISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+function nextToWatch() {
+  const have = new Set(allEpisodes().map((e) => R.epNumber(e)).filter((n) => n != null));
+  const skip = (state.mara && state.mara.skip) || new Map();
+  const max = Math.max(0, ...have);
+  for (let n = 1; n <= max + 1; n++) if (!have.has(n) && !skip.has(n)) return n;
+  return max + 1;
+}
+function saveWatchDraft() { try { if (state.watch) localStorage.setItem("mujin_watch", JSON.stringify(state.watch)); else localStorage.removeItem("mujin_watch"); } catch (e) {} }
+try { const d = JSON.parse(localStorage.getItem("mujin_watch") || "null"); if (d && Array.isArray(d.covers)) state.watch = d; } catch (e) {}
+function startWatch(num) {
+  // a draft in progress is never thrown away here: it is reopened as it was
+  if (!state.watch || (!state.watch.covers.length && !state.watch.guest)) {
+    state.watch = { num: String(num || nextToWatch()), guest: "", liveDate: todayISO(), covers: [] };
+    saveWatchDraft();
+  }
+  state.watchHidden = false;
+  if (state.editing) closeForm();
+  switchView("episodios"); renderWatch();
+  setTimeout(() => { const g = $("#w-guest"); if (g) g.focus(); const box = $("#e-watch"); if (box && box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+}
+function knownIntl(artist) { const a = aggregateArtists().find((x) => x.key === artistKey(artist)); return a ? !!a.intl : null; }
+// artists to tap: what this guest's group already sang, then the most sung overall
+function watchChips() {
+  const w = state.watch, out = [], seen = new Set();
+  const add = (name) => { const k = artistKey(name); if (!k || seen.has(k)) return; seen.add(k); out.push(name); };
+  const groups = w.guest ? parseGuest(w.guest, [...state.groups.values()]).map((p) => p.group).filter(Boolean) : [];
+  if (groups.length) {
+    const ids = new Set(groups.map((g) => g.id)), cnt = new Map(), names = bestNames();
+    for (const ep of allEpisodes()) {
+      if (!parseGuest(ep.guest, [...state.groups.values()]).some((p) => p.group && ids.has(p.group.id))) continue;
+      for (const p of performances(ep)) { const k = artistKey(p.main.artist); cnt.set(k, (cnt.get(k) || 0) + 1); }
+    }
+    [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).forEach(([k]) => add(names.get(k) || k));
+  }
+  aggregateArtists().sort((a, b) => b.main + b.feat - (a.main + a.feat)).slice(0, 14).forEach((a) => add(a.name));
+  return { list: out.slice(0, 14), fromGroup: groups.length ? groups.map((g) => g.name).join(", ") : "" };
+}
+function renderWatch() {
+  const box = $("#e-watch"); if (!box) return;
+  const w = state.watch;
+  if (!w || !state.canEdit) { box.innerHTML = ""; return; }
+  const ch = watchChips();
+  const mains = w.covers.filter((c) => !c.feat).length;
+  const exists = w.num !== "" && state.eps.has("ep-" + Number(w.num));
+  box.innerHTML = `<section class="panel watch" aria-label="Assistindo agora">
+    <div class="watch-head"><h2><span class="w-dot" aria-hidden="true"></span>Assistindo agora</h2>
+      <span class="hint">${w.covers.length ? "Rascunho guardado neste navegador" : "Cadastre as músicas conforme o episódio passa"}</span>
+      <button class="icon-btn a-card-x" type="button" data-w="close" aria-label="Fechar o modo assistindo agora (o rascunho fica guardado)" title="Fechar (o rascunho fica guardado)">×</button></div>
+    <div class="watch-meta">
+      <label class="field">Episódio<input type="number" id="w-num" min="0" inputmode="numeric" value="${esc(w.num)}"></label>
+      <label class="field w-guest">Convidado<input type="text" id="w-guest" value="${esc(w.guest)}" placeholder="NMIXX Lily &amp; Haewon" autocomplete="off" list="w-guests"></label>
+      <label class="field">Data da live<input type="date" id="w-live" value="${esc(w.liveDate)}"></label>
+    </div>
+    ${exists ? `<p class="notice w-warn">O Ep. ${esc(w.num)} já está cadastrado. Troque o número ou edite o episódio na lista.</p>` : ""}
+    <div class="watch-add cover-row" id="w-add">
+      <label class="field">Artista original<input type="text" class="c-artist" id="w-artist" list="artist-list" placeholder="Quem canta a original" autocomplete="off"></label>
+      <label class="field">Música<input type="text" class="c-song" id="w-song" placeholder="Digite e escolha o título" autocomplete="off"></label>
+      <label class="check w-intl"><input type="checkbox" class="c-intl" id="w-intl">Intl.</label>
+      <label class="check w-feat"${mains ? "" : " hidden"}><input type="checkbox" id="w-feat">Feat. na anterior</label>
+      <button class="btn primary w-add-btn" type="button" data-w="add">+ Adicionar</button>
+    </div>
+    <div class="w-chips" aria-label="Toque para preencher o artista">${ch.fromGroup ? `<span class="hint">Já cantados por ${esc(ch.fromGroup)} e mais cantados:</span>` : `<span class="hint">Toque num artista para preencher:</span>`}
+      ${ch.list.map((n) => `<button class="u-chip w-chip" type="button" data-w="chip" data-v="${esc(n)}">${esc(n)}</button>`).join("")}</div>
+    ${w.covers.length ? `<ol class="w-list">${w.covers.map((c, i) => `<li class="${c.feat ? "ft" : ""}">
+        <span class="w-n">${c.feat ? "ft." : w.covers.slice(0, i + 1).filter((x) => !x.feat).length}</span>
+        <span class="w-t"><b>${c.feat ? esc(c.artist) : esc(c.song || "(sem título)")}</b><small>${c.feat ? "feat. na música acima" : esc(c.artist)}${c.intl ? " · Intl." : ""}</small></span>
+        <span class="w-acts">${c.feat ? "" : `<button class="icon-btn mv" type="button" data-w="up" data-i="${i}" aria-label="Subir">↑</button><button class="icon-btn mv" type="button" data-w="down" data-i="${i}" aria-label="Descer">↓</button>`}<button class="icon-btn" type="button" data-w="rm" data-i="${i}" aria-label="Remover">×</button></span></li>`).join("")}</ol>`
+      : `<p class="hint w-empty">Nenhuma música ainda. Preencha o artista e a música e toque em “+ Adicionar” (ou Enter).</p>`}
+    <div class="watch-foot"><span class="err" id="w-err" role="alert"></span>
+      <button class="btn sm ghost" type="button" data-w="discard">${state.watchDiscard ? "Toque de novo para descartar" : "Descartar"}</button>
+      <button class="btn primary" type="button" data-w="save"${mains ? "" : " disabled"}>Salvar episódio${mains ? ` (${plural(mains, "música", "músicas")})` : ""}</button></div>
+    <datalist id="w-guests">${[...new Set(allEpisodes().map((e) => e.guest).filter(Boolean))].slice(0, 400).map((g) => `<option value="${esc(g)}">`).join("")}</datalist>
+  </section>`;
+}
+function watchMove(i, dir) {
+  const c = state.watch.covers;
+  const block = (s) => { let e = s + 1; while (e < c.length && c[e].feat) e++; return [s, e]; };
+  const [s, e] = block(i);
+  if (dir < 0) { let p = s - 1; while (p > 0 && c[p].feat) p--; if (p < 0 || s === 0) return; const [ps] = block(p); const moved = c.splice(s, e - s); c.splice(ps, 0, ...moved); }
+  else { if (e >= c.length) return; const [, ne] = block(e); const nextBlock = c.splice(e, ne - e); c.splice(s, 0, ...nextBlock); }
+}
+function watchAdd() {
+  const w = state.watch, artist = $("#w-artist").value.trim(), song = $("#w-song").value.trim(), feat = $("#w-feat") && $("#w-feat").checked;
+  const err = $("#w-err");
+  if (!artist) { err.textContent = "Informe o artista original."; $("#w-artist").focus(); return; }
+  if (!feat && !song) { err.textContent = "Informe a música."; $("#w-song").focus(); return; }
+  const intl = $("#w-intl").checked;
+  w.covers.push(feat ? { artist, song: "", intl, feat: true } : { artist, song, intl, feat: false });
+  saveWatchDraft(); state.watchDiscard = false; renderWatch();
+  const a = $("#w-artist"); if (a) a.focus();
+}
+async function watchSave() {
+  const w = state.watch, err = $("#w-err");
+  const num = w.num === "" ? null : Number(w.num);
+  if (num == null || !Number.isInteger(num) || num < 0) { err.textContent = "Informe o número do episódio."; return; }
+  if (state.eps.has("ep-" + num)) { err.textContent = `O Ep. ${num} já está cadastrado.`; return; }
+  if (!w.covers.some((c) => !c.feat)) { err.textContent = "Adicione pelo menos uma música."; return; }
+  // feats take the song of the main row above them
+  let song = ""; const covers = w.covers.map((c) => { if (!c.feat) song = c.song; return { artist: c.artist, song: c.feat ? song : c.song, intl: !!c.intl, feat: !!c.feat }; });
+  const maxSeq = allEpisodes().reduce((m, e) => Math.max(m, e.seq || 0), -1);
+  const btn = $('[data-w="save"]'); if (btn) { btn.disabled = true; btn.textContent = "Salvando…"; }
+  try {
+    await writeEp("ep-" + num, { num, guest: w.guest.trim(), liveDate: w.liveDate, videoDate: "", covers, seq: maxSeq + 1 });
+    const n = covers.filter((c) => !c.feat).length, guest = w.guest.trim();
+    state.watch = null; saveWatchDraft(); renderWatch();
+    toast(`Ep. ${num} salvo com ${plural(n, "música", "músicas")}.`);
+    if (guest) autoGroupsFor([guest]);
+    const card = document.getElementById("epc-ep-" + num); if (card && card.scrollIntoView) { card.scrollIntoView({ behavior: "smooth", block: "center" }); card.classList.add("flash"); setTimeout(() => card.classList.remove("flash"), 2200); }
+  } catch (e) { err.textContent = errMsg(e); if (btn) { btn.disabled = false; btn.textContent = "Salvar episódio"; } }
+}
+document.addEventListener("click", (ev) => {
+  const go = ev.target.closest && ev.target.closest('[data-act="watch-start"]');
+  if (go) { ev.preventDefault(); startWatch(Number(go.dataset.n) || null); return; }
+  const b = ev.target.closest && ev.target.closest("#e-watch [data-w]"); if (!b) return;
+  const w = state.watch, act = b.dataset.w; if (!w) return;
+  if (act !== "discard") state.watchDiscard = false;
+  if (act === "add") watchAdd();
+  else if (act === "chip") { const a = $("#w-artist"); a.value = b.dataset.v; const k = knownIntl(b.dataset.v); if (k != null) $("#w-intl").checked = k; const s = $("#w-song"); s.focus(); }
+  else if (act === "rm") { const i = Number(b.dataset.i); let e = i + 1; if (!w.covers[i].feat) while (e < w.covers.length && w.covers[e].feat) e++; w.covers.splice(i, e - i); saveWatchDraft(); renderWatch(); }
+  else if (act === "up" || act === "down") { watchMove(Number(b.dataset.i), act === "up" ? -1 : 1); saveWatchDraft(); renderWatch(); }
+  else if (act === "save") watchSave();
+  else if (act === "close") { const box = $("#e-watch"); state.watchHidden = true; if (box) box.innerHTML = ""; toast(w.covers.length ? "Rascunho guardado. Use “Assistindo agora” para continuar." : "Modo assistindo agora fechado."); if (!w.covers.length) { state.watch = null; saveWatchDraft(); } render(); }
+  else if (act === "discard") {
+    if (w.covers.length && !state.watchDiscard) { state.watchDiscard = true; renderWatch(); return; }
+    state.watchDiscard = false; state.watch = null; saveWatchDraft(); renderWatch(); render(); toast("Rascunho descartado.");
+  }
+});
+document.addEventListener("input", (ev) => {
+  const w = state.watch; if (!w) return;
+  const id = ev.target.id;
+  if (id === "w-num") { w.num = ev.target.value; saveWatchDraft(); }
+  else if (id === "w-guest") { w.guest = ev.target.value; saveWatchDraft(); }
+  else if (id === "w-live") { w.liveDate = ev.target.value; saveWatchDraft(); }
+  else if (id === "w-artist") { const k = knownIntl(ev.target.value); if (k != null) $("#w-intl").checked = k; }
+});
+document.addEventListener("change", (ev) => {
+  if (!state.watch) return;
+  if (ev.target.id === "w-num" || ev.target.id === "w-guest") setTimeout(renderWatch, 0); // number already used? chips of the guest's group
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter" || !state.watch) return;
+  const id = ev.target.id;
+  if (id === "w-song" && combo.input && combo.active >= 0) return; // the song list is choosing
+  if (id === "w-artist") { ev.preventDefault(); $("#w-song").focus(); }
+  else if (id === "w-song") { ev.preventDefault(); setTimeout(watchAdd, 0); }
+  else if (id === "w-guest" || id === "w-num") { ev.preventDefault(); $("#w-artist").focus(); }
+});
+
+// ---------------------------------------------------------------- guest page (#convidado/<key>)
+function guestData(key) {
+  const eps = [], units = new Map();
+  for (const ep of allEpisodes()) for (const u of guestUnits(ep, "guest")) if (u.key === key) { eps.push(ep); units.set(u.key, u); }
+  if (!eps.length) return null;
+  const u = units.get(key), names = bestNames(), artists = new Map(), songs = [];
+  for (const ep of eps) for (const p of performances(ep)) {
+    const k = artistKey(p.main.artist); artists.set(k, (artists.get(k) || 0) + 1);
+    songs.push({ ep, song: p.song, artist: p.main.artist, feats: p.feats.map((f) => f.artist), intl: !!p.main.intl });
+    for (const f of p.feats) { const fk = artistKey(f.artist); artists.set(fk, (artists.get(fk) || 0) + 1); }
+  }
+  return { u, eps: R.sortEpisodes(eps, "num-asc"), names, artists, songs };
+}
+function guestSimilar(key) {
+  // reuse the explorer's data: guests who sang the same songs / artists (in other episodes)
+  const d = xData(); const pairs = R.unitPairs(d.records).filter((p) => (p.a === key || p.b === key) && p.score > 0);
+  return pairs.map((p) => ({ other: p.a === key ? p.b : p.a, p })).sort((x, y) => y.p.score - x.p.score || y.p.affinity - x.p.affinity).slice(0, 8).map((x) => ({ ...x, u: d.units.get(x.other), d }));
+}
+function guestCommunity(key) {
+  // the guests map (Conexões > Grafo > Mapa de comunidades > convidados), with every guest
+  const d = xData();
+  const g = R.coGraph(d.records, "unit");
+  const node = g.unitOf.get(key) || key;
+  const ids = [...g.nodes.keys()].sort((a, b) => g.nodes.get(b) - g.nodes.get(a));
+  const comm = R.communities(ids, g.edges);
+  const c = comm.get(node); if (c == null) return null;
+  const members = ids.filter((id) => comm.get(id) === c);
+  if (members.length < 2) return null;
+  const label = (id) => (g.members.get(id) || [id]).map((x) => (d.units.get(x) || {}).name || x).join(" & ");
+  const cnt = new Map(); const set = new Set(members);
+  for (const r of d.records) if (set.has(g.unitOf.get(r.unit) || r.unit)) cnt.set(r.artist, (cnt.get(r.artist) || 0) + 1);
+  const topArtists = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => d.names.get(k) || k);
+  return { size: members.length, name: members.filter((m) => m !== node).slice(0, 3).map(label), topArtists, rank: c + 1 };
+}
+function renderGuest() {
+  const body = $("#gp-body"); if (!body) return;
+  if (!state.loaded) { body.innerHTML = loadingHtml(); return; }
+  const key = state.guestKey || "", d = guestData(key);
+  if (!d) { $("#crumb").textContent = "Convidado"; body.innerHTML = `<div class="empty"><h3>Convidado não encontrado</h3><p>Ele não aparece em nenhum episódio com esses dados.</p><a class="btn" href="#episodios">Ver os episódios</a></div>`; return; }
+  const { u } = d;
+  $("#crumb").textContent = u.name; document.title = u.name + " · Ranking dos covers no Mujin";
+  const fav = [...d.artists.entries()].sort((a, b) => b[1] - a[1]);
+  const intl = d.songs.filter((s) => s.intl).length;
+  const sim = guestSimilar(key), com = guestCommunity(key);
+  let html = `<div class="a-hero">${avatarHtml({ type: "guest", name: u.name, label: u.name })}
+      <div class="a-title"><h1>${esc(u.name)}</h1><p>${(u.groups || []).map((g) => `<span class="u-chip">${esc(g.name)}</span>${genBadge(g)}`).join(" ")} <span class="hint">${plural(d.eps.length, "episódio", "episódios")}</span></p></div>
+      <button class="btn sm a-card-btn" type="button" data-act="gp-explore" data-v="${esc(key)}">Abrir no Explorador</button></div>
+    <dl class="a-stats">
+      <div class="stat"><dt>Músicas cantadas</dt><dd>${d.songs.length}</dd></div>
+      <div class="stat"><dt>Artistas diferentes</dt><dd>${d.artists.size}</dd></div>
+      <div class="stat"><dt>Internacionais</dt><dd>${d.songs.length ? Math.round((intl / d.songs.length) * 100) + "%" : "–"}</dd></div>
+      <div class="stat"><dt>Artista favorito</dt><dd class="small">${fav[0] && fav[0][1] > 1 ? `${esc(d.names.get(fav[0][0]) || fav[0][0])}<small> ${fav[0][1]}×</small>` : "<small>nenhum repetido</small>"}</dd></div>
+    </dl>
+    <div class="a-cols"><section class="panel"><div class="panel-head"><h2>O que cantou</h2><span class="pill">${d.songs.length}</span></div>
+      ${d.eps.map((ep) => `<h3 class="gp-ep"><a href="#episodio/${esc(encodeURIComponent(ep.id))}">${esc(epLabel(ep))}</a> <span class="hint">${ep.guest !== u.name ? esc(ep.guest) + " · " : ""}${fmtDate(ep.videoDate || ep.liveDate)}</span></h3>
+        <ul class="a-songs">${d.songs.filter((s) => s.ep === ep).map((s) => `<li>${avatarHtml({ type: "song", name: s.song, artist: s.artist, label: s.song })}<div class="a-song"><b>${esc(s.song || "(sem título)")}</b><small>${artistLink(s.artist)}${s.feats.length ? ` feat. ${s.feats.map(artistLink).join(", ")}` : ""}</small></div></li>`).join("")}</ul>`).join("")}
+    </section>
+    <section class="panel"><div class="panel-head"><h2>Com quem se parece</h2></div>
+      ${sim.length ? `<ul class="gp-sim">${sim.map((x) => `<li><a href="#convidado/${esc(encodeURIComponent(x.other))}"><b>${esc((x.u || {}).name || x.other)}</b></a>
+          <span class="hint">${x.p.sameSong.length ? `♪ ${x.p.sameSong.map((k) => esc((x.d.songInfo.get(k) || {}).title || "")).join(", ")}` : ""}${x.p.sameSong.length && x.p.artistOnly.length ? " · " : ""}${x.p.artistOnly.map((k) => esc(x.d.names.get(k) || k)).join(", ")}</span></li>`).join("")}</ul>
+        <p class="hint">♪ = a mesma música, em outro episódio. Os outros nomes são artistas que os dois cantaram, com músicas diferentes.</p>` : `<p class="hint">Ainda ninguém cantou as mesmas músicas ou artistas que ${esc(u.name)} em outro episódio.</p>`}
+      <h2 class="gp-h2">Comunidade no mapa</h2>
+      ${com ? `<p>Está na ${com.rank}ª maior comunidade do mapa de convidados, com ${plural(com.size - 1, "outro convidado", "outros convidados")}${com.name.length ? `, como ${esc(com.name.join(", "))}` : ""}.</p>
+        ${com.topArtists.length ? `<p class="hint">Essa comunidade canta muito ${esc(com.topArtists.join(", "))}.</p>` : ""}
+        <p><button class="btn sm" type="button" data-act="gp-map">Ver no mapa de convidados →</button></p>` : `<p class="hint">Fora das comunidades maiores do mapa: o que cantou ainda tem pouco em comum com os outros convidados.</p>`}
+      ${fav.length ? `<h2 class="gp-h2">Artistas que cantou</h2><p class="gp-arts">${fav.slice(0, 20).map(([k, n]) => `${artistLink(d.names.get(k) || k)}${n > 1 ? ` <span class="hint">${n}×</span>` : ""}`).join(" · ")}</p>` : ""}
+    </section></div>`;
+  body.innerHTML = html;
+}
+const guestHref = (key) => "#convidado/" + encodeURIComponent(key);
+document.addEventListener("click", (ev) => {
+  const x = ev.target.closest && ev.target.closest('[data-act="gp-explore"]');
+  if (x) { state.xUnit = x.dataset.v; state.xSel = ""; state.xFind = null; state.cView = "explore"; switchView("conexoes"); window.scrollTo && window.scrollTo(0, 0); return; }
+  const b = ev.target.closest && ev.target.closest('[data-act="gp-map"]'); if (!b) return;
+  const o = graphOpts(); o.mode = "map"; o.mapSide = "unit"; o.mapTop = 0; state.graphSel = null; state.cView = "graph";
+  switchView("conexoes");
+  setTimeout(() => { const c = $("#graph-canvas"); const g = guestData(state.guestKey); if (c && c.graph && g) c.graph.find(g.u.name); }, 1600);
+});
+
+// ---------------------------------------------------------------- data review panel (Planilha)
+function reviewItems() {
+  const eps = allEpisodes(), out = [];
+  const link = (ep) => `<a href="#episodio/${esc(encodeURIComponent(ep.id))}">${esc(epLabel(ep))}${ep.guest ? " · " + esc(ep.guest) : ""}</a>`;
+  const add = (id, title, hint, list, more) => out.push({ id, title, hint, list, more });
+  add("no-video", "Episódios sem data do vídeo", "A data do vídeo ordena a linha do tempo e o filtro por ano.", eps.filter((e) => !R.validDate(e.videoDate)).map(link));
+  add("no-live", "Episódios sem data da live", "A data da live decide o “+/−” do ranking e o card da live.", eps.filter((e) => !R.validDate(e.liveDate)).map(link));
+  add("no-num", "Episódios sem número", "Sem número, ficam no fim da ordem e fora do Guia de maratona.", eps.filter((e) => R.epNumber(e) == null).map(link));
+  const byNum = new Map(); for (const e of eps) { const n = R.epNumber(e); if (n != null) byNum.set(n, [...(byNum.get(n) || []), e]); }
+  add("dup-num", "Números repetidos", "Dois cadastros com o mesmo número de episódio.", [...byNum.values()].filter((l) => l.length > 1).map((l) => l.map(link).join(" e ")));
+  add("no-guest", "Episódios sem convidado", "", eps.filter((e) => !String(e.guest || "").trim()).map(link));
+  add("empty", "Episódios sem músicas", "", eps.filter((e) => !performances(e).length).map(link));
+  add("no-title", "Músicas sem título", "", eps.flatMap((e) => performances(e).filter((p) => !String(p.song || "").trim()).map((p) => `${link(e)} · ${artistLink(p.main.artist)}`)));
+  // same artist, a Korean title and a Latin one that is the translation shown in parentheses (눈의 꽃 (Snow Flower) / Snow Flower)
+  const HANGUL = /[가-힯]/;
+  const byArtist = new Map();
+  for (const e of eps) for (const p of performances(e)) { const k = artistKey(p.main.artist), s = String(p.song || "").trim(); if (!s) continue; if (!byArtist.has(k)) byArtist.set(k, { name: p.main.artist, titles: new Map() }); const t = byArtist.get(k).titles; t.set(songKey(s), s); }
+  const trans = [];
+  for (const { name, titles } of byArtist.values()) {
+    const list = [...titles.values()];
+    for (const a of list) for (const b of list) {
+      if (a >= b) continue;
+      const inner = (s) => { const m = s.match(/\(([^)]+)\)/); return m ? songKey(m[1]) : ""; };
+      const outer = (s) => songKey(s.replace(/\([^)]*\)/g, ""));
+      const hit = (HANGUL.test(a) || HANGUL.test(b)) && ((inner(a) && (inner(a) === songKey(b) || inner(a) === outer(b))) || (inner(b) && (inner(b) === songKey(a) || inner(b) === outer(a))) || (outer(a) && outer(a) === outer(b)));
+      if (hit && songKey(a) !== songKey(b)) trans.push(`${artistLink(name)}: “${esc(a)}” e “${esc(b)}” <a class="hint" href="${esc(artistHref(name))}">juntar na página do artista</a>`);
+    }
+  }
+  add("trans", "Títulos que podem ser a mesma música", "Coreano de um lado e tradução do outro. Duas traduções diferentes (como “Adult” e “Grown Ups”) não dá para achar sozinho: use “Juntar duas músicas” na página do artista.", trans);
+  if (typeof dupCandidates === "function") add("dup-art", "Nomes de artista parecidos", "", dupCandidates().map((p) => `${artistLink(p.x.name)} e ${artistLink(p.y.name)}`), `<a href="#planilha" data-act="go-dups">Revisar e juntar</a>`);
+  if (typeof titlePairs === "function") add("dup-title", "Títulos parecidos do mesmo artista", "", titlePairs().map((p) => `${artistLink(p.a.artist)}: “${esc(p.a.title)}” e “${esc(p.b.title)}”`), `<a href="#planilha" data-act="go-dups">Revisar e juntar</a>`);
+  const groups = [...state.groups.values()];
+  add("no-debut", "Grupos sem ano de estreia", "Sem o ano, o grupo e seus integrantes ficam sem geração.", groups.filter((g) => !gGen(g).year && !(g.genManual || g.gen)).map((g) => esc(g.name)), `<a href="#grupos">Abrir Grupos</a>`);
+  add("incomplete", "Grupos com lista de integrantes incompleta", "", groups.filter((g) => !g.complete).map((g) => esc(g.name)), `<a href="#grupos">Abrir Grupos</a>`);
+  if (typeof groupStats === "function") {
+    // guests that matched no group: the first word (or two: "The Boyz", "Red Velvet") shared by different
+    // guests is probably a group. Korean surnames and articles alone are not.
+    const SKIP = new Set("kim lee park choi jung jeong kang cho jo yoon yun jang lim im han oh seo shin kwon hwang ahn an song yoo yu hong jeon ko go moon yang son bae baek heo nam sim noh ha kwak sung cha joo woo min ryu na jin ji um byun chae won bang gong hyun the a dj mc".split(" "));
+    const known = new Set(groups.flatMap((g) => [g.name, ...(g.aliases || [])]).map(gsq));
+    const by1 = new Map();
+    for (const e of groupStats().unmatched) for (const part of guestParts(e.guest)) {
+      const w = part.split(/\s+/); if (w.length < 2) continue;
+      if (!by1.has(w[0])) by1.set(w[0], new Map()); const m = by1.get(w[0]); if (!m.has(part)) m.set(part, new Set()); m.get(part).add(e.id);
+    }
+    const cands = [];
+    for (const [w0, parts] of by1) {
+      if (parts.size < 2) continue;
+      // the words every one of these guests starts with, leaving at least the member's name out
+      const list = [...parts.keys()], ws = list.map((p) => p.split(/\s+/));
+      let n = 1; const maxN = Math.min(...ws.map((x) => x.length)) - 1;
+      while (n < maxN && ws.every((x) => gsq(x[n]) === gsq(ws[0][n]))) n++;
+      const name = ws[0].slice(0, n).join(" ");
+      if ((name === w0 && SKIP.has(w0.toLowerCase())) || known.has(gsq(name))) continue;
+      const eps = new Set([...parts.values()].flatMap((x) => [...x]));
+      cands.push([name, eps.size, list.slice(0, 3)]);
+    }
+    add("no-group", "Possíveis grupos ainda não cadastrados", "Nomes que começam vários convidados sem grupo cadastrado. Cadastrar o grupo liga os integrantes e dá geração a eles.", cands.sort((a, b) => b[1] - a[1]).map(([n, c, ex]) => `<b>${esc(n)}</b> <span class="hint">${plural(c, "episódio", "episódios")} · ${esc(ex.join(", "))}</span>`), `<a href="#grupos">Abrir Grupos</a>`);
+  }
+  return out;
+}
+function reviewHtml() {
+  const items = reviewItems(), open = state.reviewOpen || {};
+  const total = items.reduce((s, x) => s + x.list.length, 0);
+  return `<div class="panel-head"><h2>Revisão dos dados</h2>${total ? `<span class="pill">${total}</span>` : ""}</div>
+    <p class="hint">Tudo o que pode estar faltando ou duplicado, num lugar só. Clique num item para ver a lista.</p>
+    <ul class="rv-list">${items.map((x) => `<li class="${x.list.length ? "" : "ok"}">
+      <button type="button" class="rv-head" data-act="rv-toggle" data-v="${x.id}" aria-expanded="${!!open[x.id] && !!x.list.length}"${x.list.length ? "" : " disabled"}>
+        <span class="rv-n">${x.list.length || "✓"}</span><span class="rv-t"><b>${esc(x.title)}</b>${x.hint ? `<small>${esc(x.hint)}</small>` : ""}</span></button>
+      ${open[x.id] && x.list.length ? `<div class="rv-body"><ul>${x.list.slice(0, 60).map((l) => `<li>${l}</li>`).join("")}</ul>${x.list.length > 60 ? `<p class="hint">e mais ${x.list.length - 60}</p>` : ""}${x.more ? `<p>${x.more}</p>` : ""}</div>` : ""}
+    </li>`).join("")}</ul>`;
+}
+function renderReview() {
+  const box = $("#review-panel"); if (!box) return;
+  box.hidden = !state.loaded;
+  if (state.loaded) box.innerHTML = reviewHtml();
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest && ev.target.closest('[data-act="rv-toggle"]'); if (!b) return;
+  state.reviewOpen = state.reviewOpen || {}; state.reviewOpen[b.dataset.v] = !state.reviewOpen[b.dataset.v]; renderReview();
+});
+
 // ---------- UI wiring ----------
 const APP_TITLE = document.title;
 function switchView(v) {
-  const tabFor = v === "artista" ? "ranking" : v;
+  const tabFor = v === "artista" ? "ranking" : v === "convidado" ? "episodios" : v;
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.view === tabFor));
   for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== "v-" + v;
   const crumb = $("#crumb"), tab = $("#t-" + v); if (crumb && tab) crumb.textContent = tab.textContent.replace(/\d+$/, "").trim();
-  if (v !== "artista") { document.title = APP_TITLE; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} }
+  if (v !== "artista" && v !== "convidado") { document.title = APP_TITLE; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
   if (v === "artista") { renderArtist(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
   if (v === "conexoes") { renderConnections(); hydrateArt(); }
+  if (v === "convidado" && typeof renderGuest === "function") { renderGuest(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
+  if (v === "planilha" && typeof renderReview === "function") renderReview();
+  if (v === "episodios" && typeof renderWatch === "function" && state.watch) { state.watchHidden = false; renderWatch(); }
 }
 let toastT;
 function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2800); }
@@ -5123,10 +5598,10 @@ function routeFromLocation() {
   // Turn them into the hash routes the app uses everywhere, so the address goes back to "/" and
   // relative files, tabs and reloads keep working.
   const p = location.pathname.replace(/\/+$/, "");
-  const m = p.match(/^\/(artista|episodio|musica)\/(.+)$/);
+  const m = p.match(/^\/(artista|episodio|musica|live)\/(.+)$/);
   if (m) {
     let v = m[2]; try { v = decodeURIComponent(v); } catch (e) {}
-    const hash = m[1] === "musica" ? "ranking" : m[1] + "/" + encodeURIComponent(v);
+    const hash = m[1] === "musica" || m[1] === "live" ? "ranking" : m[1] + "/" + encodeURIComponent(v);
     if (m[1] === "musica") state.kind = "songs";
     try { history.replaceState(null, "", "/#" + hash); } catch (e) {}
   }
@@ -5142,6 +5617,7 @@ function routeFromHash() {
     if (card) { card.scrollIntoView({ behavior: "smooth", block: "center" }); card.classList.add("flash"); setTimeout(() => card.classList.remove("flash"), 2200); }
     return;
   }
+  if (h.startsWith("convidado/")) { try { state.guestKey = decodeURIComponent(h.slice(10)); } catch (e) { state.guestKey = h.slice(10); } switchView("convidado"); return; }
   if (h.startsWith("artista/")) { try { state.artistName = decodeURIComponent(h.slice(8)); } catch (e) { state.artistName = h.slice(8); } state.picker = null; switchView("artista"); return; }
   if (["ranking", "episodios", "grupos", "conexoes", "planilha"].includes(h)) switchView(h);
 }
