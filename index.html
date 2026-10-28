@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ranking dos covers no Mujin</title>
 <meta name="description" content="Ranking dos artistas e músicas com mais covers no Lee Mujin Service.">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script>try{var t=localStorage.getItem("mujin_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1015,12 +1018,33 @@ body.can-edit .ro-only { display: none !important; }
 .a-card-head h2 { font-size: 15px; margin: 0; }
 .a-card-x { font-size: 22px; }
 .a-card-x:hover { background: var(--hover); color: var(--ink); }
+
+/* logo and the link to the reacts */
+.logo-img { object-fit: cover; padding: 0; background: var(--track); }
+.reacts { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); text-decoration: none; font-size: 12px; line-height: 1.3; background: var(--surface); }
+.reacts img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex: none; }
+.reacts span { display: flex; flex-direction: column; color: var(--muted); min-width: 0; }
+.reacts b { color: var(--ink); font-size: 13px; font-weight: 600; }
+.reacts .i { margin-left: auto; width: 16px; height: 16px; color: var(--muted); flex: none; }
+.reacts:hover { border-color: var(--line-strong); background: var(--hover); }
+.reacts:hover .i { color: var(--accent); }
+.credit-reacts a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.credit-reacts a:hover { text-decoration: underline; }
+@media (min-width: 861px) { .credit-reacts { display: none; } }
+@media (max-width: 860px) {
+  /* compact pill in the phone header: photo + "tohr | Cinefy" */
+  .side-reacts { padding: 4px 10px 4px 4px; border-radius: 99px; gap: 7px; }
+  .side-reacts img { width: 26px; height: 26px; }
+  .side-reacts span { font-size: 0; }
+  .side-reacts b { font-size: 12.5px; }
+  .side-reacts .i { width: 14px; height: 14px; }
+}
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><span class="logo" aria-hidden="true">LM</span><div><b>Ranking dos covers</b><small>Lee Mujin Service</small></div></div>
+    <div class="brand"><img class="logo logo-img" src="/logo.jpg" alt="" width="32" height="32"><div><b>Ranking dos covers</b><small>Lee Mujin Service</small></div></div>
     <nav class="nav" role="tablist" aria-label="Seções">
       <p class="nav-label">Visão geral</p>
       <button class="tab" role="tab" id="t-ranking" data-view="ranking" aria-selected="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Ranking</button>
@@ -1029,6 +1053,8 @@ body.can-edit .ro-only { display: none !important; }
       <button class="tab" role="tab" id="t-conexoes" data-view="conexoes" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8.3 7.1 15.7 7.4M7 8.4l1.4 7.2M16.5 10.1l-5.6 6.2"/></svg>Conexões</button>
       <button class="tab" role="tab" id="t-planilha" data-view="planilha" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Planilha</button>
     </nav>
+    <a class="reacts side-reacts" href="https://cinefy.gg/tohr" target="_blank" rel="noopener noreferrer" aria-label="Assista os reacts em: tohr | Cinefy (abre em outra aba)">
+      <img src="/logo.jpg" alt="" width="28" height="28"><span>Assista os reacts em:<b>tohr | Cinefy</b></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
     <div class="side-foot">
       <div class="theme-switch" role="group" aria-label="Tema">
         <button type="button" data-theme-set="system" aria-pressed="true" title="Seguir o sistema"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Auto</span></button>
@@ -1159,6 +1185,7 @@ body.can-edit .ro-only { display: none !important; }
         </div>
       </section>
     </main>
+    <p class="credit credit-reacts">Assista os reacts em: <a href="https://cinefy.gg/tohr" target="_blank" rel="noopener noreferrer">tohr | Cinefy</a></p>
     <p class="credit">Fotos de artistas via Deezer · capas e prévias de músicas via iTunes.</p>
   </div>
 </div>
