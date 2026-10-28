@@ -1011,6 +1011,10 @@ body.can-edit .ro-only { display: none !important; }
 .a-card-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .a-card .hint { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 560px) { .a-hero { flex-wrap: wrap; } .a-card-btn { margin-left: 0; } }
+.a-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.a-card-head h2 { font-size: 15px; margin: 0; }
+.a-card-x { font-size: 22px; }
+.a-card-x:hover { background: var(--hover); color: var(--ink); }
 </style>
 </head>
 <body>
@@ -2871,7 +2875,7 @@ function renderArtist() {
     ${avatarHtml({ type: "artist", name: a.name, label: a.name })}
     <div class="a-title"><h1>${esc(a.name)}</h1>
       <p>${originChip(a.intl)}${asGroup ? genBadge(asGroup) : ""} <span class="hint">${gx && gx.year ? `estreia em ${gx.year} · ` : ""}${d.pos ? `${d.pos}º no ranking de artistas` : ""}${a.spellings.size > 1 ? ` · também escrito ${[...a.spellings.keys()].filter((s) => s !== a.name).map(esc).join(", ")}` : ""}</span></p></div>
-    ${typeof artistCardHtml === "function" ? `<button class="btn sm a-card-btn" type="button" data-act="card-toggle" data-name="${esc(a.name)}" aria-expanded="${state.cardFor === a.name}">Gerar card</button>` : ""}
+    ${typeof artistCardHtml === "function" ? `<button class="btn sm a-card-btn" type="button" data-act="card-toggle" data-name="${esc(a.name)}" aria-expanded="${state.cardFor === a.name}">${state.cardFor === a.name ? "Fechar card" : "Gerar card"}</button>` : ""}
   </div>${typeof artistCardHtml === "function" ? artistCardHtml(a) : ""}${pickerHtml({ type: "artist", name: a.name })}`;
   html += `<dl class="a-stats">
     <div class="stat"><dt>Covers</dt><dd>${a.main + a.feat}${a.feat ? `<small> ${a.main} principal · ${a.feat} feat</small>` : ""}</dd></div>
@@ -4863,7 +4867,8 @@ const cardUrl = (a) => "/api/og?" + new URLSearchParams({ type: "artist", name: 
 const cardLink = (name) => location.origin + "/artista/" + encodeURIComponent(name);
 function artistCardHtml(a) {
   if (state.cardFor !== a.name) return "";
-  return `<section class="panel a-card" aria-label="Card de ${esc(a.name)}">
+  return `<section class="panel a-card" id="a-card" aria-label="Card de ${esc(a.name)}">
+    <div class="a-card-head"><h2>Card para compartilhar</h2><button class="icon-btn a-card-x" type="button" data-act="card-toggle" data-name="${esc(a.name)}" aria-label="Fechar o card" title="Fechar (Esc)">×</button></div>
     <div class="a-card-img"><img src="${esc(cardUrl(a))}" alt="Card de ${esc(a.name)}: ${esc(plural(a.main + a.feat, "cover", "covers"))} no Lee Mujin Service" width="1200" height="630" data-card-img>
       <p class="hint a-card-msg" data-card-msg>Gerando o card…</p></div>
     <div class="a-card-acts">
@@ -4899,7 +4904,11 @@ async function copyText(text) {
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest && ev.target.closest('[data-act^="card-"]'); if (!b) return;
   const name = b.dataset.name, act = b.dataset.act;
-  if (act === "card-toggle") { state.cardFor = state.cardFor === name ? null : name; renderArtist(); hydrateArt(); return; }
+  if (act === "card-toggle") {
+    state.cardFor = state.cardFor === name ? null : name; renderArtist(); hydrateArt();
+    const focus = state.cardFor ? $("#a-card") : $('.a-card-btn'); if (focus && focus.scrollIntoView) focus.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return;
+  }
   if (act === "card-link") { toast((await copyText(cardLink(name))) ? "Link copiado. Ao colar, aparece o card como prévia." : "Não foi possível copiar o link."); return; }
   b.disabled = true;
   try {
@@ -4918,6 +4927,7 @@ document.addEventListener("click", async (ev) => {
   } catch (e) { if (e && e.name !== "AbortError") toast("Não foi possível gerar o card agora."); }
   b.disabled = false;
 });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && state.cardFor && $("#a-card")) { state.cardFor = null; renderArtist(); hydrateArt(); } });
 
 // ---------- UI wiring ----------
 const APP_TITLE = document.title;

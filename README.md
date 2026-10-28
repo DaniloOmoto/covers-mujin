@@ -55,6 +55,8 @@ Abra um artista no ranking e clique em **Abrir a página de…** (ou clique no n
 - as músicas cantadas, com prévia e quem cantou cada uma;
 - quem cantou o artista, por convidado ou por grupo.
 
+
+**Gerar card:** na página do artista, o botão **Gerar card** mostra a imagem de compartilhamento (1200×630): foto, nome, covers, episódios e posição no ranking, as três músicas mais cantadas e quem cantou. O botão vira **Fechar card**, e o × ou a tecla Esc também fecham. Dá para **baixar a imagem**, **compartilhar** (no celular, manda a imagem direto para o app) ou **copiar o link** `covers-mujin.vercel.app/artista/Nome`, que mostra o card como prévia no WhatsApp, Discord e X. A imagem vem de `/api/og`, que roda no Edge da Vercel com `@vercel/og` **1.0.1** (fixo de propósito: as versões 1.0.2 e 1.0.3 importam módulos do Node e quebram no Edge com `FUNCTION_INVOCATION_FAILED`).
 ## Conexões (quem canta quem)
 
 A aba **Conexões** cruza convidados e artistas. Por padrão cada convidado conta separado, como foi ao programa: "IVE Liz & ILLIT Wonhee" são dois convidados, e o mesmo integrante escrito de dois jeitos continua sendo um só. O botão **Por grupo** junta os integrantes de um grupo cadastrado (IVE Rei e IVE Liz viram IVE). A escolha fica salva e vale também para "Quem cantou" na página do artista.
