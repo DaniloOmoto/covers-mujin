@@ -108,14 +108,18 @@ const subAccent = (t) => e("div", { style: { fontSize: "30px", color: ACCENT, fo
 async function buildArtist(origin, name, episodes) {
   const ak = artistKey(name);
   let main = 0, feat = 0; const eps = new Set();
-  const all = new Map();
+  const all = new Map(), songs = new Map();
   for (const ep of episodes) for (const c of ep.covers || []) {
     const k = artistKey(c.artist); if (!k) continue;
     all.set(k, (all.get(k) || 0) + 1);
     if (k !== ak) continue;
     if (c.feat) feat++; else main++;
     eps.add(ep.id);
+    const sk = songKey(c.song);
+    if (sk && !c.feat) { const s = songs.get(sk) || { title: c.song, n: 0 }; s.n++; songs.set(sk, s); }
   }
+  // the songs of this artist sung the most on the show
+  const top = [...songs.values()].sort((x, y) => y.n - x.n || x.title.localeCompare(y.title)).slice(0, 3);
   const total = main + feat;
   const sorted = [...all.values()].sort((a, b) => b - a);
   const pos = total ? sorted.indexOf(total) + 1 : null;
@@ -126,6 +130,8 @@ async function buildArtist(origin, name, episodes) {
       kicker("Artista original"),
       bigText(name || "Artista"),
       sub(total > 0 ? plural(total, "cover", "covers") + " em " + plural(eps.size, "episódio", "episódios") : "Ainda sem covers registrados"),
+      ...(top.length ? [e("div", { style: { fontSize: "26px", color: INK, maxWidth: "780px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
+        (top.length > 1 ? "Mais cantadas: " : "Música: ") + top.map((s) => s.title + (s.n > 1 ? " (" + s.n + "×)" : "")).join(" · "))] : []),
     ])
   );
 }
@@ -174,7 +180,7 @@ function fallbackCard() {
 }
 
 // Cards change when episodes are added: never let them be cached forever (the default of ImageResponse).
-const CARD_HEADERS = { "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" };
+const CARD_HEADERS = { "cache-control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" };
 
 export default async function handler(req) {
   const url = new URL(req.url);
