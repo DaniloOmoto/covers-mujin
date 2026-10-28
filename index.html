@@ -1000,6 +1000,17 @@ body.can-edit .ro-only { display: none !important; }
 .gk.size b { background: var(--m1); } .gk.size b:first-child { width: 6px; height: 6px; } .gk.size b:last-child { width: 15px; height: 15px; }
 .gk.near { gap: 1px; } .gk.near b { background: var(--m2); }
 @media (max-width: 560px) { .g-keys { grid-template-columns: 1fr; } }
+
+/* artist card */
+.a-hero { position: relative; }
+.a-card-btn { margin-left: auto; align-self: center; }
+.a-card { display: flex; flex-direction: column; gap: 10px; }
+.a-card-img { position: relative; border-radius: 10px; overflow: hidden; background: #121418; aspect-ratio: 1200 / 630; display: flex; align-items: center; justify-content: center; }
+.a-card-img img { width: 100%; height: 100%; display: block; }
+.a-card-msg { position: absolute; color: #c3c7d0; margin: 0; padding: 0 16px; text-align: center; }
+.a-card-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.a-card .hint { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .a-hero { flex-wrap: wrap; } .a-card-btn { margin-left: 0; } }
 </style>
 </head>
 <body>
@@ -2860,7 +2871,8 @@ function renderArtist() {
     ${avatarHtml({ type: "artist", name: a.name, label: a.name })}
     <div class="a-title"><h1>${esc(a.name)}</h1>
       <p>${originChip(a.intl)}${asGroup ? genBadge(asGroup) : ""} <span class="hint">${gx && gx.year ? `estreia em ${gx.year} · ` : ""}${d.pos ? `${d.pos}º no ranking de artistas` : ""}${a.spellings.size > 1 ? ` · também escrito ${[...a.spellings.keys()].filter((s) => s !== a.name).map(esc).join(", ")}` : ""}</span></p></div>
-  </div>${pickerHtml({ type: "artist", name: a.name })}`;
+    ${typeof artistCardHtml === "function" ? `<button class="btn sm a-card-btn" type="button" data-act="card-toggle" data-name="${esc(a.name)}" aria-expanded="${state.cardFor === a.name}">Gerar card</button>` : ""}
+  </div>${typeof artistCardHtml === "function" ? artistCardHtml(a) : ""}${pickerHtml({ type: "artist", name: a.name })}`;
   html += `<dl class="a-stats">
     <div class="stat"><dt>Covers</dt><dd>${a.main + a.feat}${a.feat ? `<small> ${a.main} principal · ${a.feat} feat</small>` : ""}</dd></div>
     <div class="stat"><dt>Episódios</dt><dd>${a.epIds.size}<small> de ${d.eps.length}</small></dd></div>
@@ -4844,6 +4856,67 @@ document.addEventListener("click", async (ev) => {
   try { const n = await mergeTitles(keep, [ak + "|" + songKey(keep), ak + "|" + songKey(drop)]); toast(`“${drop}” juntada em “${keep}” (${plural(n, "episódio alterado", "episódios alterados")}).`); }
   catch (e) { toast(errMsg(e)); }
   b.disabled = false; titleMemo = null; render();
+});
+
+// ---------------------------------------------------------------- artist card (image to share), from /api/og
+const cardUrl = (a) => "/api/og?" + new URLSearchParams({ type: "artist", name: a.name, v: String(a.main + a.feat) }); // v: a new image when the count changes
+const cardLink = (name) => location.origin + "/artista/" + encodeURIComponent(name);
+function artistCardHtml(a) {
+  if (state.cardFor !== a.name) return "";
+  return `<section class="panel a-card" aria-label="Card de ${esc(a.name)}">
+    <div class="a-card-img"><img src="${esc(cardUrl(a))}" alt="Card de ${esc(a.name)}: ${esc(plural(a.main + a.feat, "cover", "covers"))} no Lee Mujin Service" width="1200" height="630" data-card-img>
+      <p class="hint a-card-msg" data-card-msg>Gerando o card…</p></div>
+    <div class="a-card-acts">
+      <button class="btn sm primary" type="button" data-act="card-download" data-name="${esc(a.name)}">Baixar imagem</button>
+      <button class="btn sm" type="button" data-act="card-share" data-name="${esc(a.name)}">Compartilhar</button>
+      <button class="btn sm ghost" type="button" data-act="card-link" data-name="${esc(a.name)}">Copiar link</button>
+    </div>
+    <p class="hint">O link ${esc(cardLink(a.name).replace(/^https?:\/\//, ""))} mostra este card como prévia no WhatsApp, Discord e X.</p>
+  </section>`;
+}
+document.addEventListener("load", (ev) => {
+  if (ev.target.matches && ev.target.matches("[data-card-img]")) { const m = ev.target.parentElement.querySelector("[data-card-msg]"); if (m) m.remove(); }
+}, true);
+document.addEventListener("error", (ev) => {
+  if (ev.target.matches && ev.target.matches("[data-card-img]")) {
+    const m = ev.target.parentElement.querySelector("[data-card-msg]"); ev.target.hidden = true;
+    if (m) m.textContent = "Não foi possível gerar o card agora. Tente de novo em instantes.";
+  }
+}, true);
+async function cardFile(name) {
+  const a = aggregateArtists().find((x) => x.name === name) || { name, main: 0, feat: 0 };
+  const r = await fetch(cardUrl(a)); if (!r.ok) throw new Error("card " + r.status);
+  const blob = await r.blob();
+  const slug = normText(name).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "artista";
+  return new File([blob], `card-${slug}.png`, { type: "image/png" });
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+    const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e2) {} ta.remove(); return ok;
+  }
+}
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest && ev.target.closest('[data-act^="card-"]'); if (!b) return;
+  const name = b.dataset.name, act = b.dataset.act;
+  if (act === "card-toggle") { state.cardFor = state.cardFor === name ? null : name; renderArtist(); hydrateArt(); return; }
+  if (act === "card-link") { toast((await copyText(cardLink(name))) ? "Link copiado. Ao colar, aparece o card como prévia." : "Não foi possível copiar o link."); return; }
+  b.disabled = true;
+  try {
+    const file = await cardFile(name);
+    if (act === "card-share" && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: `${name} · Covers no Mujin`, text: cardLink(name) });
+    } else if (act === "card-share" && navigator.share) {
+      await navigator.share({ title: `${name} · Covers no Mujin`, url: cardLink(name) });
+    } else if (act === "card-share") {
+      toast((await copyText(cardLink(name))) ? "Este navegador não compartilha arquivos: o link foi copiado." : "Não foi possível compartilhar.");
+    } else {
+      const url = URL.createObjectURL(file), link = document.createElement("a");
+      link.href = url; link.download = file.name; document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+  } catch (e) { if (e && e.name !== "AbortError") toast("Não foi possível gerar o card agora."); }
+  b.disabled = false;
 });
 
 // ---------- UI wiring ----------
