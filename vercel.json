@@ -18,10 +18,5 @@
       "source": "/musica/:key",
       "destination": "/api/meta?type=song&key=:key"
     }
-  ],
-  "functions": {
-    "api/og.js": {
-      "runtime": "edge"
-    }
-  }
+  ]
 }
