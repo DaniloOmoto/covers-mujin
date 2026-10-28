@@ -43,13 +43,42 @@ const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
 const initials = (s) => { const w = String(s || "?").replace(/\(.*?\)/g, "").trim().split(/\s+/).filter(Boolean); return (((w[0] || "?")[0] || "") + (w[1] ? w[1][0] : "")).toUpperCase(); };
 const hue = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.codePointAt(0)) % 360; return h; };
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
-const e = (type, props, ...children) => ({ type, props: { ...props, children: children.length === 0 ? undefined : children.length === 1 ? children[0] : children } });
+const e = (type, props, ...kids) => { const children = kids.filter((c) => c != null && c !== false); return { type, props: { ...props, children: children.length === 0 ? undefined : children.length === 1 ? children[0] : children } }; };
 
 const BG = "#121418", INK = "#eceef1", MUTED = "#949baa", ACCENT = "#8a9bff";
 
-async function getEpisodes() {
+// Episodes come from the site's own public route (/api/episodes), which already knows how to reach
+// whatever database is connected (Upstash REST, Redis by URL…). Redis REST is only a fallback.
+async function getEpisodes(origin) {
+  try {
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 4000);
+    const r = await fetch(origin + "/api/episodes", { signal: ctrl.signal, headers: { "user-agent": "og-card" } });
+    clearTimeout(timer);
+    if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.episodes) && j.episodes.length) return j.episodes; }
+  } catch {}
   const raw = await redisHgetall("mujin:episodes");
   return Object.entries(raw).map(([id, v]) => { const x = parse(v); return x ? { ...x, id } : null; }).filter(Boolean);
+}
+
+// Geist regular and bold (the card's font; ImageResponse only ships the regular one). Korean or Japanese
+// letters are still found automatically by @vercel/og. If Google Fonts can't be reached, the default font is used.
+async function loadFonts(text) {
+  try {
+    const css = await (await fetch("https://fonts.googleapis.com/css2?family=Geist:wght@400;700&text=" + encodeURIComponent(text), {
+      headers: { "User-Agent": "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_6_8; de-at) AppleWebKit/533.21.1 (KHTML, like Gecko) Version/5.0.5 Safari/533.21.1" }, // returns TTF
+    })).text();
+    const faces = [...css.matchAll(/font-weight:\s*(\d+);[\s\S]*?src:\s*url\(([^)]+)\)\s*format\('(?:opentype|truetype)'\)/g)];
+    const fonts = [];
+    for (const [, weight, src] of faces) { const r = await fetch(src); if (r.ok) fonts.push({ name: "Geist", data: await r.arrayBuffer(), weight: Number(weight), style: "normal" }); }
+    return fonts.some((f) => f.weight === 700) ? fonts : null;
+  } catch { return null; }
+}
+function textOf(node, out = []) {
+  if (node == null || node === false) return out;
+  if (typeof node === "string" || typeof node === "number") { out.push(String(node)); return out; }
+  if (Array.isArray(node)) { for (const n of node) textOf(n, out); return out; }
+  if (node.props) textOf(node.props.children, out);
+  return out;
 }
 
 async function loadAvatar(origin, type, name, artist) {
@@ -105,35 +134,61 @@ const bigText = (t) => e("div", { style: { fontSize: "72px", fontWeight: 700, li
 const sub = (t) => e("div", { style: { fontSize: "32px", color: MUTED } }, t);
 const subAccent = (t) => e("div", { style: { fontSize: "30px", color: ACCENT, fontWeight: 600 } }, t);
 
+// Artist card: photo, name, the three numbers that matter, the songs sung the most and who sang them.
 async function buildArtist(origin, name, episodes) {
   const ak = artistKey(name);
-  let main = 0, feat = 0; const eps = new Set();
+  let main = 0, feat = 0, intl = 0, shown = name; const eps = new Set(), guests = new Map();
   const all = new Map(), songs = new Map();
   for (const ep of episodes) for (const c of ep.covers || []) {
     const k = artistKey(c.artist); if (!k) continue;
     all.set(k, (all.get(k) || 0) + 1);
     if (k !== ak) continue;
+    shown = c.artist || shown;
     if (c.feat) feat++; else main++;
+    if (c.intl) intl++;
     eps.add(ep.id);
+    if (ep.guest) guests.set(ep.guest, (guests.get(ep.guest) || 0) + 1);
     const sk = songKey(c.song);
     if (sk && !c.feat) { const s = songs.get(sk) || { title: c.song, n: 0 }; s.n++; songs.set(sk, s); }
   }
-  // the songs of this artist sung the most on the show
   const top = [...songs.values()].sort((x, y) => y.n - x.n || x.title.localeCompare(y.title)).slice(0, 3);
   const total = main + feat;
   const sorted = [...all.values()].sort((a, b) => b - a);
   const pos = total ? sorted.indexOf(total) + 1 : null;
   const avatar = await loadAvatar(origin, "artist", name);
-  return cardShell(
-    pos && pos <= 50 ? pos + "º no ranking" : "",
-    avatarBlock(avatarNode(name, avatar, 220), [
-      kicker("Artista original"),
-      bigText(name || "Artista"),
-      sub(total > 0 ? plural(total, "cover", "covers") + " em " + plural(eps.size, "episódio", "episódios") : "Ainda sem covers registrados"),
-      ...(top.length ? [e("div", { style: { fontSize: "26px", color: INK, maxWidth: "780px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } },
-        (top.length > 1 ? "Mais cantadas: " : "Música: ") + top.map((s) => s.title + (s.n > 1 ? " (" + s.n + "×)" : "")).join(" · "))] : []),
-    ])
-  );
+  const isIntl = total && intl / total > 0.5;
+  const stat = (big, small) => e("div", { style: { display: "flex", flexDirection: "column", padding: "14px 22px", borderRadius: "16px", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)", minWidth: "150px" } },
+    e("div", { style: { fontSize: "44px", fontWeight: 700, color: INK, lineHeight: 1 } }, big),
+    e("div", { style: { fontSize: "20px", color: MUTED, marginTop: "6px" } }, small));
+  const stats = total ? [
+    stat(String(total), total === 1 ? "cover" : "covers"),
+    stat(String(eps.size), eps.size === 1 ? "episódio" : "episódios"),
+    ...(pos ? [stat(pos + "º", "no ranking")] : []),
+  ] : [];
+  const songList = top.length ? e("div", { style: { display: "flex", flexDirection: "column", gap: "8px", marginTop: "6px" } },
+    e("div", { style: { fontSize: "18px", color: MUTED, textTransform: "uppercase", letterSpacing: "0.08em" } }, top.length > 1 ? "Mais cantadas" : "Música cantada"),
+    ...top.map((s, i) => e("div", { style: { display: "flex", alignItems: "center", gap: "14px", fontSize: "28px", color: INK } },
+      e("div", { style: { display: "flex", width: "34px", height: "34px", borderRadius: "50%", background: i === 0 ? ACCENT : "rgba(255,255,255,0.12)", color: i === 0 ? BG : INK, fontSize: "18px", fontWeight: 700, alignItems: "center", justifyContent: "center" } }, String(i + 1)),
+      e("div", { style: { display: "flex", maxWidth: "560px", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" } }, s.title),
+      s.n > 1 ? e("div", { style: { display: "flex", fontSize: "22px", color: MUTED } }, s.n + "×") : null,
+    ))) : null;
+  const who = [...guests.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);
+  const whoLine = who.length ? e("div", { style: { display: "flex", fontSize: "21px", color: MUTED, maxWidth: "760px", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" } },
+    "Cantado por " + who.slice(0, 3).join(", ") + (who.length > 3 ? " e mais " + (who.length - 3) : "")) : null;
+  return e("div", { style: { display: "flex", width: "1200px", height: "630px", background: BG, backgroundImage: "radial-gradient(circle at 88% 12%, rgba(138,155,255,0.28), rgba(18,20,24,0) 55%), radial-gradient(circle at 0% 100%, rgba(255,107,90,0.16), rgba(18,20,24,0) 45%)", color: INK, padding: "54px 64px", fontFamily: "Geist, sans-serif", flexDirection: "column" } },
+    e("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", color: MUTED, fontSize: "20px", letterSpacing: "0.08em", textTransform: "uppercase" } },
+      e("div", { style: { display: "flex", alignItems: "center", gap: "12px" } }, e("div", { style: { width: "12px", height: "12px", borderRadius: "50%", background: "#ff6b5a" } }), "Covers no Lee Mujin Service"),
+      e("div", { style: { display: "flex" } }, total ? (isIntl ? "Artista internacional" : "Artista original") : "Artista")),
+    e("div", { style: { display: "flex", flex: 1, alignItems: "center", gap: "52px" } },
+      avatarNode(shown, avatar, 250),
+      e("div", { style: { display: "flex", flexDirection: "column", gap: "18px", flex: 1, minWidth: 0 } },
+        e("div", { style: { display: "flex", fontSize: shown.length > 16 ? "60px" : "80px", fontWeight: 700, lineHeight: 1.02, letterSpacing: "-0.02em", maxWidth: "800px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, shown || "Artista"),
+        stats.length ? e("div", { style: { display: "flex", gap: "14px" } }, ...stats) : e("div", { style: { display: "flex", fontSize: "30px", color: MUTED } }, "Ainda sem covers registrados"),
+        songList, whoLine,
+      )),
+    e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", color: MUTED, fontSize: "20px" } },
+      e("div", { style: { display: "flex" } }, "covers-mujin.vercel.app/artista/" + shown),
+      e("div", { style: { display: "flex", color: ACCENT } }, "Ranking dos covers no Mujin")));
 }
 
 async function buildEpisode(origin, id, episodes) {
@@ -189,7 +244,7 @@ export default async function handler(req) {
 
   let node;
   try {
-    const episodes = await getEpisodes();
+    const episodes = await getEpisodes(origin);
     if (type === "artist") node = await buildArtist(origin, safeDecode(url.searchParams.get("name") || ""), episodes);
     else if (type === "episode") node = await buildEpisode(origin, safeDecode(url.searchParams.get("id") || ""), episodes);
     else if (type === "song") node = await buildSong(origin, safeDecode(url.searchParams.get("key") || ""), episodes);
@@ -200,7 +255,8 @@ export default async function handler(req) {
 
   try {
     // Korean/Japanese letters (눈의 꽃) are fine: @vercel/og loads Noto Sans KR/JP from Google Fonts by itself.
-    return new ImageResponse(node, { width: 1200, height: 630, headers: CARD_HEADERS });
+    const fonts = await loadFonts([...new Set(textOf(node).join("") + "0123456789º×")].join(""));
+    return new ImageResponse(node, { width: 1200, height: 630, headers: CARD_HEADERS, ...(fonts ? { fonts } : {}) });
   } catch {
     return new ImageResponse(fallbackCard(), { width: 1200, height: 630, headers: CARD_HEADERS });
   }
