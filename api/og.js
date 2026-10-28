@@ -10,9 +10,18 @@ import { ImageResponse } from "@vercel/og";
 export const config = { runtime: "edge" };
 
 // ---------- Redis via REST ----------
+// Same lookup as _lib.js: Vercel's integrations sometimes prefix the names (STORAGE_KV_REST_API_URL…).
+function envEnding(names) {
+  for (const n of names) if (process.env[n]) return process.env[n];
+  try {
+    const re = new RegExp("(^|_)(" + names.join("|") + ")$");
+    for (const [k, v] of Object.entries(process.env)) if (v && re.test(k)) return v;
+  } catch {}
+  return null;
+}
 async function redisHgetall(key) {
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  const url = envEnding(["KV_REST_API_URL", "UPSTASH_REDIS_REST_URL"]);
+  const token = envEnding(["KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_TOKEN"]);
   if (!url || !token) return {};
   try {
     const r = await fetch(url + "/hgetall/" + key, { headers: { Authorization: "Bearer " + token } });
@@ -164,6 +173,9 @@ function fallbackCard() {
   ));
 }
 
+// Cards change when episodes are added: never let them be cached forever (the default of ImageResponse).
+const CARD_HEADERS = { "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" };
+
 export default async function handler(req) {
   const url = new URL(req.url);
   const type = (url.searchParams.get("type") || "").toLowerCase();
@@ -181,8 +193,9 @@ export default async function handler(req) {
   }
 
   try {
-    return new ImageResponse(node, { width: 1200, height: 630 });
+    // Korean/Japanese letters (눈의 꽃) are fine: @vercel/og loads Noto Sans KR/JP from Google Fonts by itself.
+    return new ImageResponse(node, { width: 1200, height: 630, headers: CARD_HEADERS });
   } catch {
-    return new ImageResponse(fallbackCard(), { width: 1200, height: 630 });
+    return new ImageResponse(fallbackCard(), { width: 1200, height: 630, headers: CARD_HEADERS });
   }
 }
