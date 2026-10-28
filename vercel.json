@@ -1,0 +1,27 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron-backup",
+      "schedule": "0 9 * * *"
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/artista/:name",
+      "destination": "/api/meta?type=artist&name=:name"
+    },
+    {
+      "source": "/episodio/:id",
+      "destination": "/api/meta?type=episode&id=:id"
+    },
+    {
+      "source": "/musica/:key",
+      "destination": "/api/meta?type=song&key=:key"
+    }
+  ],
+  "functions": {
+    "api/og.js": {
+      "runtime": "edge"
+    }
+  }
+}

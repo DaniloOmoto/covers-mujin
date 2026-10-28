@@ -1,0 +1,232 @@
+# Ranking dos covers no Mujin
+
+Contagem dos artistas e das músicas com mais covers no Lee Mujin Service, com fotos dos artistas do Deezer e capas das músicas do iTunes.
+
+## O que tem aqui
+
+| Arquivo | Para que serve |
+| --- | --- |
+| `index.html` | O app inteiro (ranking, página do artista, episódios, grupos, conexões, importar e exportar planilha) |
+| `seed.json` | Os 83 episódios já contados, para carregar no primeiro acesso |
+| `seed-groups.json` | Lista sugerida de 48 grupos de K-pop e seus integrantes |
+| `api/groups.js` | Lê e grava os grupos e integrantes no Redis |
+| `api/episodes.js` | Lê e grava os episódios no Redis |
+| `api/artwork.js` | Busca fotos de artistas e convidados no Deezer, capa e prévia das músicas no iTunes, e guarda no Redis por 60 dias (com consulta de várias imagens de uma vez) |
+| `api/login.js` | Confere a senha de edição |
+| `api/backup.js` | Lista, cria e restaura backups (com senha) |
+| `api/cron-backup.js` | Backup diário automático, chamado pela Vercel |
+| `api/_backup.js` | Grava os backups no Vercel Blob e mantém os 30 mais recentes |
+| `rules.js` | Regras usadas pelo site e pelos testes: ordem dos episódios, títulos parecidos, semelhanças entre convidados, gerações |
+| `tests/` | Testes automáticos (`npm test`) |
+| `vercel.json` | Agenda o backup diário (09:00 UTC = 06:00 em Brasília) |
+| `api/_lib.js` | Conexão com o Redis, senha e validação |
+
+Qualquer pessoa com o link pode **ver** o ranking. Para **cadastrar, editar, importar ou trocar imagem** é preciso a senha definida em `APP_PASSWORD`.
+
+## Publicar na Vercel
+
+1. **Suba a pasta para um repositório no GitHub.** Ou, sem GitHub, rode `npx vercel` dentro da pasta e responda às perguntas.
+2. **Importe o repositório na Vercel** (Add New → Project). Em *Framework Preset* escolha **Other**. Não precisa de comando de build.
+3. **Crie o banco:** no projeto, abra **Storage → Create Database → Upstash for Redis** (plano grátis) e conecte ao projeto. A Vercel cria sozinha as variáveis de conexão. O app reconhece `KV_REST_API_URL`/`KV_REST_API_TOKEN`, `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`, as mesmas com prefixo (por exemplo `STORAGE_KV_REST_API_URL`) e também `REDIS_URL`. Se nenhuma existir, o site mostra o aviso "O banco de dados não está conectado" e não deixa salvar.
+4. **Defina a senha:** em **Settings → Environment Variables**, crie `APP_PASSWORD` com a senha que você quiser.
+5. **Faça um novo deploy** (Deployments → ⋯ → Redeploy), para as variáveis valerem.
+6. Abra o site, clique em **Entrar para editar**, digite a senha e use **Carregar os episódios já contados**.
+
+## Grupos de K-pop
+
+A aba **Grupos** mostra, para cada grupo, quais integrantes já foram ao programa (✓). O app reconhece o grupo pelo começo do nome do convidado: "IVE Rei" marca a Rei no IVE, e "NMIXX" sozinho conta como o grupo inteiro.
+
+- **Mais de um convidado:** separe com `&` ou vírgula. "fromis_9 Hayoung & Jiwon" marca as duas no fromis_9, e "IVE Leeseo & ITZY Yeji" marca uma em cada grupo.
+- **Primeiro acesso:** entre com a senha e clique em **Carregar grupos sugeridos**. Grupos com "lista incompleta" só têm os integrantes que já apareceram. Complete em **Editar grupo**.
+- **Nomes diferentes:** variações pequenas de grafia são aceitas ("Heesung" e "Heeseung"). Se o grupo tiver outro nome, cadastre em "Outros nomes" (por exemplo "(G)I-DLE" para i-dle).
+- **Grupos criados sozinhos:** ao salvar um episódio com convidado como "ILLIT Wonhee & IVE Liz", o app separa os convidados e confere cada grupo. O IVE já existe e fica como está. O ILLIT não existe, então o app confirma no [Wikidata](https://www.wikidata.org) que é um grupo coreano, cria o grupo com os integrantes atuais e já marca a Wonhee. Funciona também com nomes de mais de uma palavra ("Girls' Generation Taeyeon"). Se o grupo já estiver cadastrado com outro nome (SNSD), o nome novo entra em "Outros nomes" em vez de criar um grupo repetido. Solistas não viram grupo. O mesmo acontece depois de importar uma planilha. Para os convidados que já estavam cadastrados, use **Procurar e criar os grupos automaticamente** em "Convidados sem grupo".
+- **Busca automática de integrantes:** ao criar um grupo (inclusive pelo botão "Criar grupo" dos convidados sem grupo) ou ao completar uma lista incompleta, o app busca os integrantes no [Wikidata](https://www.wikidata.org) e preenche o formulário. Ex-integrantes ficam de fora, e dados conflitantes aparecem para você conferir. Nada é salvo antes de você revisar e clicar em Salvar. O botão **Buscar integrantes** repete a busca, e "Não é este grupo?" troca o resultado.
+- **Outros nomes:** cada integrante pode ter outros nomes entre parênteses, como `DK (Lee Seok-min, Dokyeom)`. O ✓ reconhece qualquer um deles no nome do convidado.
+- **Marcar à mão:** clique no quadradinho de quem foi num episódio que não está na contagem.
+- Convidados que não pertencem a nenhum grupo cadastrado aparecem em **Convidados sem grupo**, com um botão para criar o grupo.
+- Os grupos entram nos backups diários.
+
+## Página do artista
+
+Abra um artista no ranking e clique em **Abrir a página de…** (ou clique no nome de um artista na aba Episódios ou em Conexões). A página tem endereço próprio (`#artista/Nome`), então dá para mandar o link para alguém. Ela mostra:
+
+- total de covers (principal e feat), episódios, músicas diferentes, convidados diferentes, primeira e última vez;
+- uma linha do tempo com todos os episódios, marcando onde o artista aparece. Por padrão vai do Ep. 1 ao último, em ordem numérica (Ep. 2 vem antes do Ep. 10, que vem antes do Ep. 186). Também dá para ver em ordem decrescente, pela data do vídeo ou na ordem em que você assistiu. Episódios especiais, sem número, ficam no fim;
+- as músicas cantadas, com prévia e quem cantou cada uma;
+- quem cantou o artista, por convidado ou por grupo.
+
+## Conexões (quem canta quem)
+
+A aba **Conexões** cruza convidados e artistas. Por padrão cada convidado conta separado, como foi ao programa: "IVE Liz & ILLIT Wonhee" são dois convidados, e o mesmo integrante escrito de dois jeitos continua sendo um só. O botão **Por grupo** junta os integrantes de um grupo cadastrado (IVE Rei e IVE Liz viram IVE). A escolha fica salva e vale também para "Quem cantou" na página do artista.
+
+- **Artistas que mais convidados escolheram:** quantos convidados diferentes cantaram cada artista, que é diferente de ter mais covers.
+- **A mesma música, convidados diferentes:** músicas repetidas em episódios diferentes.
+- **Convidados com gosto parecido:** pares que cantaram pelo menos 2 artistas em comum.
+
+Filtros (combinam entre si): **Grupo**, **Geração** e **Convidado**.
+
+- **Mesma música × mesmo artista:** nos pares, ♪ marca a mesma música cantada em episódios diferentes, e "mesmo artista, músicas diferentes" aparece separado. Um dueto num mesmo episódio aparece como "cantaram juntos" e não conta como gosto parecido.
+- **Grupo escolhido:** aparece o quadro **Semelhanças entre os integrantes**, com uma tabela de afinidade (quantas músicas e artistas cada par tem em comum), os pares com mais afinidade, os artistas que vários integrantes cantaram e quem do grupo ainda não tem covers registrados.
+- **Geração:** calculada automaticamente pelo ano de estreia dos grupos (veja **Gerações** abaixo). Com gerações, o filtro **Geração** funciona, os pares podem ser vistos só da mesma geração ou só entre gerações diferentes, cada convidado mostra a geração ao lado do nome e o quadro **Por geração** conta convidados e músicas. Solistas e grupos sem ano de estreia entram em "Sem geração".
+- **Explorador:** busque por integrante, artista ou música. Um integrante abre o mapa dele; um artista ou uma música mostra quem cantou, para você escolher por onde começar. Escolha um integrante e veja o mapa das conexões dele: quem cantou as mesmas músicas (à esquerda), os artistas originais que outros convidados também cantaram (no alto) e os grupos com mais afinidade (à direita). Linha mais grossa significa mais em comum. Clicar numa ligação, no mapa ou nas listas, abre os **episódios que comprovam** a relação. Clicar no episódio leva até ele na aba Episódios, e "Explorar a partir de…" troca o integrante do centro. Afinidade de grupo: cada música igual vale 2 e cada artista em comum com músicas diferentes vale 1. Duetos no mesmo episódio aparecem como "juntos" e não contam.
+- **Grupo × grupo:** escolha dois grupos (por exemplo NMIXX × IVE) e veja a semelhança em %, as músicas iguais e os artistas em comum, cada um com os episódios e quem cantou, além de quantos artistas só um dos dois cantou. Abaixo fica a lista **Gêmeos musicais**, com os pares de grupos de repertório mais parecido. Clique num par para comparar. Cada grupo soma tudo o que os integrantes cantaram. A semelhança é o que os dois têm em comum (em episódios diferentes) dividido por todos os artistas que os dois já cantaram.
+- **Mapa de comunidades** (primeiro modo do Grafo): um mapa no estilo dos mapas de público feitos no Gephi. Cada artista original é um círculo do tamanho do número de convidados que o cantaram. Dois artistas ficam ligados (linha curva, mais grossa quando há mais em comum) quando os mesmos convidados cantaram os dois. As cores são comunidades encontradas pelo método de Louvain: grupos de artistas escolhidos pelas mesmas pessoas. A legenda dá nome a cada comunidade pelos três maiores e mostra a % de internacionais; clicar nela destaca a comunidade. O painel mostra as **pontes** (quem tem as ligações mais espalhadas entre as comunidades), e clicar num ponto lista os mais ligados, com os convidados em comum. Em "Mapa de" dá para trocar para **convidados** (ligados quando cantaram os mesmos artistas). Os filtros Grupo, Geração e Convidado também valem aqui. Uma **comunidade** é um grupo de artistas escolhidos juntos pelos mesmos convidados com mais frequência do que o acaso explicaria; artistas que quase todo mundo canta pesam menos. A legenda mostra quanto das ligações de cada comunidade fica dentro dela, e o quadro “Como ler” mostra a modularidade (o quanto a divisão é clara). Convidados que só foram juntos ao programa (um trio no mesmo episódio) contam como uma escolha só. Todos os grafos têm um quadro **Como ler**, com a pergunta que o grafo responde e o que cada marca significa; ele pode ser fechado e a escolha fica salva.
+- **Grafo:** três modos, cada um responde uma pergunta. **Artistas em comum**: os artistas originais mais cantados são círculos (quanto maior, mais convidados cantaram), e só aparecem como ponto os convidados que cantaram dois ou mais desses artistas, ou seja, quem liga um artista ao outro. Quem cantou um só artista vira "+N" no círculo. **Gosto parecido**: só convidados, ligados quando cantaram a mesma música (linha grossa) ou artistas em comum (linha fina). **Um artista**: o artista no centro, as músicas dele num anel e quem cantou cada uma no anel de fora. Os nomes nunca se sobrepõem: os menos importantes somem e voltam ao aproximar. Passar o mouse ou tocar num ponto acende as ligações dele. "Cor por geração" pinta os convidados pela geração. "Achar no grafo" localiza e centraliza um ponto. Em **Mostrar** dá para escolher **Todos os artistas** (ou todos os pares), e **Todos os convidados** mostra também quem cantou um só artista, em vez do "+N". Afastado, os nomes continuam legíveis e só os que cabem aparecem.
+
+## Gerações
+
+A geração de cada grupo é **calculada pelo ano de estreia**. Os intervalos ficam num lugar só, `config.generations` em `rules.js`, e podem ser mudados sem mexer no resto:
+
+| Geração | Estreia |
+| --- | --- |
+| 1ª | 1992–2002 |
+| 2ª | 2003–2011 |
+| 3ª | 2012–2017 |
+| 4ª | 2018–2022 |
+| 5ª | 2023 em diante |
+
+- **Ano de estreia:** cada grupo tem o seu, com a origem registrada (Wikidata ou digitado à mão). Em **Conexões → Listas → Gerações dos grupos**, o botão **Buscar anos de estreia no Wikidata** procura o ano dos grupos que ainda não têm: o início das atividades (P2031) ou, sem ele, a data de fundação (P571). Cada ano aparece com o link para o item do Wikidata, e nada é salvo antes de você aceitar. Também dá para digitar o ano na tabela ou em **Editar grupo**. "Buscar integrantes" também traz o ano.
+- **Sem ano válido:** o grupo fica "não classificado".
+- **Correção à mão:** em **Editar grupo** ou na tabela, escolha a geração e escreva a justificativa. A correção nunca é trocada pelo cálculo, e a tabela mostra as duas ("à mão (calculada: 4ª)"). Na lista de grupos, a geração à mão aparece com ✎.
+- **Integrantes:** herdam a geração do grupo. Uma pessoa em mais de um grupo só é reconhecida como a mesma pelo **id do Wikidata** (salvo quando os integrantes vêm de "Buscar integrantes"), nunca por nome parecido. Nesse caso ela aparece uma vez só, com todas as gerações ("3ª/4ª"), e entra no filtro de cada uma.
+- **Solistas:** ficam sem geração.
+- **Episódios:** a geração nunca vem do episódio em que a pessoa apareceu no programa.
+- **Migração:** a geração digitada à mão na versão anterior passa a valer como correção à mão, com a justificativa "Definida à mão antes da classificação automática". Nada é apagado.
+
+Onde aparece: filtros e quadro **Por geração** em Conexões, selos ao lado dos convidados (listas, grafo, explorador, "Quem cantou"), página do artista (geração e estreia, quando o artista é um grupo cadastrado), linha do tempo ("Quem cantou, por geração" e geração em cada episódio) e lista de grupos.
+
+## Cadastro de episódio: músicas do artista
+
+Ao clicar no campo **Música**, abre uma lista com as músicas do artista daquela linha que já estão cadastradas. Digitar filtra a lista, as setas e o Enter escolhem, e o Esc fecha. Se a música não estiver lá, a última opção, **Cadastrar título novo**, usa o que você digitou. Trocar o artista troca a lista.
+
+Se um título novo parecer um erro de digitação de uma música já cadastrada **do mesmo artista** ("Hug Mee" e "Hug Me"), o app avisa antes de salvar e você escolhe entre **Usar** o título existente ou **É outra música**. Nada é trocado sem você confirmar.
+
+Se a música ainda não foi cantada no programa, a lista também mostra o **título oficial** da faixa (♫), buscado no Deezer (e no iTunes, se precisar) só entre as músicas daquele artista. Isso evita erros de digitação. A busca começa sozinha quando você para de digitar e fica guardada por alguns dias.
+
+Para mudar a ordem das músicas, use **↑** e **↓** na linha (ou Alt+↑ / Alt+↓ com o cursor na linha). Os feats vão junto com a música.
+
+## Guia de maratona e convidados
+
+- **Guia de maratona** (aba Episódios): um quadradinho por episódio, de 1 até o último. Cheio quer dizer visto (cadastrado), vazio quer dizer que falta. Mostra quantos faltam e qual é o próximo. Clicar num quadradinho cheio abre o episódio, e num vazio (com a senha) abre o cadastro com o número preenchido. Em "Episódios lançados até agora" você informa até onde o programa já foi, para os mais novos aparecerem como faltando. Episódios que não serão assistidos, como recaps e especiais sem covers (por exemplo o Ep. 234), podem ser marcados clicando no quadradinho vazio: ficam listrados e saem da conta de "faltam". Para voltar a contar, clique de novo. Essas marcações e o último episódio ficam salvos no banco (rota `/api/settings`) e entram nos backups.
+- **Convidado clicável:** clique no nome de um convidado num episódio, ou num integrante que já foi na aba Grupos. Dá para **ver só os episódios dele** (com um botão para mostrar todos de novo) ou abrir o **resumo no Explorador** da aba Conexões.
+- **Ignorar auto-covers** (ranking): tira as músicas do próprio convidado ou do grupo dele, inclusive quando ele aparece como feat, para ver só as escolhas de fora. A escolha fica salva.
+
+Quando a mesma música foi cadastrada com dois títulos que não se parecem na escrita, como duas traduções do título coreano (Sondia: “Adult” e “Grown Ups”), abra a página do artista e use **Juntar duas músicas que são a mesma**, embaixo de “Músicas cantadas”: escolha o título a manter e a música que entra nele. Antes, é feito um backup.
+
+## Nomes parecidos
+
+Cada grafia de um artista conta separado no ranking ("Yang Da Il" e "Yang Dail" viram dois artistas). Quem entrou com a senha vê um aviso no ranking e, na aba **Planilha**, o quadro **Nomes parecidos**, que aponta:
+
+- nomes que só mudam espaço, maiúscula ou pontuação;
+- nomes com um complemento entre parênteses;
+- nomes coreanos na ordem inversa ("Baek Ye Rin" e "Yerin Baek");
+- nomes que são do mesmo grupo cadastrado ("SNSD" e "Girls' Generation");
+- diferença de uma ou duas letras ("Jang Pill Soon" e "Jang Pil Soon").
+
+Escolha qual nome fica e todos os episódios passam a usar esse nome.
+
+O mesmo quadro tem **Títulos parecidos do mesmo artista**, para músicas já cadastradas com grafias diferentes. Como funciona a comparação:
+
+- Maiúsculas, acentos, espaços e pontuação não contam: "Don't Stop Me Now" e "Dont Stop Me Now" já são a mesma música.
+- Erros de digitação são medidos pela semelhança entre os títulos. O padrão é 85%, e uma letra a mais, a menos ou trocada em títulos de 5 letras ou mais também conta. A **Sensibilidade** pode ser trocada no quadro.
+- Só compara músicas do mesmo artista. Títulos iguais de artistas diferentes nunca são juntados.
+- Remix, ao vivo, acústico, instrumental, versões em outro idioma e partes diferentes ("Pt. 1" e "Pt. 2") são sempre músicas diferentes. Antes de juntar, o app faz um backup "Antes de juntar nomes" (se o Blob estiver conectado), que pode ser restaurado na mesma aba. **Não são o mesmo** esconde o par neste navegador.
+
+## Backups
+
+Todo dia, por volta das 06:00 (horário de Brasília), a Vercel copia todos os episódios para o **Vercel Blob**, um armazenamento separado do banco Redis. Ficam os 30 backups mais recentes.
+
+**Para ativar (uma vez só):**
+
+1. No projeto da Vercel, abra **Storage → Create Storage → Blob → Continue**, escolha o acesso **Private**, crie e conecte ao projeto. A Vercel cria sozinha a variável `BLOB_STORE_ID` (em lojas mais antigas, `BLOB_READ_WRITE_TOKEN`); o app aceita as duas.
+2. Faça um **Redeploy**.
+3. (Opcional) Em **Settings → Environment Variables**, crie `CRON_SECRET` com um texto aleatório. Assim, só a própria Vercel consegue disparar o backup diário. Sem ela, qualquer um pode chamar o endereço, mas o backup só é feito se o último tiver mais de 20 horas, então não há risco.
+
+**Para usar:** na aba **Planilha**, depois de entrar com a senha, aparece a lista de backups com data, tipo e quantidade de episódios.
+
+- **Fazer backup agora** cria um backup manual na hora.
+- **Restaurar** troca os episódios atuais pelos do backup. Antes, o app guarda uma cópia do estado atual ("Antes de restaurar"), então dá para desfazer.
+- Um banco vazio nunca vira backup, para não empurrar os backups bons para fora da lista.
+- As escolhas de **Trocar imagem** não entram no backup. Se forem perdidas, o app busca as imagens de novo.
+
+A exportação em .xlsx continua valendo como cópia extra, guardada onde você quiser.
+
+## Busca de integrantes (Wikidata)
+
+Em outubro de 2026 o Wikidata deixou de responder ao endereço de busca que o site usava, e por isso "Buscar integrantes" dava erro. Agora o grupo é procurado pelo nome exato, ou por um dos outros nomes, no serviço de consultas do Wikidata (query.wikidata.org). Isso vale para "Buscar integrantes" e para a criação automática de grupos. Se o grupo estiver cadastrado lá com outra grafia (por exemplo "Big Bang" em vez de "BIGBANG"), tente essa grafia ou escolha outro resultado em "Não é este grupo?".
+
+## Testes automáticos
+
+```bash
+npm install
+npm test
+```
+
+Testam as gerações (limites de cada intervalo, ano ausente, intervalos configuráveis, correção à mão, pessoa em vários grupos, migração do campo antigo), o explorador (provas por episódio, artistas recorrentes, afinidade de grupos), a ordem numérica dos episódios (EP2 antes de EP10, EP10 antes de EP186, especiais no fim), a comparação de títulos (mesmo artista, versões separadas, limite ajustável), o mapa de comunidades (ligações por convidados em comum, comunidades de Louvain estáveis), as semelhanças entre convidados (mesma música, mesmo artista, cantaram juntos, convidado sem covers) a validação da geração no servidor e a busca de títulos oficiais (só do artista certo, sem repetir versões).
+
+## Monitoramento de erros (opcional)
+
+O site usa Sentry para capturar erros do backend e do navegador. É opcional: sem configurar, o app funciona exatamente igual e nada é enviado.
+
+**Para ativar:**
+
+1. Crie um projeto em https://sentry.io e copie o DSN.
+2. Na Vercel, em **Settings → Environment Variables**, crie:
+   - `SENTRY_DSN_FRONTEND` — o DSN do navegador (pode ser o mesmo do backend)
+   - `SENTRY_DSN_BACKEND` — o DSN do backend
+3. Faça um **Redeploy**.
+
+**O que é capturado:** erros 5xx das rotas `/api/*` (exceto `login` e `cron-backup`) e erros não tratados no navegador. Erros esperados (senha errada, banco não conectado, rate limit do Deezer/iTunes, 4xx do backup) são ignorados.
+
+**O que NÃO é capturado:** senhas, cabeçalho `x-app-password`, conteúdo de importação (arrays grandes são substituídos por `[N episódios]` ou `[N grupos]`).
+
+**Para testar sem esperar um erro real:** com o DSN configurado, abra o console em qualquer página do site e rode:
+
+```js
+setTimeout(() => { throw new Error("teste do sentry " + new Date().toISOString()); }, 0);
+```
+
+O erro deve aparecer no dashboard do Sentry em ~30 segundos.
+
+## Compartilhar um artista, episódio ou música
+
+O app tem rotas de verdade para cada página, além do `#` interno:
+
+- `/artista/<nome>` — ex.: `/artista/Crush`
+- `/episodio/<id>` — ex.: `/episodio/ep-238`
+- `/musica/<artistKey>|<songKey>` — ex.: `/musica/iu|endingscene` (use `%7C` para o `|` na URL)
+
+Ao colar uma dessas rotas no Discord, Twitter ou WhatsApp, o card mostra título e descrição com dados do cover (quantos covers, quantos episódios, quais músicas). **Sem imagem customizada nesta versão** — só título e descrição.
+
+Os links internos do app continuam usando `#` (`#artista/Crush`), porque funcionam sem reload. As rotas de barra servem para acesso externo. Um link `#artista/X` também funciona (o JS lê o hash e navega).
+
+**Como testar:**
+
+```bash
+curl -s https://covers-mujin.vercel.app/artista/Crush | grep 'og:title'
+# <meta property="og:title" content="Crush · Covers no Mujin">
+```
+
+O CDN da Vercel cacheia a resposta por 1h. Se o card no Discord ainda mostrar a versão antiga, force um redeploy e aguarde.
+
+**Sobre o `meta.js`:** ele lê o `index.html` do próprio site (fetch interno), injeta as meta tags e devolve. Se o fetch falhar, devolve uma página de fallback com as meta tags e redireciona para `/#artista/X`.
+
+## Testar no computador
+
+```bash
+npm install
+npx vercel dev
+```
+
+Sem as variáveis do Redis, a API usa um armazenamento em memória que se perde ao reiniciar. Rode `npx vercel env pull` para usar o banco de verdade localmente.
+
+## Sobre as imagens
+
+- **Artistas:** foto do Deezer (sem chave de API). Se o Deezer não tiver foto daquele artista, o app usa a capa de um álbum dele no iTunes.
+- **Músicas:** capa da própria música no iTunes e botão ▶ para ouvir a prévia de 30 segundos da versão original.
+- **Convidados dos episódios:** foto do Deezer. Quando o convidado é um integrante (por exemplo "IVE Rei"), o app usa a foto do grupo ("IVE").
+- Se a imagem vier errada, abra o artista ou a música no ranking e use **Trocar imagem** para escolher outra (fotos do Deezer primeiro, depois capas do iTunes) ou deixar sem imagem. A escolha fica salva.
+- O iTunes limita cerca de 20 buscas por minuto e o Deezer cerca de 50 a cada 5 segundos. Por isso cada imagem só é buscada uma vez e fica guardada em dois lugares:
+  - **No Redis, por 60 dias**, valendo para todos os visitantes. O navegador pergunta por todas as imagens da tela num único pedido, e só as que nunca foram buscadas vão ao Deezer ou ao iTunes, uma a uma.
+  - **No próprio navegador**, por 45 dias (até 2.500 imagens). Na próxima visita elas aparecem na hora, antes de qualquer resposta do servidor. O app ainda confere com o servidor em segundo plano, então uma imagem trocada em outro aparelho também é atualizada.
+- Quando nada é encontrado, o app mostra as iniciais e tenta de novo depois de 7 dias.

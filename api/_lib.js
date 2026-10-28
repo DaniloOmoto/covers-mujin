@@ -1,0 +1,171 @@
+// Shared helpers for the API routes (files starting with "_" are not routes on Vercel).
+import { Redis } from "@upstash/redis";
+import { timingSafeEqual, createHash } from "node:crypto";
+
+export const EP_KEY = "mujin:episodes"; // hash: episode id -> JSON
+export const GROUP_KEY = "mujin:groups"; // hash: group id -> JSON
+export const SETTINGS_KEY = "mujin:settings"; // hash: name -> JSON (marathon: episodes that don't count, last episode released)
+
+let memStore = null;
+function memoryRedis() {
+  // Local fallback when no database is configured (e.g. `vercel dev` before linking Redis).
+  if (!memStore) memStore = { kv: new Map(), hashes: new Map() };
+  const { kv, hashes } = memStore;
+  return {
+    async hgetall(key) { const h = hashes.get(key); return h && h.size ? Object.fromEntries(h) : null; },
+    async hset(key, obj) { const h = hashes.get(key) || new Map(); for (const [f, v] of Object.entries(obj)) h.set(f, v); hashes.set(key, h); return Object.keys(obj).length; },
+    async hdel(key, ...fields) { const h = hashes.get(key); let n = 0; if (h) for (const f of fields) n += h.delete(f) ? 1 : 0; return n; },
+    async del(key) { hashes.delete(key); kv.delete(key); return 1; },
+    async get(key) { const e = kv.get(key); if (!e) return null; if (e.exp && e.exp < Date.now()) { kv.delete(key); return null; } return e.v; },
+    async set(key, v, opts) { kv.set(key, { v, exp: opts && opts.ex ? Date.now() + opts.ex * 1000 : 0 }); return "OK"; },
+    async mget(...keys) { return Promise.all(keys.map((k) => this.get(k))); },
+  };
+}
+
+// Find the database settings. Vercel's integrations sometimes add a prefix to the names
+// (e.g. STORAGE_KV_REST_API_URL), so look for any variable that ends with the expected name.
+function envEnding(names) {
+  for (const n of names) if (process.env[n]) return process.env[n];
+  const re = new RegExp("(^|_)(" + names.join("|") + ")$");
+  for (const [k, v] of Object.entries(process.env)) if (v && re.test(k)) return v;
+  return null;
+}
+function tcpRedis(url) {
+  // Plain Redis connection (REDIS_URL / KV_URL), for stores that don't offer the REST API.
+  let ready = null;
+  const conn = async () => {
+    if (!ready) ready = (async () => {
+      const { createClient } = await import("redis");
+      const c = createClient({ url });
+      c.on("error", (e) => console.error("redis", e && e.message));
+      await c.connect();
+      return c;
+    })().catch((e) => { ready = null; throw e; });
+    return ready;
+  };
+  return {
+    async hgetall(key) { const r = await (await conn()).hGetAll(key); return r && Object.keys(r).length ? r : null; },
+    async hset(key, obj) { return (await conn()).hSet(key, obj); },
+    async hdel(key, ...fields) { return (await conn()).hDel(key, fields); },
+    async del(key) { return (await conn()).del(key); },
+    async get(key) { return (await conn()).get(key); },
+    async set(key, v, opts) { return (await conn()).set(key, v, opts && opts.ex ? { EX: opts.ex } : undefined); },
+    async mget(...keys) { return (await conn()).mGet(keys); },
+  };
+}
+
+let client = null, kind = "memory";
+export function redis() {
+  if (client) return client;
+  const url = envEnding(["KV_REST_API_URL", "UPSTASH_REDIS_REST_URL"]);
+  const token = envEnding(["KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_TOKEN"]);
+  const tcp = envEnding(["REDIS_URL", "KV_URL"]);
+  if (url && token) { client = new Redis({ url, token, automaticDeserialization: false }); kind = "redis"; }
+  else if (tcp) { client = tcpRedis(tcp); kind = "redis"; }
+  else client = memoryRedis();
+  return client;
+}
+// "redis" when a real database is connected, "memory" otherwise (data is lost between requests).
+export function storageKind() { redis(); return kind; }
+// On Vercel, refuse to write when no database is connected, so nothing looks saved and then vanishes.
+export function requireDb(res) {
+  if (storageKind() === "memory" && process.env.VERCEL) {
+    send(res, 503, { error: "O banco de dados não está conectado ao site. Conecte o Redis (Upstash) ao projeto na Vercel e faça um Redeploy.", code: "no_db" });
+    return false;
+  }
+  return true;
+}
+
+export function send(res, status, body, headers = {}) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  for (const [k, v] of Object.entries(headers)) res.setHeader(k, v);
+  res.end(JSON.stringify(body));
+}
+
+// Writes require the password set in the APP_PASSWORD environment variable.
+export function checkAuth(req, res) {
+  const expected = process.env.APP_PASSWORD;
+  if (!expected) { send(res, 500, { error: "Defina a variável APP_PASSWORD no painel da Vercel." }); return false; }
+  const given = String(req.headers["x-app-password"] || "");
+  const a = createHash("sha256").update(given).digest();
+  const b = createHash("sha256").update(expected).digest();
+  if (!timingSafeEqual(a, b)) { send(res, 401, { error: "Senha incorreta." }); return false; }
+  return true;
+}
+
+export async function readBody(req) {
+  if (req.body !== undefined && req.body !== null) {
+    if (typeof req.body === "string") { try { return JSON.parse(req.body); } catch { return null; } }
+    if (Buffer.isBuffer(req.body)) { try { return JSON.parse(req.body.toString("utf8")); } catch { return null; } }
+    return req.body;
+  }
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8") || "null"); } catch { return null; }
+}
+
+export function normText(s) {
+  return String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+}
+
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
+const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "");
+
+// Returns a clean episode or null if it is not valid.
+export function cleanEpisode(e) {
+  if (!e || typeof e !== "object" || !ID_RE.test(String(e.id || ""))) return null;
+  const num = e.num === null || e.num === undefined || e.num === "" ? null : Number(e.num);
+  if (num !== null && (!Number.isInteger(num) || num < 0 || num > 100000)) return null;
+  const covers = (Array.isArray(e.covers) ? e.covers : []).slice(0, 200).map((c) => ({
+    artist: str(c && c.artist, 200), song: str(c && c.song, 300), intl: !!(c && c.intl), feat: !!(c && c.feat),
+  })).filter((c) => c.artist);
+  return { id: String(e.id), num, guest: str(e.guest, 200), liveDate: date(e.liveDate), videoDate: date(e.videoDate), covers, seq: Number.isFinite(Number(e.seq)) ? Number(e.seq) : 0 };
+}
+export const validId = (id) => ID_RE.test(String(id || ""));
+
+// K-pop group: { id, name, aliases[], members[{ name, aka?, manual?, wd? }], complete, debut?, debutSource?, genManual?, genReason? }
+export function cleanGroup(g) {
+  if (!g || typeof g !== "object" || !ID_RE.test(String(g.id || ""))) return null;
+  const name = str(g.name, 80); if (!name) return null;
+  const aliases = (Array.isArray(g.aliases) ? g.aliases : []).map((a) => str(a, 80)).filter(Boolean).slice(0, 10);
+  const members = (Array.isArray(g.members) ? g.members : []).slice(0, 60).map((m) => {
+    const aka = (m && Array.isArray(m.aka) ? m.aka : []).map((x) => str(x, 60)).filter(Boolean).slice(0, 5);
+    const wd = m && /^Q\d{1,12}$/.test(String(m.wd || "")) ? String(m.wd) : null; // Wikidata id: same person in several groups
+    return { name: str(m && m.name, 60), ...(aka.length ? { aka } : {}), ...(m && m.manual ? { manual: true } : {}), ...(wd ? { wd } : {}) };
+  }).filter((m) => m.name);
+  // Generation data (all optional, so groups saved before these fields existed keep working):
+  //   debut        year of the official debut (1950-2100); the generation is calculated from it
+  //   debutSource  where the year came from: "wikidata:Q123:P2031", "manual"…
+  //   genManual    a generation set by hand (1-6), which the calculation never overwrites; genReason explains it
+  // Migration: "gen" (manual generation from the previous version) becomes genManual.
+  const int = (v, lo, hi) => { const n = Number(v); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
+  const debut = int(g.debut, 1950, 2100);
+  const debutSource = debut ? str(g.debutSource, 120) : "";
+  let genManual = int(g.genManual, 1, 6), genReason = str(g.genReason, 200);
+  if (!genManual && int(g.gen, 1, 6)) { genManual = int(g.gen, 1, 6); genReason = genReason || "Definida à mão antes da classificação automática"; }
+  return {
+    id: String(g.id), name, aliases, members, complete: !!g.complete,
+    ...(debut ? { debut } : {}), ...(debutSource ? { debutSource } : {}),
+    ...(genManual ? { genManual, ...(genReason ? { genReason } : {}) } : {}),
+  };
+}
+
+// Marathon guide: { skip: [{ n, note }], lastEp } — recaps/specials that won't be watched, and how far the show has gone.
+export function cleanMarathon(m) {
+  if (!m || typeof m !== "object") return null;
+  const seen = new Set(), skip = [];
+  for (const s of Array.isArray(m.skip) ? m.skip.slice(0, 500) : []) {
+    const n = Number(s && typeof s === "object" ? s.n : s);
+    if (!Number.isInteger(n) || n < 0 || n > 9999 || seen.has(n)) continue;
+    seen.add(n);
+    const note = String((s && s.note) || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    skip.push(note ? { n, note } : { n });
+  }
+  skip.sort((a, b) => a.n - b.n);
+  const out = { skip };
+  const last = Number(m.lastEp);
+  if (Number.isInteger(last) && last > 0 && last <= 9999) out.lastEp = last;
+  return out;
+}
