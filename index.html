@@ -1058,42 +1058,6 @@ html.sc-open { overflow: hidden; }
 .ep-card-btn { appearance: none; border: 0; background: none; padding: 0; font: inherit; font-size: 12px; cursor: pointer; }
 .mv-card { font-size: inherit; color: var(--accent); font-weight: 600; }
 
-/* ---------- watching now ---------- */
-.w-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; margin-right: 7px; box-shadow: 0 0 0 0 rgba(239,68,68,.5); animation: wPulse 1.8s infinite; vertical-align: 1px; }
-@keyframes wPulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,.5); } 70% { box-shadow: 0 0 0 7px rgba(239,68,68,0); } 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); } }
-@media (prefers-reduced-motion: reduce) { .w-dot { animation: none; } }
-.watch { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; border-color: color-mix(in srgb, #ef4444 35%, var(--line)); }
-.watch-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.watch-head h2 { margin: 0; font-size: 17px; display: flex; align-items: center; }
-.watch-head .a-card-x { margin-left: auto; }
-.watch-meta { display: grid; grid-template-columns: 110px minmax(0, 1fr) 170px; gap: 10px; }
-.watch-add.cover-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto auto auto; gap: 10px; align-items: end; padding: 12px; border-radius: 12px; background: var(--track); border: 0; }
-.watch-add .check { padding-bottom: 9px; white-space: nowrap; }
-.watch-add input[type="text"] { font-size: 16px; }
-.w-add-btn { height: 40px; }
-.w-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.w-chips .hint { width: 100%; }
-.w-chip { cursor: pointer; font: inherit; font-size: 12.5px; }
-.w-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.w-list li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
-.w-list li.ft { margin-left: 26px; border-style: dashed; }
-.w-n { font-family: var(--f-mono); font-size: 12px; color: var(--muted); text-align: right; }
-.w-t { display: flex; flex-direction: column; min-width: 0; }
-.w-t b { overflow-wrap: anywhere; }
-.w-t small { color: var(--muted); }
-.w-acts { display: flex; gap: 2px; }
-.w-empty { margin: 0; }
-.watch-foot { display: flex; align-items: center; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
-.watch-foot .err { margin-right: auto; }
-.w-warn { margin: 0; }
-@media (max-width: 720px) {
-  .watch-meta { grid-template-columns: 90px minmax(0, 1fr); }
-  .watch-meta .field:last-child { grid-column: 1 / -1; }
-  .watch-add.cover-row { grid-template-columns: 1fr 1fr; }
-  .watch-add .field { grid-column: 1 / -1; }
-  .w-add-btn { grid-column: 1 / -1; height: 46px; font-size: 15px; }
-}
-
 /* ---------- guest page ---------- */
 .gp-ep { font-size: 14px; margin: 12px 0 6px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .gp-ep:first-of-type { margin-top: 0; }
@@ -1118,12 +1082,14 @@ html.sc-open { overflow: hidden; }
 .rv-body ul { margin: 0; padding-left: 16px; display: grid; gap: 3px; }
 .rv-body p { margin: 6px 0 0; }
 @media (max-width: 560px) { .rv-body { padding-left: 14px; } }
-@media (max-width: 720px) {
-  .watch-add.cover-row { padding: 12px; border-bottom: 0; row-gap: 10px; }
-  .watch-add.cover-row > .field, .watch-add.cover-row > .w-add-btn { grid-column: 1 / -1; }
-  .watch-add.cover-row > .check { grid-column: auto; padding-bottom: 0; }
-}
 .gp-ep a { color: var(--accent); text-decoration: none; font-family: var(--f-mono); } .gp-ep a:hover { text-decoration: underline; }
+/* new episode: artists to tap, draft, "today" */
+.f-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.f-chips .hint { width: 100%; }
+.f-chip { cursor: pointer; font: inherit; font-size: 12.5px; }
+.f-chip:hover { border-color: var(--accent); color: var(--accent); }
+.f-today { font-size: 12px; font-weight: 500; color: var(--accent); margin-left: 6px; }
+.f-draft { margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 </style>
 </head>
 <body>
@@ -1187,7 +1153,6 @@ html.sc-open { overflow: hidden; }
         <div class="section-head">
           <h1>Episódios</h1><span class="pill" id="e-count"></span>
           <span class="spacer"></span>
-          <button class="btn needs-edit" id="e-watch-btn" type="button" data-act="watch-start"><span class="w-dot" aria-hidden="true"></span>Assistindo agora</button>
           <button class="btn primary needs-edit" id="e-new" type="button" data-act="new">+ Novo episódio</button>
         </div>
         <div class="toolbar">
@@ -1201,7 +1166,7 @@ html.sc-open { overflow: hidden; }
             <option value="guest-desc">Convidado (Z–A)</option>
           </select>
         </div>
-        <div id="e-watch"></div><div id="e-marathon"></div>
+        <div id="e-marathon"></div>
         <div id="e-form-slot"></div>
         <div id="e-body" class="ep-list"></div>
       </section>
@@ -1672,7 +1637,6 @@ function render() {
   renderGroups();
   renderDups();
   if (!$("#v-artista").hidden) renderArtist();
-  if (typeof renderWatch === "function") { if (state.watch && !state.watchHidden && !$("#e-watch").innerHTML) renderWatch(); }
   if (typeof renderGuest === "function" && !$("#v-convidado").hidden) renderGuest();
   if (typeof renderReview === "function" && !$("#v-planilha").hidden) renderReview();
   if (!$("#v-conexoes").hidden) renderConnections();
@@ -1934,7 +1898,8 @@ function openForm(ep) {
   const lastEp = allEpisodes().find((e) => e.seq === maxSeq);
   state.editing = ep
     ? { origId: ep.id, num: ep.num ?? "", guest: ep.guest || "", liveDate: ep.liveDate || "", videoDate: ep.videoDate || "", seq: ep.seq || 0, covers: withFeat(ep.covers).map((c) => ({ ...c })), error: "" }
-    : { origId: null, num: "", guest: "", liveDate: lastEp ? lastEp.liveDate : "", videoDate: "", seq: maxSeq + 1, covers: [blankRow()], error: "" };
+    : { origId: null, num: typeof nextToWatch === "function" ? String(nextToWatch()) : "", guest: "", liveDate: lastEp ? lastEp.liveDate : "", videoDate: "", seq: maxSeq + 1, covers: [blankRow()], error: "" };
+  if (!ep && typeof loadFormDraft === "function") { const d = loadFormDraft(); if (d) state.editing = { ...state.editing, ...d, origId: null, seq: maxSeq + 1, error: "", restored: true }; }
   state.confirmDel = null;
   $("#e-form-slot").dataset.open = "";
   switchView("episodios");
@@ -1962,10 +1927,11 @@ function renderForm() {
   slot.dataset.open = "1";
   slot.innerHTML = `<form class="form" id="ep-form" novalidate>
     <h2>${ed.origId ? "Editar episódio" : "Novo episódio"}</h2>
+    ${ed.restored ? `<p class="notice f-draft">Rascunho recuperado: o episódio que você estava cadastrando voltou como estava. <button class="btn sm ghost" type="button" data-act="f-draft-discard">Começar do zero</button></p>` : ""}
     <div class="grid4">
       <label class="field">Nº do episódio<input type="number" id="f-num" min="0" inputmode="numeric" value="${esc(ed.num)}" placeholder="186"></label>
       <label class="field">Convidado<input type="text" id="f-guest" value="${esc(ed.guest)}" placeholder="NMIXX Lily &amp; Haewon" title="Mais de um convidado: separe com &amp; ou vírgula"></label>
-      <label class="field span2">Data da live<input type="date" id="f-live" value="${esc(ed.liveDate)}"></label>
+      <label class="field span2"><span>Data da live${typeof formChipsHtml === "function" ? ` <button class="linkish f-today" type="button" data-act="f-today">usar hoje</button>` : ""}</span><input type="date" id="f-live" value="${esc(ed.liveDate)}"></label>
       <label class="field span2">Data do vídeo<input type="date" id="f-video" value="${esc(ed.videoDate)}"></label>
     </div>
     <div class="cover-rows" id="cover-rows">
@@ -1974,10 +1940,12 @@ function renderForm() {
     </div>
     <div class="form-tools"><button class="btn sm" type="button" data-act="add-row">+ Adicionar música</button>
       <span class="hint">Uma linha nova aparece sozinha ao preencher a última. Enter vai para o próximo campo; Ctrl+Enter salva. Use “+ feat” para artistas convidados e ↑ ↓ (ou Alt+↑/↓) para mudar a ordem.</span><span id="f-live-msg" class="sr-only" aria-live="polite"></span></div>
+    ${typeof formChipsHtml === "function" ? `<div class="f-chips" id="f-chips" aria-label="Toque para preencher o artista"></div>` : ""}
     <div class="form-foot"><span class="err" id="f-err" role="alert">${esc(ed.error || "")}</span>
       <div class="right"><button class="btn" type="button" data-act="cancel">Cancelar</button>${ed.origId ? "" : `<button class="btn" type="submit" data-next="1" id="f-save-next">Salvar e cadastrar outro</button>`}<button class="btn primary" type="submit" id="f-save">Salvar episódio</button></div></div>
   </form>`;
   renumberRows();
+  if (typeof renderFormChips === "function") renderFormChips();
 }
 let rowSeq = 0;
 function coverRowHtml(c) {
@@ -2000,7 +1968,7 @@ function coverRowHtml(c) {
   </div>`;
 }
 function renumberRows() { let n = 0; document.querySelectorAll("#cover-rows .cover-row:not(.feat) .idx").forEach((el) => (el.textContent = ++n)); }
-function closeForm() { state.editing = null; const slot = $("#e-form-slot"); slot.dataset.open = ""; render(); }
+function closeForm() { if (state.editing && !state.editing.origId && typeof clearFormDraft === "function") clearFormDraft(); state.editing = null; const slot = $("#e-form-slot"); slot.dataset.open = ""; render(); }
 async function saveForm(next) {
   readForm();
   const ed = state.editing;
@@ -4791,7 +4759,7 @@ function marathonHtml() {
   const skipTxt = skipped.length ? ` · ${plural(skipped.length, "recap/especial não conta", "recaps/especiais não contam")}` : "";
   return `<details class="panel mara"${open ? " open" : ""}><summary><b>Guia de maratona</b> <span class="hint">${seen} de ${counted} episódios vistos (${pct}%)${missing.length ? ` · faltam ${missing.length}` : " · tudo visto!"}${skipTxt}</span></summary>
     <div class="mara-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
-    ${missing.length ? `<p class="mara-next">Próximo a assistir: <button class="btn sm" type="button" data-act="mara-ep" data-n="${missing[0]}">Ep. ${missing[0]}</button>${state.canEdit && typeof startWatch === "function" ? `<button class="btn sm primary" type="button" data-act="watch-start" data-n="${missing[0]}"><span class="w-dot" aria-hidden="true"></span>Assistir agora</button>` : ""}
+    ${missing.length ? `<p class="mara-next">Próximo a assistir: <button class="btn sm" type="button" data-act="mara-ep" data-n="${missing[0]}">Ep. ${missing[0]}</button>
       <span class="hint">Faltam: ${ranges.slice(0, 8).map(([a, b]) => (a === b ? `Ep. ${a}` : `Ep. ${a}–${b}`)).join(", ")}${ranges.length > 8 ? ` e mais ${ranges.length - 8} trechos` : ""}</span></p>` : ""}
     <div class="mara-grid" role="list" aria-label="Episódios de 1 a ${total}: vistos, que faltam e que não contam">${blocks.map(([a, b]) => `<div class="mara-row"><span class="mara-lbl">${a}–${b}</span><div class="mara-cells">${Array.from({ length: b - a + 1 }, (_, i) => {
       const n = a + i, e = have.get(n), sk = !e && skip.has(n);
@@ -5146,13 +5114,14 @@ document.addEventListener("keydown", (ev) => {
 
 
 // ======================================================================
-// "Assistindo agora" (register an episode while watching), guest page,
-// data review panel.
+// Guest page and data review panel.
 // ======================================================================
 
-// ---------------------------------------------------------------- watching now
-// A draft lives in this browser until it is saved, so a reload in the middle of the live loses nothing.
-const todayISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+// (the "Assistindo agora" mode was removed; clear a draft it may have left in this browser)
+try { localStorage.removeItem("mujin_watch"); } catch (e) {}
+
+// ---------------------------------------------------------------- new episode: next number, artists to tap, draft, "today"
+// the next episode to watch, from the marathon guide (recaps marked there are skipped)
 function nextToWatch() {
   const have = new Set(allEpisodes().map((e) => R.epNumber(e)).filter((n) => n != null));
   const skip = (state.mara && state.mara.skip) || new Map();
@@ -5160,145 +5129,65 @@ function nextToWatch() {
   for (let n = 1; n <= max + 1; n++) if (!have.has(n) && !skip.has(n)) return n;
   return max + 1;
 }
-function saveWatchDraft() { try { if (state.watch) localStorage.setItem("mujin_watch", JSON.stringify(state.watch)); else localStorage.removeItem("mujin_watch"); } catch (e) {} }
-try { const d = JSON.parse(localStorage.getItem("mujin_watch") || "null"); if (d && Array.isArray(d.covers)) state.watch = d; } catch (e) {}
-function startWatch(num) {
-  // a draft in progress is never thrown away here: it is reopened as it was
-  if (!state.watch || (!state.watch.covers.length && !state.watch.guest)) {
-    state.watch = { num: String(num || nextToWatch()), guest: "", liveDate: todayISO(), covers: [] };
-    saveWatchDraft();
-  }
-  state.watchHidden = false;
-  if (state.editing) closeForm();
-  switchView("episodios"); renderWatch();
-  setTimeout(() => { const g = $("#w-guest"); if (g) g.focus(); const box = $("#e-watch"); if (box && box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+const todayISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+// A new episode being typed is kept in this browser until it is saved or cancelled, so a reload loses nothing.
+const DRAFT_KEY = "mujin_form_draft";
+function loadFormDraft() { try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); return d && Array.isArray(d.covers) && d.covers.some((c) => c.artist || c.song) ? d : null; } catch (e) { return null; } }
+function clearFormDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
+let draftT = 0;
+function saveFormDraft() {
+  clearTimeout(draftT);
+  draftT = setTimeout(() => {
+    const ed = state.editing; if (!ed || ed.origId || !$("#ep-form")) return;
+    readForm();
+    const covers = ed.covers.filter((c) => c.artist.trim() || (!c.feat && String(c.song || "").trim())).map(({ orphan, ...c }) => c);
+    if (!covers.length && !ed.guest.trim()) { clearFormDraft(); return; }
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ num: ed.num, guest: ed.guest, liveDate: ed.liveDate, videoDate: ed.videoDate, covers: covers.length ? [...covers, blankRow()] : [blankRow()] })); } catch (e) {}
+  }, 400);
 }
-function knownIntl(artist) { const a = aggregateArtists().find((x) => x.key === artistKey(artist)); return a ? !!a.intl : null; }
+document.addEventListener("input", (ev) => { if (ev.target.closest && ev.target.closest("#ep-form")) saveFormDraft(); });
+document.addEventListener("change", (ev) => { if (ev.target.closest && ev.target.closest("#ep-form")) saveFormDraft(); });
 // artists to tap: what this guest's group already sang, then the most sung overall
-function watchChips() {
-  const w = state.watch, out = [], seen = new Set();
+function formChips(guest) {
+  const out = [], seen = new Set();
   const add = (name) => { const k = artistKey(name); if (!k || seen.has(k)) return; seen.add(k); out.push(name); };
-  const groups = w.guest ? parseGuest(w.guest, [...state.groups.values()]).map((p) => p.group).filter(Boolean) : [];
+  const all = [...state.groups.values()];
+  const groups = guest ? parseGuest(guest, all).map((p) => p.group).filter(Boolean) : [];
   if (groups.length) {
     const ids = new Set(groups.map((g) => g.id)), cnt = new Map(), names = bestNames();
     for (const ep of allEpisodes()) {
-      if (!parseGuest(ep.guest, [...state.groups.values()]).some((p) => p.group && ids.has(p.group.id))) continue;
+      if (!parseGuest(ep.guest, all).some((p) => p.group && ids.has(p.group.id))) continue;
       for (const p of performances(ep)) { const k = artistKey(p.main.artist); cnt.set(k, (cnt.get(k) || 0) + 1); }
     }
     [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).forEach(([k]) => add(names.get(k) || k));
   }
   aggregateArtists().sort((a, b) => b.main + b.feat - (a.main + a.feat)).slice(0, 14).forEach((a) => add(a.name));
-  return { list: out.slice(0, 14), fromGroup: groups.length ? groups.map((g) => g.name).join(", ") : "" };
+  return { list: out.slice(0, 14), from: [...new Set(groups.map((g) => g.name))].join(", ") };
 }
-function renderWatch() {
-  const box = $("#e-watch"); if (!box) return;
-  const w = state.watch;
-  if (!w || !state.canEdit) { box.innerHTML = ""; return; }
-  const ch = watchChips();
-  const mains = w.covers.filter((c) => !c.feat).length;
-  const exists = w.num !== "" && state.eps.has("ep-" + Number(w.num));
-  box.innerHTML = `<section class="panel watch" aria-label="Assistindo agora">
-    <div class="watch-head"><h2><span class="w-dot" aria-hidden="true"></span>Assistindo agora</h2>
-      <span class="hint">${w.covers.length ? "Rascunho guardado neste navegador" : "Cadastre as músicas conforme o episódio passa"}</span>
-      <button class="icon-btn a-card-x" type="button" data-w="close" aria-label="Fechar o modo assistindo agora (o rascunho fica guardado)" title="Fechar (o rascunho fica guardado)">×</button></div>
-    <div class="watch-meta">
-      <label class="field">Episódio<input type="number" id="w-num" min="0" inputmode="numeric" value="${esc(w.num)}"></label>
-      <label class="field w-guest">Convidado<input type="text" id="w-guest" value="${esc(w.guest)}" placeholder="NMIXX Lily &amp; Haewon" autocomplete="off" list="w-guests"></label>
-      <label class="field">Data da live<input type="date" id="w-live" value="${esc(w.liveDate)}"></label>
-    </div>
-    ${exists ? `<p class="notice w-warn">O Ep. ${esc(w.num)} já está cadastrado. Troque o número ou edite o episódio na lista.</p>` : ""}
-    <div class="watch-add cover-row" id="w-add">
-      <label class="field">Artista original<input type="text" class="c-artist" id="w-artist" list="artist-list" placeholder="Quem canta a original" autocomplete="off"></label>
-      <label class="field">Música<input type="text" class="c-song" id="w-song" placeholder="Digite e escolha o título" autocomplete="off"></label>
-      <label class="check w-intl"><input type="checkbox" class="c-intl" id="w-intl">Intl.</label>
-      <label class="check w-feat"${mains ? "" : " hidden"}><input type="checkbox" id="w-feat">Feat. na anterior</label>
-      <button class="btn primary w-add-btn" type="button" data-w="add">+ Adicionar</button>
-    </div>
-    <div class="w-chips" aria-label="Toque para preencher o artista">${ch.fromGroup ? `<span class="hint">Já cantados por ${esc(ch.fromGroup)} e mais cantados:</span>` : `<span class="hint">Toque num artista para preencher:</span>`}
-      ${ch.list.map((n) => `<button class="u-chip w-chip" type="button" data-w="chip" data-v="${esc(n)}">${esc(n)}</button>`).join("")}</div>
-    ${w.covers.length ? `<ol class="w-list">${w.covers.map((c, i) => `<li class="${c.feat ? "ft" : ""}">
-        <span class="w-n">${c.feat ? "ft." : w.covers.slice(0, i + 1).filter((x) => !x.feat).length}</span>
-        <span class="w-t"><b>${c.feat ? esc(c.artist) : esc(c.song || "(sem título)")}</b><small>${c.feat ? "feat. na música acima" : esc(c.artist)}${c.intl ? " · Intl." : ""}</small></span>
-        <span class="w-acts">${c.feat ? "" : `<button class="icon-btn mv" type="button" data-w="up" data-i="${i}" aria-label="Subir">↑</button><button class="icon-btn mv" type="button" data-w="down" data-i="${i}" aria-label="Descer">↓</button>`}<button class="icon-btn" type="button" data-w="rm" data-i="${i}" aria-label="Remover">×</button></span></li>`).join("")}</ol>`
-      : `<p class="hint w-empty">Nenhuma música ainda. Preencha o artista e a música e toque em “+ Adicionar” (ou Enter).</p>`}
-    <div class="watch-foot"><span class="err" id="w-err" role="alert"></span>
-      <button class="btn sm ghost" type="button" data-w="discard">${state.watchDiscard ? "Toque de novo para descartar" : "Descartar"}</button>
-      <button class="btn primary" type="button" data-w="save"${mains ? "" : " disabled"}>Salvar episódio${mains ? ` (${plural(mains, "música", "músicas")})` : ""}</button></div>
-    <datalist id="w-guests">${[...new Set(allEpisodes().map((e) => e.guest).filter(Boolean))].slice(0, 400).map((g) => `<option value="${esc(g)}">`).join("")}</datalist>
-  </section>`;
+const formChipsHtml = () => true; // marks that this page has the chips (the artifact version does not)
+function renderFormChips() {
+  const box = $("#f-chips"); if (!box) return;
+  const g = $("#f-guest"), ch = formChips(g ? g.value.trim() : "");
+  box.innerHTML = `<span class="hint">${ch.from ? `Já cantados por ${esc(ch.from)} e os mais cantados` : "Artistas mais cantados"} · toque para preencher:</span>
+    ${ch.list.map((n) => `<button class="u-chip f-chip" type="button" data-act="f-chip" data-v="${esc(n)}">${esc(n)}</button>`).join("")}`;
 }
-function watchMove(i, dir) {
-  const c = state.watch.covers;
-  const block = (s) => { let e = s + 1; while (e < c.length && c[e].feat) e++; return [s, e]; };
-  const [s, e] = block(i);
-  if (dir < 0) { let p = s - 1; while (p > 0 && c[p].feat) p--; if (p < 0 || s === 0) return; const [ps] = block(p); const moved = c.splice(s, e - s); c.splice(ps, 0, ...moved); }
-  else { if (e >= c.length) return; const [, ne] = block(e); const nextBlock = c.splice(e, ne - e); c.splice(s, 0, ...nextBlock); }
-}
-function watchAdd() {
-  const w = state.watch, artist = $("#w-artist").value.trim(), song = $("#w-song").value.trim(), feat = $("#w-feat") && $("#w-feat").checked;
-  const err = $("#w-err");
-  if (!artist) { err.textContent = "Informe o artista original."; $("#w-artist").focus(); return; }
-  if (!feat && !song) { err.textContent = "Informe a música."; $("#w-song").focus(); return; }
-  const intl = $("#w-intl").checked;
-  w.covers.push(feat ? { artist, song: "", intl, feat: true } : { artist, song, intl, feat: false });
-  saveWatchDraft(); state.watchDiscard = false; renderWatch();
-  const a = $("#w-artist"); if (a) a.focus();
-}
-async function watchSave() {
-  const w = state.watch, err = $("#w-err");
-  const num = w.num === "" ? null : Number(w.num);
-  if (num == null || !Number.isInteger(num) || num < 0) { err.textContent = "Informe o número do episódio."; return; }
-  if (state.eps.has("ep-" + num)) { err.textContent = `O Ep. ${num} já está cadastrado.`; return; }
-  if (!w.covers.some((c) => !c.feat)) { err.textContent = "Adicione pelo menos uma música."; return; }
-  // feats take the song of the main row above them
-  let song = ""; const covers = w.covers.map((c) => { if (!c.feat) song = c.song; return { artist: c.artist, song: c.feat ? song : c.song, intl: !!c.intl, feat: !!c.feat }; });
-  const maxSeq = allEpisodes().reduce((m, e) => Math.max(m, e.seq || 0), -1);
-  const btn = $('[data-w="save"]'); if (btn) { btn.disabled = true; btn.textContent = "Salvando…"; }
-  try {
-    await writeEp("ep-" + num, { num, guest: w.guest.trim(), liveDate: w.liveDate, videoDate: "", covers, seq: maxSeq + 1 });
-    const n = covers.filter((c) => !c.feat).length, guest = w.guest.trim();
-    state.watch = null; saveWatchDraft(); renderWatch();
-    toast(`Ep. ${num} salvo com ${plural(n, "música", "músicas")}.`);
-    if (guest) autoGroupsFor([guest]);
-    const card = document.getElementById("epc-ep-" + num); if (card && card.scrollIntoView) { card.scrollIntoView({ behavior: "smooth", block: "center" }); card.classList.add("flash"); setTimeout(() => card.classList.remove("flash"), 2200); }
-  } catch (e) { err.textContent = errMsg(e); if (btn) { btn.disabled = false; btn.textContent = "Salvar episódio"; } }
-}
+let chipsT = 0, lastRow = null;
+document.addEventListener("input", (ev) => { if (ev.target.id === "f-guest") { clearTimeout(chipsT); chipsT = setTimeout(renderFormChips, 300); } });
+document.addEventListener("focusin", (ev) => { const r = ev.target.closest && ev.target.closest("#cover-rows .cover-row:not(.feat)"); if (r) lastRow = r; });
 document.addEventListener("click", (ev) => {
-  const go = ev.target.closest && ev.target.closest('[data-act="watch-start"]');
-  if (go) { ev.preventDefault(); startWatch(Number(go.dataset.n) || null); return; }
-  const b = ev.target.closest && ev.target.closest("#e-watch [data-w]"); if (!b) return;
-  const w = state.watch, act = b.dataset.w; if (!w) return;
-  if (act !== "discard") state.watchDiscard = false;
-  if (act === "add") watchAdd();
-  else if (act === "chip") { const a = $("#w-artist"); a.value = b.dataset.v; const k = knownIntl(b.dataset.v); if (k != null) $("#w-intl").checked = k; const s = $("#w-song"); s.focus(); }
-  else if (act === "rm") { const i = Number(b.dataset.i); let e = i + 1; if (!w.covers[i].feat) while (e < w.covers.length && w.covers[e].feat) e++; w.covers.splice(i, e - i); saveWatchDraft(); renderWatch(); }
-  else if (act === "up" || act === "down") { watchMove(Number(b.dataset.i), act === "up" ? -1 : 1); saveWatchDraft(); renderWatch(); }
-  else if (act === "save") watchSave();
-  else if (act === "close") { const box = $("#e-watch"); state.watchHidden = true; if (box) box.innerHTML = ""; toast(w.covers.length ? "Rascunho guardado. Use “Assistindo agora” para continuar." : "Modo assistindo agora fechado."); if (!w.covers.length) { state.watch = null; saveWatchDraft(); } render(); }
-  else if (act === "discard") {
-    if (w.covers.length && !state.watchDiscard) { state.watchDiscard = true; renderWatch(); return; }
-    state.watchDiscard = false; state.watch = null; saveWatchDraft(); renderWatch(); render(); toast("Rascunho descartado.");
-  }
-});
-document.addEventListener("input", (ev) => {
-  const w = state.watch; if (!w) return;
-  const id = ev.target.id;
-  if (id === "w-num") { w.num = ev.target.value; saveWatchDraft(); }
-  else if (id === "w-guest") { w.guest = ev.target.value; saveWatchDraft(); }
-  else if (id === "w-live") { w.liveDate = ev.target.value; saveWatchDraft(); }
-  else if (id === "w-artist") { const k = knownIntl(ev.target.value); if (k != null) $("#w-intl").checked = k; }
-});
-document.addEventListener("change", (ev) => {
-  if (!state.watch) return;
-  if (ev.target.id === "w-num" || ev.target.id === "w-guest") setTimeout(renderWatch, 0); // number already used? chips of the guest's group
-});
-document.addEventListener("keydown", (ev) => {
-  if (ev.key !== "Enter" || !state.watch) return;
-  const id = ev.target.id;
-  if (id === "w-song" && combo.input && combo.active >= 0) return; // the song list is choosing
-  if (id === "w-artist") { ev.preventDefault(); $("#w-song").focus(); }
-  else if (id === "w-song") { ev.preventDefault(); setTimeout(watchAdd, 0); }
-  else if (id === "w-guest" || id === "w-num") { ev.preventDefault(); $("#w-artist").focus(); }
+  const b = ev.target.closest && ev.target.closest('[data-act="f-chip"], [data-act="f-today"], [data-act="f-draft-discard"]'); if (!b) return;
+  if (b.dataset.act === "f-today") { const f = $("#f-live"); f.value = todayISO(); f.dispatchEvent(new Event("change", { bubbles: true })); return; }
+  if (b.dataset.act === "f-draft-discard") { clearFormDraft(); closeForm(); openForm(null); return; }
+  // the row being typed if its artist is empty, else the first empty one, else a new one
+  const rows = [...document.querySelectorAll("#cover-rows .cover-row:not(.feat)")];
+  const empty = (r) => !$(".c-artist", r).value.trim();
+  let row = lastRow && document.body.contains(lastRow) && empty(lastRow) ? lastRow : rows.find(empty);
+  if (!row) { const add = $('#ep-form [data-act="add-row"]'); if (add) add.click(); const all = document.querySelectorAll("#cover-rows .cover-row:not(.feat)"); row = all[all.length - 1]; }
+  if (!row) return;
+  const a = $(".c-artist", row); a.value = b.dataset.v;
+  const known = aggregateArtists().find((x) => x.key === artistKey(b.dataset.v)); if (known) $(".c-intl", row).checked = !!known.intl;
+  a.dispatchEvent(new Event("input", { bubbles: true }));
+  const s = $(".c-song", row); if (s) s.focus();
 });
 
 // ---------------------------------------------------------------- guest page (#convidado/<key>)
@@ -5474,7 +5363,6 @@ function switchView(v) {
   if (v === "conexoes") { renderConnections(); hydrateArt(); }
   if (v === "convidado" && typeof renderGuest === "function") { renderGuest(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
   if (v === "planilha" && typeof renderReview === "function") renderReview();
-  if (v === "episodios" && typeof renderWatch === "function" && state.watch) { state.watchHidden = false; renderWatch(); }
 }
 let toastT;
 function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2800); }
