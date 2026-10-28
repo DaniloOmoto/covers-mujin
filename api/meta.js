@@ -1,6 +1,7 @@
 // GET /api/meta?type=artist&name=Crush
 // GET /api/meta?type=episode&id=ep-238
 // GET /api/meta?type=song&key=iu|endingscene
+// GET /api/meta?type=live&date=2026-10-27
 //
 // Lê o index.html do próprio site (fetch interno, cacheado no CDN),
 // injeta meta tags de Open Graph e devolve o HTML. O SPA carrega normalmente
@@ -100,6 +101,15 @@ export default async function handler(req, res) {
           ? plural(songs.length, "música", "músicas") + ": " + songs.slice(0, 4).join(", ") + (songs.length > 4 ? "…" : "")
           : "Episódio do Lee Mujin Service.";
       }
+    } else if (type === "live") {
+      const date = String(q.date || "");
+      const eps = /^\d{4}-\d{2}-\d{2}$/.test(date) ? episodes.filter((e) => e.liveDate === date) : [];
+      if (eps.length) {
+        const songs = eps.reduce((s, e) => s + (e.covers || []).filter((c) => !c.feat).length, 0);
+        path = "/live/" + date;
+        title = "Live de " + date.slice(8, 10) + "/" + date.slice(5, 7) + "/" + date.slice(0, 4) + " · Covers no Mujin";
+        description = plural(eps.length, "episódio", "episódios") + " e " + plural(songs, "música", "músicas") + ": " + eps.map((e) => (e.num != null ? "Ep. " + e.num + " " : "") + (e.guest || "")).join(", ") + ".";
+      }
     } else if (type === "song") {
       const key = safeDecode(String(q.key || ""));
       const [ak, sk] = key.split("|");
@@ -131,6 +141,8 @@ export default async function handler(req, res) {
     ? proto + "://" + host + "/api/og?type=artist&name=" + encodeURIComponent(q.name)
     : type === "episode" && q.id
       ? proto + "://" + host + "/api/og?type=episode&id=" + encodeURIComponent(q.id)
+      : type === "live" && q.date
+        ? proto + "://" + host + "/api/og?type=live&date=" + encodeURIComponent(q.date)
       : type === "song" && q.key
         ? proto + "://" + host + "/api/og?type=song&key=" + encodeURIComponent(q.key)
         : "";
