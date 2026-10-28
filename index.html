@@ -1186,7 +1186,7 @@ body.can-edit .ro-only { display: none !important; }
   } catch (e) { /* silencioso */ }
 })();
 </script>
-<script src="rules.js"></script>
+<script src="/rules.js"></script>
 <script>
 // ---- Spreadsheet parsing (shared by page and test) ----
 function normText(s) {
@@ -4976,15 +4976,17 @@ drop.addEventListener("drop", (e) => { const f = e.dataTransfer && e.dataTransfe
 $("#x-btn").addEventListener("click", exportXlsx);
 
 function routeFromLocation() {
-  // Rotas externas (colar /artista/X no navegador): pathname tem prioridade.
+  // Shared links like /artista/Crush come through /api/meta (for the preview cards) and land here.
+  // Turn them into the hash routes the app uses everywhere, so the address goes back to "/" and
+  // relative files, tabs and reloads keep working.
   const p = location.pathname.replace(/\/+$/, "");
-  if (p.startsWith("/artista/")) { try { state.artistName = decodeURIComponent(p.slice(9)); } catch (e) { state.artistName = p.slice(9); } state.picker = null; switchView("artista"); return; }
-  if (p.startsWith("/episodio/")) { let id = p.slice(10); try { id = decodeURIComponent(id); } catch (e) {} state.eSearch = ""; const s = $("#e-search"); if (s) s.value = ""; switchView("episodios"); render();
-    const card = document.getElementById("epc-" + id);
-    if (card) { card.scrollIntoView({ behavior: "smooth", block: "center" }); card.classList.add("flash"); setTimeout(() => card.classList.remove("flash"), 2200); }
-    return; }
-  if (p.startsWith("/musica/")) { switchView("ranking"); state.kind = "songs"; render(); return; }
-  // Fallback: hash routing (o que o app usa internamente hoje).
+  const m = p.match(/^\/(artista|episodio|musica)\/(.+)$/);
+  if (m) {
+    let v = m[2]; try { v = decodeURIComponent(v); } catch (e) {}
+    const hash = m[1] === "musica" ? "ranking" : m[1] + "/" + encodeURIComponent(v);
+    if (m[1] === "musica") state.kind = "songs";
+    try { history.replaceState(null, "", "/#" + hash); } catch (e) {}
+  }
   routeFromHash();
 }
 function routeFromHash() {

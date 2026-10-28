@@ -2,7 +2,7 @@
 // Uso:  node apply-sprint3b-og-image.mjs [caminho-do-repo] [--dry-run]
 // Aplica a Rodada 3b: card com imagem via @vercel/og no runtime Edge.
 // - Sobrescreve api/og.js (versão Edge, sem node:crypto, Redis via REST)
-// - Patcheia vercel.json para declarar "functions": { "api/og.js": { "runtime": "edge" } }
+// - Limpa vercel.json: o runtime Edge é declarado só dentro de api/og.js (nunca em "functions")
 // - Patcheia api/meta.js: injectMeta ganha parâmetro "image"; handler monta a URL do og
 // - 100% idempotente; falha antes de escrever se alguma âncora não existir
 // - NÃO instala dependência — você precisa rodar `npm install @vercel/og`
@@ -56,9 +56,18 @@ import { ImageResponse } from "@vercel/og";
 export const config = { runtime: "edge" };
 
 // ---------- Redis via REST ----------
+// Same lookup as _lib.js: Vercel's integrations sometimes prefix the names (STORAGE_KV_REST_API_URL…).
+function envEnding(names) {
+  for (const n of names) if (process.env[n]) return process.env[n];
+  try {
+    const re = new RegExp("(^|_)(" + names.join("|") + ")$");
+    for (const [k, v] of Object.entries(process.env)) if (v && re.test(k)) return v;
+  } catch {}
+  return null;
+}
 async function redisHgetall(key) {
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  const url = envEnding(["KV_REST_API_URL", "UPSTASH_REDIS_REST_URL"]);
+  const token = envEnding(["KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_TOKEN"]);
   if (!url || !token) return {};
   try {
     const r = await fetch(url + "/hgetall/" + key, { headers: { Authorization: "Bearer " + token } });
@@ -210,6 +219,9 @@ function fallbackCard() {
   ));
 }
 
+// Cards change when episodes are added: never let them be cached forever (the default of ImageResponse).
+const CARD_HEADERS = { "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" };
+
 export default async function handler(req) {
   const url = new URL(req.url);
   const type = (url.searchParams.get("type") || "").toLowerCase();
@@ -227,9 +239,10 @@ export default async function handler(req) {
   }
 
   try {
-    return new ImageResponse(node, { width: 1200, height: 630 });
+    // Korean/Japanese letters (눈의 꽃) are fine: @vercel/og loads Noto Sans KR/JP from Google Fonts by itself.
+    return new ImageResponse(node, { width: 1200, height: 630, headers: CARD_HEADERS });
   } catch {
-    return new ImageResponse(fallbackCard(), { width: 1200, height: 630 });
+    return new ImageResponse(fallbackCard(), { width: 1200, height: 630, headers: CARD_HEADERS });
   }
 }
 `;
@@ -246,22 +259,24 @@ else {
 }
 
 // ============================================================
-// 2) vercel.json — adicionar "functions" sem tocar em crons/rewrites
+// 2) vercel.json — NÃO declarar o runtime aqui.
+//    "functions": { "api/og.js": { "runtime": "edge" } } quebra o deploy
+//    ("Function Runtimes must have a valid version"): esse campo só aceita runtimes
+//    da comunidade com versão (ex.: vercel-php@0.7.1). O Edge já vem de
+//    `export const config = { runtime: "edge" }` dentro de api/og.js.
+//    Se uma versão anterior deste script adicionou o bloco, ele é removido.
 // ============================================================
 {
   const p = join(root, "vercel.json");
-  if (!existsSync(p)) die("vercel.json não encontrado");
-  let v;
-  try { v = JSON.parse(readFileSync(p, "utf8")); } catch (err) { die("vercel.json inválido: " + err.message); }
-  if (!v.functions) v.functions = {};
-  const want = { runtime: "edge" };
-  const cur = v.functions["api/og.js"];
-  if (cur && cur.runtime === "edge") log("vercel.json — api/og.js já é edge");
-  else if (DRY) log("[dry] vercel.json: adicionaria functions[\"api/og.js\"].runtime = edge");
-  else {
-    v.functions["api/og.js"] = { ...(cur || {}), ...want };
-    writeFileSync(p, JSON.stringify(v, null, 2) + "\n");
-    log("vercel.json — functions[\"api/og.js\"].runtime = edge");
+  if (existsSync(p)) {
+    let v;
+    try { v = JSON.parse(readFileSync(p, "utf8")); } catch (err) { die("vercel.json inválido: " + err.message); }
+    if (v.functions && v.functions["api/og.js"]) {
+      delete v.functions["api/og.js"];
+      if (!Object.keys(v.functions).length) delete v.functions;
+      if (DRY) log("[dry] vercel.json: removeria functions[\"api/og.js\"]");
+      else { writeFileSync(p, JSON.stringify(v, null, 2) + "\n"); log("vercel.json — removido functions[\"api/og.js\"] (o runtime fica no próprio og.js)"); }
+    } else log("vercel.json — nada a fazer");
   }
 }
 
