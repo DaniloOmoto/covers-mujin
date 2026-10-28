@@ -1039,12 +1039,22 @@ body.can-edit .ro-only { display: none !important; }
   .side-reacts b { font-size: 12.5px; }
   .side-reacts .i { width: 14px; height: 14px; }
 }
+
+/* back to top */
+#to-top { position: fixed; right: max(18px, env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 19; display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px 10px 12px; border-radius: 99px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.14); animation: toTopIn .18s ease-out; }
+#to-top .i { width: 16px; height: 16px; }
+#to-top:hover { background: var(--hover); }
+#to-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@keyframes toTopIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 560px) { #to-top { padding: 12px; } #to-top span { display: none; } }
+@media (prefers-reduced-motion: reduce) { #to-top { animation: none; } }
+#toast:not([hidden]) ~ #to-top { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><img class="logo logo-img" src="/logo.jpg" alt="" width="32" height="32"><div><b>Ranking dos covers</b><small>Lee Mujin Service</small></div></div>
+    <div class="brand"><img class="logo logo-img" src="/logo.png" alt="" width="32" height="32"><div><b>Ranking dos covers</b><small>Lee Mujin Service</small></div></div>
     <nav class="nav" role="tablist" aria-label="Seções">
       <p class="nav-label">Visão geral</p>
       <button class="tab" role="tab" id="t-ranking" data-view="ranking" aria-selected="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Ranking</button>
@@ -1054,7 +1064,7 @@ body.can-edit .ro-only { display: none !important; }
       <button class="tab" role="tab" id="t-planilha" data-view="planilha" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Planilha</button>
     </nav>
     <a class="reacts side-reacts" href="https://cinefy.gg/tohr" target="_blank" rel="noopener noreferrer" aria-label="Assista os reacts em: tohr | Cinefy (abre em outra aba)">
-      <img src="/logo.jpg" alt="" width="28" height="28"><span>Assista os reacts em:<b>tohr | Cinefy</b></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+      <img src="/tohr.jpg" alt="" width="28" height="28"><span>Assista os reacts em:<b>tohr | Cinefy</b></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
     <div class="side-foot">
       <div class="theme-switch" role="group" aria-label="Tema">
         <button type="button" data-theme-set="system" aria-pressed="true" title="Seguir o sistema"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Auto</span></button>
@@ -4955,6 +4965,29 @@ document.addEventListener("click", async (ev) => {
   b.disabled = false;
 });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && state.cardFor && $("#a-card")) { state.cardFor = null; renderArtist(); hydrateArt(); } });
+
+// ---------------------------------------------------------------- "back to top" button for long pages (the ranking in Rolagem mode, long lists)
+const toTop = document.createElement("button");
+toTop.type = "button"; toTop.id = "to-top"; toTop.hidden = true;
+toTop.setAttribute("aria-label", "Voltar ao topo da página"); toTop.title = "Voltar ao topo";
+toTop.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span>Topo</span>';
+document.body.appendChild(toTop);
+let toTopRaf = 0;
+const updateToTop = () => {
+  toTopRaf = 0;
+  // shown once the page has gone well past the first screen
+  const show = window.scrollY > Math.max(700, window.innerHeight * 1.2);
+  if (toTop.hidden === show) toTop.hidden = !show;
+};
+window.addEventListener("scroll", () => { if (!toTopRaf) toTopRaf = requestAnimationFrame(updateToTop); }, { passive: true });
+window.addEventListener("resize", () => { if (!toTopRaf) toTopRaf = requestAnimationFrame(updateToTop); });
+toTop.addEventListener("click", () => {
+  const smooth = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+  // keyboard and screen-reader users land at the start of the page too
+  const h = document.querySelector(".view:not([hidden]) h1, .view:not([hidden]) h2");
+  if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
+});
 
 // ---------- UI wiring ----------
 const APP_TITLE = document.title;
