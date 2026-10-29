@@ -121,7 +121,7 @@ export function cleanEpisode(e) {
   const covers = (Array.isArray(e.covers) ? e.covers : []).slice(0, 200).map((c) => ({
     artist: str(c && c.artist, 200), song: str(c && c.song, 300), intl: !!(c && c.intl), feat: !!(c && c.feat),
   })).filter((c) => c.artist);
-  return { id: String(e.id), num, guest: str(e.guest, 200), liveDate: date(e.liveDate), ...(typeof ep.vodUrl === "string" && /^https?:\/\/\S+$/i.test(ep.vodUrl.trim()) ? { vodUrl: ep.vodUrl.trim().slice(0, 300) } : {}), videoDate: date(e.videoDate), covers, seq: Number.isFinite(Number(e.seq)) ? Number(e.seq) : 0 };
+  return { id: String(e.id), num, guest: str(e.guest, 200), liveDate: date(e.liveDate), ...(typeof e.vodUrl === "string" && /^https?:\/\/\S+$/i.test(e.vodUrl.trim()) ? { vodUrl: e.vodUrl.trim().slice(0, 300) } : {}), videoDate: date(e.videoDate), covers, seq: Number.isFinite(Number(e.seq)) ? Number(e.seq) : 0 };
 }
 export const validId = (id) => ID_RE.test(String(id || ""));
 

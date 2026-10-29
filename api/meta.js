@@ -18,6 +18,9 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const safeDecode = (s) => { try { return /%[0-9A-Fa-f]{2}/.test(s) ? decodeURIComponent(s) : s; } catch { return s; } };
 const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
 
+// Só aceita "host[:porta]" — impede header malicioso de virar <script>
+function safeHost(h) { return /^[a-z0-9.\-]+(:\d+)?$/i.test(String(h || "")) ? String(h) : "localhost:3000"; }
+
 function parse(v) { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } }
 
 let cachedShell = null;
@@ -28,7 +31,7 @@ async function getShell(req) {
   const now = Date.now();
   if (cachedShell && now - cachedShellAt < SHELL_TTL) return cachedShell;
   const proto = req.headers["x-forwarded-proto"] || "http";
-  const host = req.headers.host || "localhost:3000";
+  const host = safeHost(req.headers.host);
   const r = await fetch(proto + "://" + host + "/", { headers: { "user-agent": "meta-bot" } });
   if (!r.ok) throw new Error("shell " + r.status);
   cachedShell = await r.text();
@@ -44,7 +47,7 @@ function buildFallback(title, description, url) {
     + "<meta property=\"og:url\" content=\"" + esc(url) + "\">"
     + "<meta property=\"og:type\" content=\"website\">"
     + "<meta name=\"twitter:card\" content=\"summary\">"
-    + "</head><body><p>Redirecionando…</p><script>location.replace(" + JSON.stringify(url) + ")</script></body></html>";
+    + "</head><body><p>Redirecionando…</p><script>location.replace(" + JSON.stringify(url).replace(/</g, "\\u003c") + ")</script></body></html>";
 }
 
 function injectMeta(html, { title, description, url, image }) {
@@ -73,7 +76,7 @@ function injectMeta(html, { title, description, url, image }) {
 export default async function handler(req, res) {
   const q = req.query || Object.fromEntries(new URL(req.url, "http://x").searchParams);
   const type = String(q.type || "").toLowerCase();
-  const host = req.headers.host || "localhost:3000";
+  const host = safeHost(req.headers.host);
   const proto = req.headers["x-forwarded-proto"] || "http";
   let title = "Ranking dos covers no Mujin";
   let description = "Contagem dos artistas e músicas com mais covers no Lee Mujin Service.";

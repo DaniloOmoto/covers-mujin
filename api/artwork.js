@@ -101,7 +101,14 @@ async function guestCandidates(name, exhaustive) {
 
 async function candidates(type, name, artist, exhaustive) {
   if (type === "song") return itunesCandidates(type, name, artist, exhaustive);
-  if (type === "guest") return guestCandidates(name, exhaustive);
+  if (type === "guest") {
+    let guests = [];
+    try { guests = await guestCandidates(name, exhaustive); } catch (e) { if (!exhaustive) throw e; }
+    if (guests.length && !exhaustive) return guests;
+    let covers = [];
+    try { covers = await itunesCandidates("artist", name, "", exhaustive); } catch (e) { if (!guests.length) throw e; }
+    return [...guests, ...covers];
+  }
   let photos = [];
   try { photos = await deezerArtists(name); } catch (e) { if (!exhaustive) throw e; }
   if (photos.length && !exhaustive) return photos;

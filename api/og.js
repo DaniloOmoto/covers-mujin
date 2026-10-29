@@ -231,7 +231,7 @@ async function buildSong(origin, key, episodes) {
     e("div", { style: { display: "flex", flexDirection: "column", gap: "16px", flex: 1, minWidth: 0 } },
       title(songTitle, 72),
       row({ fontSize: "32px", color: ACCENT, fontWeight: 700, ...clip(780) }, artist),
-      row({ gap: "14px" }, stat(String(uses.length), uses.length === 1 ? "vez cantada" : "vezes cantada"), stat(String(guests.size), guests.size === 1 ? "convidado" : "convidados")),
+      row({ gap: "14px" }, stat(String(uses.length), uses.length === 1 ? "vez cantada" : "vezes cantadas"), stat(String(guests.size), guests.size === 1 ? "convidado" : "convidados")),
       label("Quem cantou"),
       list(byNum.slice(0, 3).map((x) => [x.guest || "Sem convidado", x.num != null ? "Ep. " + x.num : ""]), 26),
       uses.length > 3 ? row({ fontSize: "21px", color: MUTED }, "e mais " + (uses.length - 3)) : null),
