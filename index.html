@@ -6115,11 +6115,19 @@ function agShareClose() {
   if (agShareFor && agShareFor.btn) { agShareFor.btn.setAttribute("aria-expanded", "false"); }
   agShareFor = null;
 }
+// computer: a small window over the site, like other share buttons; phone: a new tab (the app takes over)
+function agOpenShare(url) {
+  if (agTouch()) { window.open(url, "_blank", "noopener"); return; }
+  const w = 600, h = 620, left = Math.round((window.screenX || 0) + Math.max(0, (window.outerWidth - w) / 2)), top = Math.round((window.screenY || 0) + Math.max(0, (window.outerHeight - h) / 3));
+  const win = window.open(url, "agshare", `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
+  if (win) { try { win.opener = null; win.focus(); } catch (e) {} return; }
+  if (!window.open(url, "_blank", "noopener")) toast("O navegador bloqueou a janela. Libere os pop-ups deste site e tente de novo.");
+}
 async function agShareTo(net) {
   if (!agShareFor) return;
   const a = agData(), { i, img, btn } = agShareFor; agShareClose();
-  const openX = (text) => window.open("https://x.com/intent/tweet?" + new URLSearchParams({ text }), "_blank", "noopener");
-  const openTg = (text) => window.open("https://t.me/share/url?" + new URLSearchParams({ url: AG_TW_URL, text }), "_blank", "noopener");
+  const openX = (text) => agOpenShare("https://x.com/intent/tweet?" + new URLSearchParams({ text }));
+  const openTg = (text) => agOpenShare("https://t.me/share/url?" + new URLSearchParams({ url: AG_TW_URL, text }));
   if (i !== null) { // a day: text only
     if (net === "x") openX(agShareText(a, i, "x"));
     else if (net === "tg") openTg(agShareText(a, i, "tg"));
