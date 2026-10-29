@@ -1,9 +1,9 @@
 // GET    /api/episodes                   -> { episodes, storage }
-// GET    /api/episodes?boot=1            -> { episodes, groups, marathon, storage }
+// GET    /api/episodes?boot=1            -> { episodes, groups, marathon, agenda, storage }
 // PUT    /api/episodes?id=ep-1  { episode, oldId? } -> { episode }   (password)
 // DELETE /api/episodes?id=ep-1                                     (password)
 // POST   /api/episodes  { episodes, replace }                      (password)
-import { redis, send, checkAuth, readBody, cleanEpisode, validId, EP_KEY, GROUP_KEY, SETTINGS_KEY, cleanMarathon, storageKind, requireDb } from "./_lib.js";
+import { redis, send, checkAuth, readBody, cleanEpisode, validId, EP_KEY, GROUP_KEY, SETTINGS_KEY, cleanMarathon, cleanAgenda, storageKind, requireDb } from "./_lib.js";
 import { captureError } from "./_sentry.js";
 
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
@@ -24,7 +24,8 @@ export default async function handler(req, res) {
         const episodes = Object.entries(allEps || {}).map(([k, v]) => { const e = parse(v); return e ? { ...e, id: k } : null; }).filter(Boolean);
         const groups = Object.entries(allGroups || {}).map(([k, v]) => { const g = parse(v); return g ? { ...g, id: k } : null; }).filter(Boolean);
         const marathon = cleanMarathon(parse((allSettings || {}).marathon)) || { skip: [] };
-        return send(res, 200, { episodes, groups, marathon, storage: storageKind() }, { "Cache-Control": "no-store" });
+        const agenda = cleanAgenda(parse((allSettings || {}).agenda));
+        return send(res, 200, { episodes, groups, marathon, agenda, storage: storageKind() }, { "Cache-Control": "no-store" });
       }
       const all = (await db.hgetall(EP_KEY)) || {};
       const episodes = Object.entries(all).map(([k, v]) => { const e = parse(v); return e ? { ...e, id: k } : null; }).filter(Boolean);

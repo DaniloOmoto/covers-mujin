@@ -4,7 +4,7 @@ import { timingSafeEqual, createHash } from "node:crypto";
 
 export const EP_KEY = "mujin:episodes"; // hash: episode id -> JSON
 export const GROUP_KEY = "mujin:groups"; // hash: group id -> JSON
-export const SETTINGS_KEY = "mujin:settings"; // hash: name -> JSON (marathon: episodes that don't count, last episode released)
+export const SETTINGS_KEY = "mujin:settings"; // hash: name -> JSON (marathon: episodes that don't count, last episode released; agenda: the live calendar)
 
 let memStore = null;
 function memoryRedis() {
@@ -168,4 +168,25 @@ export function cleanMarathon(m) {
   const last = Number(m.lastEp);
   if (Number.isInteger(last) && last > 0 && last <= 9999) out.lastEp = last;
   return out;
+}
+
+// Live calendar ("Agenda"): the week's schedule, official links and the list of contents being watched.
+// { week: [7 × { date, off, start, end, items[] }], links: [{ label, url }], contents: [{ id, type, name, status, progress }] }
+const AG_STATUS = ["watching", "todo", "done", "paused"];
+export function cleanAgenda(a) {
+  if (!a || typeof a !== "object") return null;
+  const time = (v) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || "")) ? String(v) : "");
+  const week = (Array.isArray(a.week) ? a.week : []).slice(0, 7).map((d) => ({
+    date: date(d && d.date), off: !!(d && d.off), start: time(d && d.start), end: time(d && d.end),
+    items: (d && Array.isArray(d.items) ? d.items : []).map((x) => str(x, 140)).filter(Boolean).slice(0, 25),
+  }));
+  if (week.length !== 7 || week.some((d) => !d.date)) return null;
+  const links = (Array.isArray(a.links) ? a.links : []).slice(0, 30).map((l) => ({ label: str(l && l.label, 80), url: str(l && l.url, 400) }))
+    .filter((l) => l.label && /^https:\/\/[^\s"<>]+$/i.test(l.url));
+  const seen = new Set();
+  const contents = (Array.isArray(a.contents) ? a.contents : []).slice(0, 600).map((c) => ({
+    id: ID_RE.test(String(c && c.id || "")) ? String(c.id) : "", type: str(c && c.type, 40) || "Outro", name: str(c && c.name, 160),
+    status: AG_STATUS.includes(c && c.status) ? c.status : "todo", progress: str(c && c.progress, 60),
+  })).filter((c) => c.id && c.name && !seen.has(c.id) && seen.add(c.id));
+  return { week, links, contents };
 }

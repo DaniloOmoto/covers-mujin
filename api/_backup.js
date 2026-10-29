@@ -1,7 +1,7 @@
 // Backups of the episodes in Vercel Blob (a separate store from Redis), shared by
 // /api/backup (list, run now, restore) and /api/cron-backup (daily, from vercel.json).
 import { put, list, del, get } from "@vercel/blob";
-import { redis, EP_KEY, GROUP_KEY, SETTINGS_KEY, cleanEpisode, cleanGroup, cleanMarathon } from "./_lib.js";
+import { redis, EP_KEY, GROUP_KEY, SETTINGS_KEY, cleanEpisode, cleanGroup, cleanMarathon, cleanAgenda } from "./_lib.js";
 
 const PREFIX = "mujin-backups/";
 const KEEP = 30; // newest backups kept; older ones are deleted
@@ -63,9 +63,10 @@ export async function createBackup(reason = "auto") {
   const groups = Object.entries(rawG).map(([id, v]) => { try { return { ...(typeof v === "string" ? JSON.parse(v) : v), id }; } catch { return null; } }).filter(Boolean);
   const rawS = (await redis().hgetall(SETTINGS_KEY)) || {};
   let marathon = null; try { marathon = cleanMarathon(typeof rawS.marathon === "string" ? JSON.parse(rawS.marathon) : rawS.marathon); } catch {}
+  let agenda = null; try { agenda = cleanAgenda(typeof rawS.agenda === "string" ? JSON.parse(rawS.agenda) : rawS.agenda); } catch {}
   const createdAt = new Date().toISOString();
   const pathname = `${PREFIX}${createdAt.replace(/[:.]/g, "-")}--${reason}--${episodes.length}eps.json`;
-  await store().put(pathname, JSON.stringify({ app: "covers-mujin", version: 2, createdAt, reason, count: episodes.length, episodes, groups, ...(marathon ? { marathon } : {}) }));
+  await store().put(pathname, JSON.stringify({ app: "covers-mujin", version: 2, createdAt, reason, count: episodes.length, episodes, groups, ...(marathon ? { marathon } : {}), ...(agenda ? { agenda } : {}) }));
   // keep only the newest KEEP backups
   const all = await listBackups();
   for (const { b } of all.slice(KEEP)) { try { await store().del(b); } catch (e) { console.error("prune", e); } }
@@ -98,5 +99,7 @@ export async function restoreBackup(id) {
   }
   const marathon = cleanMarathon(data.marathon);
   if (marathon) await db.hset(SETTINGS_KEY, { marathon: JSON.stringify(marathon) });
+  const agenda = cleanAgenda(data.agenda);
+  if (agenda) await db.hset(SETTINGS_KEY, { agenda: JSON.stringify(agenda) });
   return { restored: episodes.length, from: found.d };
 }
