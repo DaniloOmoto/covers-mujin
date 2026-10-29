@@ -6,6 +6,9 @@
 // POST /api/artwork  body { type, name, artist, url|null, preview? }   (password) -> saves the chosen image
 // GET  /api/artwork?tracks=1&artist=IU&q=love wi            -> { tracks: [{ title, artist, album, source }] }
 //                    official titles of that artist that match what was typed (Deezer first, then iTunes)
+// GET  /api/artwork?poster=1&kind=Anime&name=Naruto       -> { url, alt, total, link, title } | { url: null }
+//                    posters for the Agenda's "Reacts do Incentive": AniList (anime), TVmaze (K-dramas and series),
+//                    iTunes (movies, AniList for anime movies) and Steam (games)
 // POST /api/artwork  body { items: [{ type, name, artist }] }   (up to 100, no password)
 //                    -> { results: [{ url, preview } | null] }  only what is already saved; null = ask with GET
 import { redis, send, checkAuth, readBody, normText } from "./_lib.js";
@@ -171,6 +174,88 @@ async function trackSearch(artist, term) {
   return out.sort((a, b) => rank(a) - rank(b)).slice(0, 8);
 }
 
+// ---- posters for the Agenda ----
+const POSTER_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(anilist\.co|tvmaze\.com|mzstatic\.com|steamstatic\.com|myanimelist\.net)\//i;
+export function posterKind(type) {
+  const t = normText(type);
+  if (/anime/.test(t)) return "anime";
+  if (/drama|dorama|serie|series|show|reality|variedade/.test(t)) return "tv";
+  if (/filme|movie|cinema/.test(t)) return "movie";
+  if (/jogo|game/.test(t)) return "game";
+  return "";
+}
+// "Hunter x Hunter (2011)" -> { q: "Hunter x Hunter", year: 2011 }
+export function splitYear(name) {
+  const m = String(name).match(/^(.*?)\s*\((\d{4})\)\s*$/);
+  return m ? { q: m[1].trim(), year: Number(m[2]) } : { q: String(name).trim(), year: 0 };
+}
+const sameTitle = (a, b) => squash(a) === squash(b);
+const titleNear = (a, b) => { const x = squash(a), y = squash(b); return x && y && (x === y || x.startsWith(y) || y.startsWith(x)); };
+async function getJson(url, init) {
+  const r = await fetch(url, { ...init, headers: { "User-Agent": "mujin-covers/1.0", Accept: "application/json", ...(init && init.headers) } });
+  if (r.status === 429 || r.status === 403) throw rateError();
+  if (!r.ok) throw new Error(new URL(url).host + " " + r.status);
+  return r.json();
+}
+async function anilist(name, format) {
+  const { q, year } = splitYear(name);
+  const query = `query($s:String){Page(perPage:8){media(search:$s,type:ANIME,sort:SEARCH_MATCH){title{romaji english} seasonYear startDate{year} episodes format coverImage{extraLarge large} siteUrl}}}`;
+  const j = await getJson("https://graphql.anilist.co", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query, variables: { s: q } }) });
+  let list = (((j || {}).data || {}).Page || {}).media || [];
+  if (format === "MOVIE") list = list.filter((m) => m.format === "MOVIE");
+  else list = list.filter((m) => m.format !== "MUSIC");
+  const yr = (m) => m.seasonYear || (m.startDate && m.startDate.year) || 0;
+  const score = (m) => (year && yr(m) === year ? 4 : 0) + ([m.title.english, m.title.romaji].some((t) => t && sameTitle(t, q)) ? 2 : [m.title.english, m.title.romaji].some((t) => t && titleNear(t, q)) ? 1 : 0) + (m.format === "TV" ? 0.5 : 0);
+  const best = list.map((m, i) => ({ m, s: score(m) - i * 0.01 })).sort((a, b) => b.s - a.s)[0];
+  if (!best || (year && yr(best.m) !== year && best.s < 2)) return null;
+  const m = best.m, img = m.coverImage && (m.coverImage.extraLarge || m.coverImage.large);
+  return img ? { url: img, total: m.episodes || 0, link: m.siteUrl || "", title: m.title.english || m.title.romaji || "" } : null;
+}
+async function tvmaze(name) {
+  const { q, year } = splitYear(name);
+  const list = await getJson("https://api.tvmaze.com/search/shows?" + new URLSearchParams({ q }));
+  const shows = (Array.isArray(list) ? list : []).map((x) => x.show).filter((s) => s && s.image);
+  const yr = (s) => Number(String(s.premiered || "").slice(0, 4)) || 0;
+  const score = (s, i) => (year && yr(s) === year ? 4 : 0) + (sameTitle(s.name, q) ? 2 : titleNear(s.name, q) ? 1 : 0) + (s.language === "Korean" ? 0.5 : 0) - i * 0.1;
+  const best = shows.map((s, i) => ({ s, v: score(s, i) })).sort((a, b) => b.v - a.v)[0];
+  if (!best || best.v < 0.5) return null;
+  let total = 0;
+  try { const eps = await getJson(`https://api.tvmaze.com/shows/${best.s.id}/episodes`); total = Array.isArray(eps) ? eps.length : 0; } catch (e) { if (e.rate) throw e; }
+  return { url: best.s.image.original || best.s.image.medium, alt: best.s.image.medium || "", total, link: best.s.url || "", title: best.s.name };
+}
+async function itunesMovie(name) {
+  const { q, year } = splitYear(name);
+  for (const country of ["BR", "US"]) {
+    const results = await itunes({ term: q, entity: "movie", limit: "15", country });
+    const yr = (r) => Number(String(r.releaseDate || "").slice(0, 4)) || 0;
+    const score = (r, i) => (year && Math.abs(yr(r) - year) <= 1 ? 3 : 0) + (sameTitle(r.trackName, q) ? 2 : titleNear(r.trackName, q) ? 1 : 0) - i * 0.05;
+    const best = results.filter((r) => r.artworkUrl100).map((r, i) => ({ r, v: score(r, i) })).sort((a, b) => b.v - a.v)[0];
+    if (best && best.v >= (year ? 3.5 : 1.5)) {
+      const r = best.r;
+      return { url: r.artworkUrl100.replace(/\/\d+x\d+bb\./, "/600x900bb."), alt: r.artworkUrl100, total: 0, link: r.trackViewUrl || "", title: r.trackName };
+    }
+  }
+  return null;
+}
+async function steam(name) {
+  const { q } = splitYear(name);
+  const j = await getJson("https://store.steampowered.com/api/storesearch/?" + new URLSearchParams({ term: q, cc: "br", l: "portuguese" }));
+  const items = (j && Array.isArray(j.items) ? j.items : []).filter((x) => x && x.type === "app" && x.id);
+  const best = items.find((x) => sameTitle(x.name, q)) || items.find((x) => titleNear(x.name, q));
+  if (!best) return null;
+  const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${best.id}/`;
+  // the portrait cover exists for most games; the page shows the wide header when it doesn't
+  return { url: base + "library_600x900.jpg", alt: base + "header.jpg", total: 0, link: `https://store.steampowered.com/app/${best.id}/`, title: best.name };
+}
+export async function findPoster(kind, name) {
+  if (kind === "anime") return anilist(name);
+  if (kind === "tv") return tvmaze(name);
+  if (kind === "movie") return (await itunesMovie(name).catch((e) => { if (e.rate) throw e; return null; })) || anilist(name, "MOVIE");
+  if (kind === "game") return steam(name);
+  return null;
+}
+export const okPoster = (p) => !!(p && typeof p.url === "string" && POSTER_HOSTS.test(p.url));
+
 const TYPES = ["artist", "song", "guest"];
 const cacheHeaders = { "Cache-Control": "public, max-age=300, s-maxage=3600" };
 const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);
@@ -221,6 +306,18 @@ export default async function handler(req, res) {
       const tracks = await trackSearch(artist, term);
       await db.set(ck, JSON.stringify({ tracks }), { ex: (tracks.length ? 14 : 2) * 86400 });
       return send(res, 200, { tracks }, cacheHeaders);
+    }
+    if (q.poster) {
+      const name = String(q.name || "").trim().slice(0, 160), kind = posterKind(String(q.kind || ""));
+      if (!name) return send(res, 400, { error: "Informe o nome." });
+      if (!kind) return send(res, 200, { url: null }, cacheHeaders);
+      const pk = `mujin:poster:v1:${kind}:${normText(name).replace(/\s+/g, " ")}`;
+      const hit = await db.get(pk);
+      if (hit) return send(res, 200, parse(hit), cacheHeaders);
+      const found = await findPoster(kind, name);
+      const out = okPoster(found) ? { url: found.url, alt: found.alt && POSTER_HOSTS.test(found.alt) ? found.alt : "", total: found.total || 0, link: /^https:\/\//.test(found.link || "") ? found.link : "", title: found.title || "" } : { url: null };
+      await db.set(pk, JSON.stringify(out), { ex: (out.url ? CACHE_DAYS : MISS_DAYS) * 86400 });
+      return send(res, 200, out, cacheHeaders);
     }
     const type = TYPES.includes(q.type) ? q.type : "artist";
     const name = String(q.name || "").slice(0, 200), artist = String(q.artist || "").slice(0, 200);

@@ -11,7 +11,7 @@ Contagem dos artistas e das músicas com mais covers no Lee Mujin Service, com f
 | `seed-groups.json` | Lista sugerida de 48 grupos de K-pop e seus integrantes |
 | `api/groups.js` | Lê e grava os grupos e integrantes no Redis |
 | `api/episodes.js` | Lê e grava os episódios no Redis |
-| `api/artwork.js` | Busca fotos de artistas e convidados no Deezer, capa e prévia das músicas no iTunes, e guarda no Redis por 60 dias (com consulta de várias imagens de uma vez) |
+| `api/artwork.js` | Busca fotos de artistas e convidados no Deezer, capa e prévia das músicas no iTunes, capas dos Reacts do Incentive, e guarda no Redis por 60 dias (com consulta de várias imagens de uma vez) |
 | `api/login.js` | Confere a senha de edição |
 | `api/settings.js` | Guarda o guia de maratona e a agenda da live |
 | `api/backup.js` | Lista, cria e restaura backups (com senha) |
@@ -49,18 +49,21 @@ A aba **Grupos** mostra, para cada grupo, quais integrantes já foram ao program
 
 ## Agenda da live
 
-A aba **Agenda** substitui a planilha "Calendário Live do Tohr". Ela mostra:
+A aba **Agenda** substitui a planilha "Calendário Live do Tohr". Ela fica num grupo separado no menu ("Live do Tohr") e não mostra os números nem os avisos dos covers. Ela mostra:
 
 - **Ao vivo agora / Próxima live:** calculado sempre no horário de Brasília, seja qual for o fuso de quem abre. Uma live que termina "00h" acaba à meia-noite do dia seguinte. Tem o botão **Assistir na Twitch**.
 - **A semana:** um quadro por dia, com horário e conteúdos. O dia de hoje fica destacado, os que já passaram ficam apagados e o dia com live em andamento fica em vermelho. Linhas que começam com `Gameplay:`, `Anime:`, `K-Drama:`, `Filme:`, `Série:` ou `*publi` ganham ícone, e animes, doramas e filmes que estão na lista de conteúdos mostram o episódio em que parou. "Lee Mujin Service" leva à aba Episódios.
+- **Exportar PDF:** monta uma folha A4 deitada com a semana, os reacts em andamento e os links, e abre a janela de impressão do navegador. Escolha "Salvar como PDF" (no celular: Compartilhar → Imprimir → Salvar PDF). O arquivo já vem com o nome "Lives do Tohr 26-10 a 01-11".
 - **Adicionar ao calendário:** baixa um arquivo .ics com as lives da semana, que abre no Google Agenda, no calendário do celular ou no Outlook.
-- **Conteúdos** (a antiga aba "Conteúdos Incentive"): filtro por andamento (Vendo agora, Não iniciado, Pausado, Finalizado) e por tipo.
+- **Reacts do Incentive** (a antiga aba "Conteúdos Incentive"): um card por conteúdo, com capa, andamento, episódio em que parou e uma barra de progresso quando o total de episódios é conhecido. Filtro por andamento (Vendo agora, Não iniciado, Pausado, Finalizado) e por tipo. Clicar na capa abre a ficha (AniList, TVmaze, iTunes ou Steam).
 - **Links da live e canais oficiais.**
 
 Com a senha:
 
-- **Editar semana:** horário de começo e fim, "Sem live" e os conteúdos de cada dia (um por linha). **Começar a próxima semana** avança as datas sete dias e mantém o resto para você ajustar. Escolher outra data em "Segunda-feira da semana" alinha a semana inteira.
-- **Conteúdos:** **+1** avança um episódio em quem está "Vendo agora", ✎ edita, e "Excluir" pede um segundo toque para confirmar.
+- **Editar semana:** horário de começo e fim, "Sem live" e os conteúdos de cada dia, um item por vez: escolha o tipo (Quadro, Gameplay, Anime, K-Drama, Filme, Série ou Publi), digite o nome (com sugestões dos conteúdos já usados) e use ↑ ↓ × para reordenar ou remover. Enter cria o próximo item, e um nome que está nos Reacts do Incentive já ganha o tipo certo. Em Anime, K-Drama e Série aparece o campo **Ep.** para o episódio daquela live (um número ou vários, como `94-96`); a dica cinza é o episódio seguinte ao que parou. Na semana ele aparece em azul, no lugar do "parou em". **Começar a próxima semana** avança as datas sete dias e mantém o resto para você ajustar. Escolher outra data em "Segunda-feira da semana" alinha a semana inteira.
+- **Reacts do Incentive:** **+1 ep.** avança um episódio em quem está "Vendo agora", ✎ edita, e "Excluir" pede um segundo toque para confirmar. Se a capa ou o total de episódios vierem errados, informe um link de imagem ou o total no próprio formulário.
+
+As capas são buscadas sozinhas pela rota `/api/artwork?poster=1` (AniList para animes, TVmaze para doramas e séries, iTunes para filmes, com AniList para filmes de anime, e Steam para jogos) e ficam guardadas no Redis por 60 dias. Quando nada é encontrado, o card mostra o nome sobre um fundo colorido.
 - **Editar links:** um por linha, no formato `Nome | https://endereço`.
 
 Até a primeira vez que algo for salvo, a aba mostra os dados copiados da planilha (semana de 26/10 a 01/11/2026). A partir daí tudo fica no banco, pela rota `/api/settings`, e entra nos backups.

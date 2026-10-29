@@ -171,7 +171,7 @@ export function cleanMarathon(m) {
 }
 
 // Live calendar ("Agenda"): the week's schedule, official links and the list of contents being watched.
-// { week: [7 × { date, off, start, end, items[] }], links: [{ label, url }], contents: [{ id, type, name, status, progress }] }
+// { week: [7 × { date, off, start, end, items[] }], links: [{ label, url }], contents: [{ id, type, name, status, progress, img?, total? }] }
 const AG_STATUS = ["watching", "todo", "done", "paused"];
 export function cleanAgenda(a) {
   if (!a || typeof a !== "object") return null;
@@ -187,6 +187,9 @@ export function cleanAgenda(a) {
   const contents = (Array.isArray(a.contents) ? a.contents : []).slice(0, 600).map((c) => ({
     id: ID_RE.test(String(c && c.id || "")) ? String(c.id) : "", type: str(c && c.type, 40) || "Outro", name: str(c && c.name, 160),
     status: AG_STATUS.includes(c && c.status) ? c.status : "todo", progress: str(c && c.progress, 60),
+    // optional: a poster chosen by hand and the number of episodes, when the automatic lookup gets it wrong
+    ...(typeof (c && c.img) === "string" && /^https:\/\/[^\s"<>]+$/i.test(c.img.trim()) ? { img: c.img.trim().slice(0, 400) } : {}),
+    ...(Number.isInteger(c && c.total) && c.total > 0 && c.total < 10000 ? { total: c.total } : {}),
   })).filter((c) => c.id && c.name && !seen.has(c.id) && seen.add(c.id));
   return { week, links, contents };
 }

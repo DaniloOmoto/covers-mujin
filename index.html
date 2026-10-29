@@ -1138,20 +1138,12 @@ html.sc-open { overflow: hidden; }
 .k-publi .ag-ic { color: var(--amber); }
 .k-publi small { color: var(--amber); }
 .ag-prog { display: inline-block; font-family: var(--f-mono); font-size: 10.5px; padding: 0 5px; border-radius: 5px; background: var(--track); color: var(--muted); white-space: nowrap; }
-.ag-cols { margin-top: 0; }
 .ag-seg { flex-wrap: wrap; max-width: 100%; }
 .ag-seg small { font-family: var(--f-mono); font-size: 10.5px; color: var(--muted); }
 .ag-types { margin-top: 0; }
 .ag-types .u-chip { cursor: pointer; font: inherit; font-size: 12px; color: var(--ink); }
 .ag-types .u-chip:hover { border-color: var(--line-strong); }
 .ag-types .u-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.ag-clist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-.ag-clist li { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--line); min-height: 44px; }
-.ag-ct { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ag-cn { min-width: 0; }
-.ag-cn b { font-weight: 550; overflow-wrap: anywhere; }
-.ag-cn small { display: block; font-size: 11.5px; color: var(--muted); }
-.ag-cp { font-family: var(--f-mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
 .ag-cacts { display: inline-flex; gap: 2px; align-items: center; }
 .ag-cform { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--zebra); scroll-margin: 80px; }
 .ag-cform h3 { font-size: 14px; font-weight: 650; }
@@ -1177,11 +1169,75 @@ html.sc-open { overflow: hidden; }
 .ag-edit code { font-family: var(--f-mono); font-size: 12px; background: var(--track); padding: 1px 5px; border-radius: 5px; }
 .ag-edit-top { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .ag-edit-top .field { width: 200px; }
-.ag-edit-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-items: start; }
+.ag-edit-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 10px; align-items: start; }
 .ag-ed { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; background: var(--zebra); }
 .ag-ed legend { font-weight: 650; font-size: 13px; padding: 0 4px; }
 .ag-ed-times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ag-ed [hidden] { display: none !important; }
+body[data-area="live"] .stats, body[data-area="live"] #store-notice { display: none !important; }
+.nav-group { margin-top: 14px; }
+.ag-ed-items { display: flex; flex-direction: column; gap: 6px; }
+.ag-ed-lbl { font-size: 12px; color: var(--muted); }
+.ag-ed-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ag-ed-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.ag-ed-row select, .ag-ed-row input { height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; background: var(--surface); color: var(--ink); min-width: 0; width: 100%; }
+.ag-ed-row select:focus, .ag-ed-row input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.ag-ed-row.has-ep { grid-template-columns: 112px minmax(0, 1fr) 104px auto; }
+.ag-e { display: none; align-items: center; gap: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); height: 34px; padding-left: 8px; min-width: 0; }
+.ag-ed-row.has-ep .ag-e { display: flex; }
+.ag-e span { font-size: 12px; color: var(--muted); font-family: var(--f-mono); }
+.ag-ed-row .ag-e input { border: 0; height: 32px; padding: 0 6px 0 4px; background: none; font-family: var(--f-mono); box-shadow: none; }
+.ag-e:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ag-prog.ag-plan { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.ag-ed-btns { display: inline-flex; }
+.ag-ed-btns .icon-btn { width: 26px; height: 30px; font-size: 15px; }
+.ag-ed-btns .icon-btn:disabled { opacity: .3; cursor: default; background: none; }
+.ag-ed-add { align-self: flex-start; }
+@media (max-width: 560px) { .ag-ed-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "k b" "n n"; gap: 4px 6px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); } .ag-ed-row .ag-k { grid-area: k; max-width: 150px; } .ag-ed-row .ag-n { grid-area: n; } .ag-ed-btns { grid-area: b; } .ag-ed-row.has-ep { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "k b" "n e"; } .ag-ed-row .ag-e { grid-area: e; width: 110px; } .ag-ed-btns .icon-btn { width: 34px; height: 34px; } }
+
+/* Reacts do Incentive: poster cards */
+.ag-contents { margin-bottom: 14px; }
+.ag-contents .panel-head .spacer { flex: 1; }
+.ag-contents .panel-head .hint { margin: 2px 0 0; font-size: 12.5px; }
+.ag-filters { display: flex; flex-direction: column; gap: 8px; }
+.ag-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 14px; }
+.ag-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ag-poster { position: relative; display: block; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--track); border: 1px solid var(--line); color: inherit; text-decoration: none; isolation: isolate; }
+a.ag-poster:hover .ag-img { transform: scale(1.03); }
+.ag-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .25s ease; z-index: 1; }
+.ag-img.wide { object-position: center; }
+.ag-ph { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 14px 12px 38px; background: linear-gradient(160deg, var(--surface), var(--track)); }
+.ag-ph .ag-ic { width: 26px; height: 26px; }
+.ag-ph b { font-size: 15px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.ag-card.k-anime .ag-ph { background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--gen1) 22%, var(--track))); }
+.ag-card.k-drama .ag-ph { background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--gen2) 22%, var(--track))); }
+.ag-card.k-movie .ag-ph { background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--gen3) 22%, var(--track))); }
+.ag-card.k-game .ag-ph { background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--gen4) 22%, var(--track))); }
+.ag-badge, .ag-st { position: absolute; z-index: 2; font-size: 10.5px; font-weight: 650; letter-spacing: .03em; padding: 2px 7px; border-radius: 6px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.ag-badge { top: 8px; left: 8px; text-transform: uppercase; background: rgba(12, 14, 17, .72); color: #fff; }
+.ag-st { bottom: 8px; left: 8px; background: rgba(255, 255, 255, .9); color: #121418; }
+.ag-st.st-watching { background: #17794a; color: #fff; }
+.ag-st.st-paused { background: #a95f05; color: #fff; }
+.ag-st.st-done { background: rgba(12, 14, 17, .72); color: #fff; }
+.ag-cbody { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.ag-ctitle { font-weight: 600; font-size: 13.5px; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ag-cprog { display: flex; flex-direction: column; gap: 4px; font-family: var(--f-mono); font-size: 12px; color: var(--ink); }
+.ag-cprog small { color: var(--muted); font-size: 11.5px; }
+.ag-bar { display: block; height: 5px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.ag-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ok); }
+.ag-card.k-anime .ag-bar i { background: var(--gen1); }
+.ag-card.k-drama .ag-bar i { background: var(--gen2); }
+.ag-card.k-movie .ag-bar i { background: var(--gen3); }
+.ag-card.k-game .ag-bar i { background: var(--gen4); }
+.ag-cacts { display: flex; gap: 4px; align-items: center; margin-top: 2px; }
+.ag-cgrid .field small { font-size: 11px; }
+.ag-linklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 10px; }
+@media (max-width: 860px) { #t-agenda { margin-left: 6px; position: relative; } #t-agenda::before { content: ""; position: absolute; left: -6px; top: 7px; bottom: 7px; width: 1px; background: var(--line-strong); } }
+@media (max-width: 560px) {
+  .ag-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+  .ag-seg { display: flex; }
+  .ag-seg button { flex: 1 1 auto; justify-content: center; }
+}
 @media (max-width: 1180px) and (min-width: 861px) { .ag-week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .ag-week { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) {
@@ -1191,13 +1247,43 @@ html.sc-open { overflow: hidden; }
   .ag-day.off header { gap: 10px; }
   .ag-day.past:not(.off) .ag-items { display: none; }
   .ag-banner .ag-watch { margin-left: 0; width: 100%; height: 36px; }
-  .ag-clist li { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 0; }
-  .ag-ct { grid-column: 1 / -1; }
-  .ag-cgrid { grid-template-columns: minmax(0, 1fr); }
+      .ag-cgrid { grid-template-columns: minmax(0, 1fr); }
   .ag-edit-top .field { width: 100%; }
   .ag-head .btn { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) { .ag-live-dot { animation: none; } }
+
+/* ---------- agenda: printable sheet (Exportar PDF) ---------- */
+#ag-print { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 9mm; }
+  body.ag-printing { background: #fff !important; }
+  body.ag-printing > *:not(#ag-print) { display: none !important; }
+  body.ag-printing #ag-print { display: block; color: #121418; font-family: var(--f-sans); font-size: 10.5px; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #ag-print .agp-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #121418; padding-bottom: 6px; margin-bottom: 8px; }
+  #ag-print h1 { font-size: 19px; font-weight: 700; margin: 0; }
+  #ag-print .agp-head p { margin: 2px 0 0; color: #555b66; font-size: 11px; }
+  #ag-print .agp-head img { border-radius: 50%; }
+  #ag-print .agp-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+  #ag-print .agp-day { border: 1px solid #c9ced6; border-radius: 6px; padding: 6px; break-inside: avoid; min-height: 300px; }
+  #ag-print .agp-day.off { background: #f3f4f6; min-height: 0; }
+  #ag-print .agp-dh { display: flex; justify-content: space-between; align-items: baseline; }
+  #ag-print .agp-dh b { font-size: 11.5px; }
+  #ag-print .agp-dh span { color: #697080; font-family: var(--f-mono); font-size: 10px; }
+  #ag-print .agp-time { display: inline-block; margin: 4px 0 6px; padding: 1px 6px; border-radius: 4px; background: #121418; color: #fff; font-family: var(--f-mono); font-size: 10px; font-weight: 600; }
+  #ag-print .agp-day.off .agp-time { background: none; color: #697080; padding: 0; }
+  #ag-print ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+  #ag-print li { border-left: 3px solid #a3a9b5; padding-left: 5px; }
+  #ag-print li small { display: block; font-size: 8.5px; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; color: #697080; }
+  #ag-print li em, #ag-print .agp-watch em { font-style: normal; font-family: var(--f-mono); font-size: 9px; background: #e8ebfc; color: #3043d1; padding: 0 4px; border-radius: 3px; white-space: nowrap; }
+  #ag-print li.k-anime { border-color: #c2410c; } #ag-print li.k-drama { border-color: #a21caf; } #ag-print li.k-movie { border-color: #0f766e; } #ag-print li.k-game { border-color: #2563eb; } #ag-print li.k-publi { border-color: #a95f05; }
+  #ag-print .agp-sec { margin-top: 8px; break-inside: avoid; }
+  #ag-print h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 4px; color: #3a3f48; }
+  #ag-print .agp-watch, #ag-print .agp-links { display: flex; flex-wrap: wrap; gap: 3px 14px; }
+  #ag-print .agp-watch small { color: #697080; text-transform: uppercase; font-size: 8.5px; font-weight: 700; }
+  #ag-print .agp-links span { color: #555b66; font-size: 9.5px; }
+  #ag-print .agp-links b { color: #121418; }
+}
 </style>
 </head>
 <body>
@@ -1210,8 +1296,9 @@ html.sc-open { overflow: hidden; }
       <button class="tab" role="tab" id="t-episodios" data-view="episodios" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8M10 9.5v5l4.5-2.5z"/></svg>Episódios <span class="num" id="t-ep-count"></span></button>
       <button class="tab" role="tab" id="t-grupos" data-view="grupos" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M15.5 14.2A5 5 0 0 1 21.5 19"/></svg>Grupos</button>
       <button class="tab" role="tab" id="t-conexoes" data-view="conexoes" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8.3 7.1 15.7 7.4M7 8.4l1.4 7.2M16.5 10.1l-5.6 6.2"/></svg>Conexões</button>
-      <button class="tab" role="tab" id="t-agenda" data-view="agenda" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17.5h3"/></svg>Agenda</button>
       <button class="tab" role="tab" id="t-planilha" data-view="planilha" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Planilha</button>
+      <p class="nav-label nav-group">Live do Tohr</p>
+      <button class="tab" role="tab" id="t-agenda" data-view="agenda" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17.5h3"/></svg>Agenda</button>
     </nav>
     <a class="reacts side-reacts" href="https://cinefy.gg/tohr" target="_blank" rel="noopener noreferrer" aria-label="Assista os reacts em: tohr | Cinefy (abre em outra aba)">
       <img src="/tohr.jpg" alt="" width="28" height="28"><span>Assista os reacts em:<b>tohr | Cinefy</b></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
@@ -1226,7 +1313,7 @@ html.sc-open { overflow: hidden; }
   </aside>
 
   <div class="main">
-    <div class="crumbs"><span>Lee Mujin Service</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><path d="m9 6 6 6-6 6"/></svg><b id="crumb">Ranking</b></div>
+    <div class="crumbs"><span id="crumb-root">Lee Mujin Service</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><path d="m9 6 6 6-6 6"/></svg><b id="crumb">Ranking</b></div>
     <dl class="stats" aria-live="polite">
       <div class="stat"><dt>Episódios vistos</dt><dd id="s-eps">–</dd></div>
       <div class="stat"><dt>Artistas diferentes</dt><dd id="s-artists">–</dd></div>
@@ -5648,10 +5735,16 @@ const AG_KINDS = [
   [/^\*?\s*publi/i, "publi", "Publi"], [/^gameplay\s*:/i, "game", "Gameplay"], [/^anime\s*:/i, "anime", "Anime"],
   [/^k-?drama\s*:/i, "drama", "K-drama"], [/^filme\s*:/i, "movie", "Filme"], [/^s[ée]rie\s*:/i, "drama", "Série"],
 ];
-function agItem(text) {
-  for (const [re, cls, label] of AG_KINDS) if (re.test(text)) return { cls, label, name: text.replace(/^\*?\s*publi\s*(gameplay)?\s*:?\s*/i, "").replace(/^[^:]+:\s*/, "") || text };
-  return { cls: "show", label: "", name: text };
+// "Anime: Jujutsu Kaisen · Ep. 14-15" -> { cls: "anime", label: "Anime", name: "Jujutsu Kaisen", ep: "14-15" }
+const AG_EP_RE = /\s+·\s+Ep\.?\s*([^·]+?)\s*$/i;
+function agItem(raw) {
+  const m = String(raw || "").match(AG_EP_RE), ep = m ? m[1] : "", text = m ? raw.slice(0, m.index) : String(raw || "");
+  for (const [re, cls, label] of AG_KINDS) if (re.test(text)) return { cls, label, ep, name: text.replace(/^\*?\s*publi\s*(gameplay)?\s*:?\s*/i, "").replace(/^[^:]+:\s*/, "") || text };
+  return { cls: "show", label: "", name: text, ep };
 }
+// kinds that are watched episode by episode
+const agHasEp = (kind) => ["Anime", "K-drama", "Série"].includes(kind);
+const agCleanEp = (v) => String(v || "").trim().replace(/^ep(is[oó]dio)?s?\.?\s*/i, "").replace(/\s*(a|até)\s*/i, "-").slice(0, 20);
 // "Anime: Hunter x Hunter" -> the content "Hunter x Hunter (2011)" and how far it is
 function agContentFor(name, contents) {
   const k = normText(name).replace(/\s*\(\d{4}\)\s*$/, "").replace(/[^a-z0-9]+/g, "");
@@ -5688,23 +5781,21 @@ function renderAgenda() {
       <p class="ag-time">${live ? '<span class="ag-live-dot" aria-hidden="true"></span>' : ""}${esc(durLabel(d))}</p>
       ${d.items.length ? `<ul class="ag-items">${d.items.map((t) => {
         const it = agItem(t), c = it.cls !== "show" && it.cls !== "publi" ? agContentFor(it.name, a.contents) : null, mujin = /lee\s*mujin/i.test(t);
-        return `<li class="k-${it.cls}">${agIcon(it.cls)}<span>${it.label ? `<small>${esc(it.label)}</small>` : ""}${mujin ? `<a href="#episodios">${esc(it.name)}</a>` : esc(it.name)}${c && c.progress ? ` <span class="ag-prog">${esc(c.progress)}</span>` : ""}</span></li>`;
+        return `<li class="k-${it.cls}">${agIcon(it.cls)}<span>${it.label ? `<small>${esc(it.label)}</small>` : ""}${mujin ? `<a href="#episodios">${esc(it.name)}</a>` : esc(it.name)}${it.ep ? ` <span class="ag-prog ag-plan" title="Episódio${/[-,]/.test(it.ep) ? "s" : ""} previsto${/[-,]/.test(it.ep) ? "s" : ""} para esta live">Ep. ${esc(it.ep)}</span>` : c && c.progress ? ` <span class="ag-prog" title="Parou em">${esc(c.progress)}</span>` : ""}</span></li>`;
       }).join("")}</ul>` : d.off ? `<p class="ag-none">Sem live</p>` : `<p class="ag-none">Conteúdos a definir</p>`}
     </article>`;
   }).join("");
   body.innerHTML = `${banner}
     <div class="ag-head"><h2>Semana de ${fmt(first)} a ${fmt(last)}</h2><span class="hint">Horários de Brasília</span><span class="spacer"></span>
+      <button class="btn sm" type="button" data-ag="pdf"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z"/></svg>Exportar PDF</button>
       <button class="btn sm" type="button" data-ag="ics">Adicionar ao calendário</button>
       ${state.canEdit ? `<button class="btn sm primary" type="button" data-ag="edit">Editar semana</button>` : ""}</div>
     <div class="ag-week">${days}</div>
-    <div class="a-cols ag-cols">
-      <section class="panel ag-contents">${agContentsHtml(a)}</section>
-      <section class="panel ag-links"><div class="panel-head"><h2>Links da live e canais oficiais</h2></div>
-        <ul class="ag-linklist">${a.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${agLinkIcon(l.url)}<span><b>${esc(l.label)}</b><small>${esc(l.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""))}</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>`).join("")}</ul>
-        ${state.canEdit ? `<p><button class="btn sm ghost" type="button" data-ag="edit-links">Editar links</button></p>` : ""}
-        ${!state.agenda && state.canEdit ? `<p class="hint">Estes dados vieram da planilha. Ao salvar qualquer mudança, a agenda passa a ficar guardada no site.</p>` : ""}
-      </section>
-    </div>`;
+    <section class="panel ag-contents">${agContentsHtml(a)}</section>
+    <section class="panel ag-links"><div class="panel-head"><h2>Links da live e canais oficiais</h2>${state.canEdit ? `<button class="btn sm ghost" type="button" data-ag="edit-links">Editar links</button>` : ""}</div>
+      <ul class="ag-linklist">${a.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${agLinkIcon(l.url)}<span><b>${esc(l.label)}</b><small>${esc(l.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""))}</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>`).join("")}</ul>
+      ${!state.agenda && state.canEdit ? `<p class="hint">Estes dados vieram da planilha. Ao salvar qualquer mudança, a agenda passa a ficar guardada no site.</p>` : ""}
+    </section>`;
 }
 const agTwitch = (a) => { const t = a.links.find((l) => /twitch\.tv/i.test(l.url)); return t ? `<a class="btn sm ag-watch" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">Assistir na Twitch</a>` : ""; };
 function agLinkIcon(url) {
@@ -5713,23 +5804,82 @@ function agLinkIcon(url) {
   const txt = { tw: "TW", yt: "YT", ig: "IG", tt: "TT", tg: "TG", x: "X", web: "↗" }[k];
   return `<span class="ag-li ag-li-${k}" aria-hidden="true">${txt}</span>`;
 }
+// ---------- Reacts do Incentive: poster cards ----------
+state.agPosters = state.agPosters || {};
+const agBadImg = new Set();
+const agPKey = (c) => normText(c.type) + "|" + normText(c.name);
+function agPoster(c) { return c.img ? { url: c.img, alt: "", total: 0, link: "" } : state.agPosters[agPKey(c)] || null; }
+const agNum = (s) => { const m = String(s || "").match(/(\d+)(?!.*\d)/); return m ? Number(m[1]) : 0; };
+let agPosterQueue = [], agPosterBusy = 0, agPosterT;
+function agWantPosters(list) {
+  for (const c of list) {
+    const k = agPKey(c);
+    if (c.img || k in state.agPosters) continue;
+    state.agPosters[k] = undefined; agPosterQueue.push(c);
+  }
+  agPump();
+}
+function agPump() {
+  while (agPosterBusy < 4 && agPosterQueue.length) {
+    const c = agPosterQueue.shift(), k = agPKey(c); agPosterBusy++;
+    fetch("/api/artwork?" + new URLSearchParams({ poster: "1", kind: c.type, name: c.name }))
+      .then((r) => (r.ok ? r.json() : r.status === 503 ? Promise.reject(new Error("rate")) : { url: null }))
+      .then((j) => { state.agPosters[k] = j && j.url ? j : null; })
+      .catch(() => { delete state.agPosters[k]; }) // try again next time the tab is opened
+      .finally(() => { agPosterBusy--; agPump(); clearTimeout(agPosterT); agPosterT = setTimeout(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdit) agRefreshCards(); }, 150); });
+  }
+}
+// swap only the card grid, so a form being filled in is not lost
+function agRefreshCards() { const g = $("#ag-cards"); if (!g) return; const a = agData(); g.outerHTML = agCardsHtml(a, agFiltered(a)); }
+const agFiltered = (a) => {
+  const order = { watching: 0, paused: 1, todo: 2, done: 3 };
+  return a.contents.filter((c) => (state.agFilter === "all" || c.status === state.agFilter) && (!state.agType || c.type === state.agType))
+    .slice().sort((x, y) => (state.agFilter === "all" ? order[x.status] - order[y.status] : 0));
+};
+function agTypeCls(type) {
+  const t = normText(type);
+  return /anime/.test(t) ? "anime" : /drama|dorama|serie/.test(t) ? "drama" : /filme|movie/.test(t) ? "movie" : /jogo|game/.test(t) ? "game" : "show";
+}
+function agCardsHtml(a, list) {
+  const label = Object.fromEntries(AG_STATUS);
+  if (!list.length) return `<p class="hint" id="ag-cards">Nada aqui.</p>`;
+  return `<ul class="ag-cards" id="ag-cards">${list.map((c) => {
+    const p = agPoster(c), it = { cls: agTypeCls(c.type) }, n = agNum(c.progress), total = c.total || (p && p.total) || 0;
+    const showTotal = total > 1 && /ep|cap/i.test(c.progress || "ep");
+    const pct = showTotal && n ? Math.min(100, Math.round((n / total) * 100)) : c.status === "done" ? 100 : 0;
+    const bad = agBadImg, src = p && p.url && !bad.has(p.url) ? p.url : p && p.alt && !bad.has(p.alt) ? p.alt : "";
+    const img = src
+      ? `<img class="ag-img${src === (p && p.alt) ? " wide" : ""}" src="${esc(src)}"${src === p.url && p.alt && !bad.has(p.alt) ? ` data-alt="${esc(p.alt)}"` : ""} alt="" loading="lazy" referrerpolicy="no-referrer">`
+      : "";
+    const ph = `<span class="ag-ph" aria-hidden="true">${agIcon(it.cls)}<b>${esc(c.name)}</b></span>`;
+    const poster = `${ph}${img}<span class="ag-badge">${esc(c.type)}</span><span class="ag-st st-${c.status}">${esc(label[c.status] || "")}</span>`;
+    const head = p && p.link ? `<a class="ag-poster" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer" title="Abrir ficha de ${esc(c.name)}">${poster}</a>` : `<div class="ag-poster">${poster}</div>`;
+    const prog = c.status === "done" ? "Finalizado" : c.progress && c.progress !== "-" ? esc(c.progress) + (showTotal ? ` <small>de ${total}</small>` : "") : c.status === "todo" ? "Ainda não começou" : "—";
+    return `<li class="ag-card k-${it.cls}" data-id="${esc(c.id)}">${head}
+      <div class="ag-cbody"><b class="ag-ctitle">${esc(c.name)}</b>
+        <div class="ag-cprog"><span>${prog}</span>${pct ? `<span class="ag-bar" role="img" aria-label="${pct}% visto"><i style="width:${pct}%"></i></span>` : ""}</div>
+        ${state.canEdit ? `<div class="ag-cacts">${c.status === "watching" && n ? `<button class="btn sm" type="button" data-ag="plus" data-id="${esc(c.id)}" title="Avançar um episódio">+1 ep.</button>` : ""}<button class="icon-btn mv" type="button" data-ag="c-edit" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.name)}">✎</button></div>` : ""}
+      </div></li>`;
+  }).join("")}</ul>`;
+}
 function agContentsHtml(a) {
   const types = [...new Set(a.contents.map((c) => c.type))].sort(byName);
   const count = (s) => a.contents.filter((c) => (s === "all" || c.status === s) && (!state.agType || c.type === state.agType)).length;
-  const list = a.contents.filter((c) => (state.agFilter === "all" || c.status === state.agFilter) && (!state.agType || c.type === state.agType));
-  const label = Object.fromEntries(AG_STATUS);
-  return `<div class="panel-head"><h2>Conteúdos</h2><span class="pill">${a.contents.length}</span></div>
-    <div class="seg ag-seg" role="group" aria-label="Andamento">${[...AG_STATUS, ["all", "Todos"]].map(([v, l]) => `<button type="button" data-ag="filter" data-v="${v}" aria-pressed="${state.agFilter === v}">${l} <small>${count(v)}</small></button>`).join("")}</div>
-    <div class="chips ag-types">${["", ...types].map((t) => `<button class="u-chip${state.agType === t ? " on" : ""}" type="button" data-ag="type" data-v="${esc(t)}">${t ? esc(t) : "Todos os tipos"}</button>`).join("")}</div>
-    ${list.length ? `<ul class="ag-clist">${list.map((c) => `<li data-id="${esc(c.id)}">
-        <span class="ag-ct">${esc(c.type)}</span>
-        <span class="ag-cn"><b>${esc(c.name)}</b>${state.agFilter === "all" ? `<small>${esc(label[c.status] || "")}</small>` : ""}</span>
-        <span class="ag-cp">${c.progress ? esc(c.progress) : c.status === "done" ? "Finalizado" : "—"}</span>
-        ${state.canEdit ? `<span class="ag-cacts">${c.status === "watching" && /\d/.test(c.progress) ? `<button class="btn sm ghost" type="button" data-ag="plus" data-id="${esc(c.id)}" title="Avançar um episódio">+1</button>` : ""}<button class="icon-btn mv" type="button" data-ag="c-edit" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.name)}">✎</button></span>` : ""}
-      </li>`).join("")}</ul>` : `<p class="hint">Nada aqui.</p>`}
-    ${state.canEdit ? `<p><button class="btn sm" type="button" data-ag="c-new">+ Adicionar conteúdo</button></p>` : ""}
-    ${state.agCEdit ? agContentFormHtml(a) : ""}`;
+  const list = agFiltered(a);
+  agWantPosters(list);
+  return `<div class="panel-head"><div><h2>Reacts do Incentive</h2><p class="hint">O que está sendo visto nas lives e onde parou</p></div><span class="spacer"></span>${state.canEdit ? `<button class="btn sm" type="button" data-ag="c-new">+ Adicionar</button>` : ""}<span class="pill">${a.contents.length}</span></div>
+    <div class="ag-filters"><div class="seg ag-seg" role="group" aria-label="Andamento">${[...AG_STATUS, ["all", "Todos"]].map(([v, l]) => `<button type="button" data-ag="filter" data-v="${v}" aria-pressed="${state.agFilter === v}">${l} <small>${count(v)}</small></button>`).join("")}</div>
+    <div class="chips ag-types">${["", ...types].map((t) => `<button class="u-chip${state.agType === t ? " on" : ""}" type="button" data-ag="type" data-v="${esc(t)}">${t ? esc(t) : "Todos os tipos"}</button>`).join("")}</div></div>
+    ${state.agCEdit ? agContentFormHtml(a) : ""}
+    ${agCardsHtml(a, list)}`;
 }
+// poster that doesn't load: try the wide image, then fall back to the placeholder
+document.addEventListener("error", (ev) => {
+  const im = ev.target; if (!im || !im.classList || !im.classList.contains("ag-img")) return;
+  agBadImg.add(im.getAttribute("src")); // don't ask for a broken image again on the next refresh
+  if (im.dataset.alt && !agBadImg.has(im.dataset.alt)) { const alt = im.dataset.alt; delete im.dataset.alt; im.src = alt; im.classList.add("wide"); return; }
+  im.remove();
+}, true);
 function agContentFormHtml(a) {
   const c = state.agCEdit === "new" ? { id: "", type: state.agType || "Anime", name: "", status: "watching", progress: "" } : a.contents.find((x) => x.id === state.agCEdit);
   if (!c) return "";
@@ -5741,6 +5891,8 @@ function agContentFormHtml(a) {
       <label class="field ag-cname">Nome<input type="text" id="agc-name" value="${esc(c.name)}" required placeholder="Hunter x Hunter (2011)"></label>
       <label class="field">Andamento<select id="agc-status">${AG_STATUS.map(([v, l]) => `<option value="${v}"${c.status === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="field">Último ep./cap. visto<input type="text" id="agc-prog" value="${esc(c.progress)}" placeholder="Ep. 12"></label>
+      <label class="field">Total de episódios <small>(opcional)</small><input type="number" id="agc-total" min="1" max="9999" inputmode="numeric" value="${c.total || ""}" placeholder="${(agPoster(c) || {}).total || "automático"}"></label>
+      <label class="field ag-cname">Imagem <small>(link, opcional)</small><input type="url" id="agc-img" value="${esc(c.img || "")}" placeholder="Deixe vazio para buscar sozinho"></label>
     </div>
     <div class="form-foot"><span class="err" id="agc-err" role="alert"></span><div class="right">
       ${c.id ? `<button class="btn sm ghost danger" type="button" data-ag="c-del" data-id="${esc(c.id)}">${state.agDelArm === c.id ? "Toque de novo para excluir" : "Excluir"}</button>` : ""}
@@ -5755,7 +5907,7 @@ function agEditHtml() {
     <textarea id="ag-links-text" rows="12">${esc(e.links.map((l) => `${l.label} | ${l.url}`).join("\n"))}</textarea>
     <div class="form-foot"><span class="err" id="ag-err" role="alert"></span><div class="right"><button class="btn sm" type="button" data-ag="cancel">Cancelar</button><button class="btn sm primary" type="button" data-ag="save-links">Salvar links</button></div></div></section>`;
   const fmt = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
-  return `<section class="panel ag-edit"><div class="panel-head"><h2>Editar semana</h2><span class="hint">Horários de Brasília · um conteúdo por linha</span></div>
+  return `<section class="panel ag-edit"><div class="panel-head"><h2>Editar semana</h2><span class="hint">Horários de Brasília</span></div>
     <div class="ag-edit-top">
       <label class="field">Segunda-feira da semana<input type="date" id="ag-monday" value="${esc(e.week[0].date)}"></label>
       <button class="btn sm" type="button" data-ag="next-week" title="Avança as datas 7 dias e mantém horários e conteúdos para você ajustar">Começar a próxima semana</button>
@@ -5764,18 +5916,53 @@ function agEditHtml() {
       <legend>${AG_DAYS[i]} · ${fmt(d.date)}</legend>
       <label class="check"><input type="checkbox" class="ag-off" ${d.off ? "checked" : ""}>Sem live</label>
       <div class="ag-ed-times"${d.off ? " hidden" : ""}><label class="field">Começa<input type="time" class="ag-start" value="${esc(d.start)}"></label><label class="field">Termina<input type="time" class="ag-end" value="${esc(d.end)}"></label></div>
-      <label class="field ag-ed-items"${d.off ? " hidden" : ""}>Conteúdos<textarea class="ag-items-text" rows="${Math.max(4, d.items.length + 1)}" placeholder="Os Últimos Lançamentos do Kpop&#10;Anime: Jujutsu Kaisen">${esc(d.items.join("\n"))}</textarea></label>
+      <div class="ag-ed-items"${d.off ? " hidden" : ""}><span class="ag-ed-lbl">Conteúdos</span>
+        <ol class="ag-ed-list">${d.items.map((x, j) => agEdRow(x, i, j, d.items.length)).join("")}</ol>
+        <button class="btn sm ghost ag-ed-add" type="button" data-ag="it-add" data-i="${i}">+ Adicionar conteúdo</button></div>
     </fieldset>`).join("")}</div>
-    <p class="hint">Para o tipo aparecer com ícone, comece a linha com <code>Gameplay:</code>, <code>Anime:</code>, <code>K-Drama:</code>, <code>Filme:</code> ou <code>*publi</code>. Animes, doramas e filmes da lista de conteúdos mostram o episódio em que parou.</p>
+    <datalist id="ag-names">${agNameSuggestions().map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
+    <p class="hint">Escolha o tipo para o conteúdo ganhar ícone. Em animes, K-dramas e séries dá para informar o episódio da live (um número, ou vários como 14-16); a dica cinza é o episódio seguinte ao que parou nos Reacts do Incentive.</p>
     <div class="form-foot"><span class="err" id="ag-err" role="alert"></span><div class="right"><button class="btn sm" type="button" data-ag="cancel">Cancelar</button><button class="btn sm primary" type="button" data-ag="save-week">Salvar semana</button></div></div>
   </section>`;
+}
+// one row per content: type + name, with move up / down / remove
+const AG_EDIT_KINDS = [["", "Quadro"], ["Gameplay", "Gameplay"], ["Anime", "Anime"], ["K-drama", "K-Drama"], ["Filme", "Filme"], ["Série", "Série"], ["Publi", "Publi"]];
+function agEdRow(raw, i, j, n) {
+  const text = raw === "\u0000" ? "" : raw, it = agItem(text), kind = text ? it.label : "", name = text ? it.name : "";
+  return `<li class="ag-ed-row${agHasEp(kind) ? " has-ep" : ""}" data-orig="${esc(text)}">
+    <select class="ag-k" aria-label="Tipo">${AG_EDIT_KINDS.map(([v, l]) => `<option value="${v}"${v === kind ? " selected" : ""}>${l}</option>`).join("")}</select>
+    <input type="text" class="ag-n" list="ag-names" value="${esc(name)}" placeholder="Nome do conteúdo" aria-label="Conteúdo ${j + 1}" enterkeyhint="next">
+    <label class="ag-e"><span>Ep.</span><input type="text" class="ag-ep" value="${esc(it.ep || "")}" placeholder="${esc(agNextEp(name))}" inputmode="numeric" aria-label="Episódio" enterkeyhint="next"></label>
+    <span class="ag-ed-btns"><button class="icon-btn mv" type="button" data-ag="it-up" data-i="${i}" data-j="${j}" aria-label="Subir"${j === 0 ? " disabled" : ""}>↑</button><button class="icon-btn mv" type="button" data-ag="it-down" data-i="${i}" data-j="${j}" aria-label="Descer"${j === n - 1 ? " disabled" : ""}>↓</button><button class="icon-btn" type="button" data-ag="it-del" data-i="${i}" data-j="${j}" aria-label="Remover">×</button></span>
+  </li>`;
+}
+// back to the stored text ("Anime: Jujutsu Kaisen"); an untouched row keeps its original wording
+function agEdText(row) {
+  const kind = $(".ag-k", row).value, name = $(".ag-n", row).value.trim(), orig = row.dataset.orig || "";
+  const ep = agHasEp(kind) ? agCleanEp($(".ag-ep", row).value) : "";
+  if (!name) return "";
+  if (orig) { const o = agItem(orig); if (o.label === kind && o.name === name && (o.ep || "") === ep) return orig; }
+  const base = !kind ? name : (kind === "Publi" ? "*publi" : kind === "K-drama" ? "K-Drama" : kind) + ": " + name;
+  return ep ? `${base} · Ep. ${ep}` : base;
+}
+// the episode after the one it stopped at, as a hint ("14" when the list says "Ep. 13")
+function agNextEp(name) {
+  if (!name) return "";
+  const c = agContentFor(name, agData().contents), n = c ? agNum(c.progress) : 0;
+  return n ? String(n + 1) : "";
+}
+function agNameSuggestions() {
+  const a = agData(), set = new Set();
+  for (const d of a.week) for (const x of d.items) set.add(agItem(x).name);
+  for (const c of a.contents) if (c.status !== "done") set.add(c.name);
+  return [...set].sort(byName);
 }
 function agReadWeek() {
   const e = state.agEdit;
   e.week = e.week.map((d, i) => {
     const f = document.querySelector(`.ag-ed[data-i="${i}"]`); if (!f) return d;
     const off = $(".ag-off", f).checked;
-    return { date: d.date, off, start: off ? "" : $(".ag-start", f).value, end: off ? "" : $(".ag-end", f).value, items: off ? [] : $(".ag-items-text", f).value.split("\n").map((s) => s.trim()).filter(Boolean) };
+    return { date: d.date, off, start: off ? "" : $(".ag-start", f).value, end: off ? "" : $(".ag-end", f).value, items: off ? [] : [...f.querySelectorAll(".ag-ed-row")].map((r) => (r.querySelector(".ag-n").value.trim() ? agEdText(r) : "\u0000")) };
   });
 }
 function agIcs(a) {
@@ -5789,6 +5976,36 @@ function agIcs(a) {
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//covers-mujin//agenda//PT", "CALSCALE:GREGORIAN", ...ev, "END:VCALENDAR"].join("\r\n") + "\r\n";
 }
 const agClone = (x) => JSON.parse(JSON.stringify(x));
+
+// ---------- PDF: a one-page sheet of the week, printed with the browser ("Salvar como PDF") ----------
+function agPrintHtml(a) {
+  const fmt = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
+  const days = a.week.map((d, i) => `<div class="agp-day${d.off ? " off" : ""}">
+      <div class="agp-dh"><b>${AG_DAYS[i]}</b><span>${fmt(d.date)}</span></div>
+      <div class="agp-time">${esc(durLabel(d))}</div>
+      ${d.off ? "" : `<ul>${d.items.map((x) => { const it = agItem(x); return `<li class="k-${it.cls}">${it.label ? `<small>${esc(it.label)}</small>` : ""}<span>${esc(it.name)}${it.ep ? ` <em>Ep. ${esc(it.ep)}</em>` : ""}</span></li>`; }).join("")}</ul>`}
+    </div>`).join("");
+  const watching = a.contents.filter((c) => c.status === "watching");
+  const links = a.links.map((l) => `<span><b>${esc(l.label)}</b> ${esc(l.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""))}</span>`).join("");
+  return `<div class="agp-head"><div><h1>Calendário de lives da semana</h1><p>${fmt(a.week[0].date)} a ${fmt(a.week[6].date)} · horários de Brasília</p></div><img src="/tohr.jpg" alt="" width="44" height="44"></div>
+    <div class="agp-week">${days}</div>
+    ${watching.length ? `<div class="agp-sec"><h2>Reacts do Incentive em andamento</h2><div class="agp-watch">${watching.map((c) => `<span><small>${esc(c.type)}</small> ${esc(c.name)}${c.progress && c.progress !== "-" ? ` <em>${esc(c.progress)}</em>` : ""}</span>`).join("")}</div></div>` : ""}
+    ${links ? `<div class="agp-sec"><h2>Links da live e canais oficiais</h2><div class="agp-links">${links}</div></div>` : ""}`;
+}
+function agPrint(a) {
+  let box = document.getElementById("ag-print");
+  if (!box) { box = document.createElement("div"); box.id = "ag-print"; document.body.appendChild(box); }
+  box.innerHTML = agPrintHtml(a);
+  const title = document.title, fmt = (iso) => iso.slice(8, 10) + "-" + iso.slice(5, 7);
+  document.title = `Lives do Tohr ${fmt(a.week[0].date)} a ${fmt(a.week[6].date)}`; // suggested file name
+  document.body.classList.add("ag-printing");
+  const done = () => { document.body.classList.remove("ag-printing"); document.title = title; window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done);
+  const img = box.querySelector("img");
+  let went = false;
+  const go = () => { if (went) return; went = true; try { window.print(); } catch (e) { toast("Não foi possível abrir a impressão."); } setTimeout(() => { if (!window.matchMedia || !matchMedia("print").matches) done(); }, 1500); };
+  if (img && !img.complete) { img.onload = img.onerror = () => setTimeout(go, 30); setTimeout(go, 800); } else setTimeout(go, 30);
+}
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest && ev.target.closest("[data-ag]"); if (!b) return;
   const act = b.dataset.ag, a = agData();
@@ -5798,12 +6015,23 @@ document.addEventListener("click", async (ev) => {
   else if (act === "edit") { state.agEdit = { week: agClone(a.week) }; renderAgenda(); window.scrollTo && window.scrollTo(0, 0); }
   else if (act === "edit-links") { state.agEdit = { links: agClone(a.links) }; renderAgenda(); }
   else if (act === "cancel") { state.agEdit = null; renderAgenda(); }
+  else if (act === "it-add" || act === "it-up" || act === "it-down" || act === "it-del") {
+    agReadWeek();
+    const i = Number(b.dataset.i), j = Number(b.dataset.j), items = state.agEdit.week[i].items;
+    if (act === "it-add") items.push("\u0000");
+    else if (act === "it-del") items.splice(j, 1);
+    else { const k = act === "it-up" ? j - 1 : j + 1; if (k < 0 || k >= items.length) return; [items[j], items[k]] = [items[k], items[j]]; }
+    renderAgenda();
+    const f = document.querySelector(`.ag-ed[data-i="${i}"]`), rows = f ? f.querySelectorAll(".ag-ed-row .ag-n") : [];
+    const focus = act === "it-add" ? rows[rows.length - 1] : act === "it-del" ? null : rows[act === "it-up" ? j - 1 : j + 1];
+    if (focus) focus.focus(); else if (act === "it-del" && f) { const add = f.querySelector(".ag-ed-add"); if (add) add.focus(); }
+  }
   else if (act === "next-week") { agReadWeek(); state.agEdit.week = state.agEdit.week.map((d) => ({ ...d, date: addDays(d.date, 7) })); renderAgenda(); toast("Datas avançadas uma semana. Ajuste os conteúdos e salve."); }
   else if (act === "save-week") {
     agReadWeek();
     const bad = state.agEdit.week.find((d) => !d.off && !d.start);
     if (bad) { $("#ag-err").textContent = `Informe o horário de ${AG_DAYS[state.agEdit.week.indexOf(bad)]} ou marque “Sem live”.`; return; }
-    const week = state.agEdit.week; state.agEdit = null;
+    const week = state.agEdit.week.map((d) => ({ ...d, items: d.items.filter((x) => x && x !== "\u0000") })); state.agEdit = null;
     await saveAgenda({ ...agClone(a), week }, "Semana salva.");
   }
   else if (act === "save-links") {
@@ -5814,6 +6042,7 @@ document.addEventListener("click", async (ev) => {
     state.agEdit = null;
     await saveAgenda({ ...agClone(a), links }, "Links salvos.");
   }
+  else if (act === "pdf") agPrint(a);
   else if (act === "ics") {
     const blob = new Blob([agIcs(a)], { type: "text/calendar" }), url = URL.createObjectURL(blob), el = document.createElement("a");
     el.href = url; el.download = `lives-tohr-${a.week[0].date}.ics`; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
@@ -5836,23 +6065,46 @@ document.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const a = agClone(agData()), name = $("#agc-name").value.trim(), type = $("#agc-type").value.trim() || "Outro";
   if (!name) { $("#agc-err").textContent = "Informe o nome."; return; }
-  const item = { type, name, status: $("#agc-status").value, progress: $("#agc-prog").value.trim() };
+  const img = $("#agc-img").value.trim(), total = parseInt($("#agc-total").value, 10);
+  if (img && !/^https:\/\/\S+$/i.test(img)) { $("#agc-err").textContent = "O link da imagem precisa começar com https://"; return; }
+  const item = { type, name, status: $("#agc-status").value, progress: $("#agc-prog").value.trim(), img: img || undefined, total: total > 0 ? total : undefined };
   if (state.agCEdit === "new") {
     let id = agSlug(name), n = 2; while (a.contents.some((c) => c.id === id)) id = agSlug(name).slice(0, 55) + "-" + n++;
     a.contents.push({ id, ...item });
-  } else { const c = a.contents.find((x) => x.id === state.agCEdit); if (c) Object.assign(c, item); }
+  } else { const c = a.contents.find((x) => x.id === state.agCEdit); if (c) { delete c.img; delete c.total; Object.assign(c, item); } }
   state.agCEdit = null;
   await saveAgenda(a, "Conteúdo salvo.");
 });
 document.addEventListener("change", (ev) => {
   if (!state.agEdit || !state.agEdit.week) return;
-  if (ev.target.classList.contains("ag-off")) { agReadWeek(); renderAgenda(); }
+  if (ev.target.classList.contains("ag-off")) {
+    agReadWeek();
+    const d = state.agEdit.week[Number(ev.target.closest(".ag-ed").dataset.i)];
+    if (d && !d.off && !d.items.length) d.items.push("\u0000");
+    renderAgenda();
+  }
   if (ev.target.id === "ag-monday" && ev.target.value) {
     agReadWeek();
     // move the whole week so that it starts on the Monday of the chosen date
     const d = new Date(ev.target.value + "T12:00:00Z"), dow = (d.getUTCDay() + 6) % 7, monday = addDays(ev.target.value, -dow);
     state.agEdit.week = state.agEdit.week.map((x, i) => ({ ...x, date: addDays(monday, i) })); renderAgenda();
   }
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter" || !ev.target.classList || !(ev.target.classList.contains("ag-n") || ev.target.classList.contains("ag-ep"))) return;
+  ev.preventDefault();
+  const f = ev.target.closest(".ag-ed"), add = f && f.querySelector(".ag-ed-add"); if (add) add.click();
+});
+document.addEventListener("change", (ev) => {
+  if (ev.target.classList && ev.target.classList.contains("ag-k")) { const row = ev.target.closest(".ag-ed-row"); row.classList.toggle("has-ep", agHasEp(ev.target.value)); return; }
+  if (!ev.target.classList || !ev.target.classList.contains("ag-n")) return;
+  const row = ev.target.closest(".ag-ed-row"), k = row && $(".ag-k", row); if (!k) return;
+  const epIn = $(".ag-ep", row); if (epIn) epIn.placeholder = agNextEp(ev.target.value.trim());
+  if (k.value) return;
+  const c = agData().contents.find((x) => normText(x.name) === normText(ev.target.value) || normText(x.name).replace(/\s*\(\d{4}\)$/, "") === normText(ev.target.value));
+  if (!c) return;
+  const kind = agTypeCls(c.type), map = { anime: "Anime", drama: /s[ée]rie/i.test(c.type) ? "Série" : "K-drama", movie: "Filme", game: "Gameplay" };
+  if (map[kind]) { k.value = map[kind]; row.classList.toggle("has-ep", agHasEp(k.value)); }
 });
 // keep "ao vivo" / "em 2 h" fresh while the tab is open
 setInterval(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdit && !state.agCEdit && !document.hidden) renderAgenda(); }, 60000);
@@ -5864,6 +6116,9 @@ function switchView(v) {
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.view === tabFor));
   for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== "v-" + v;
   const crumb = $("#crumb"), tab = $("#t-" + v); if (crumb && tab) crumb.textContent = tab.textContent.replace(/\d+$/, "").trim();
+  // the live calendar is its own area: no covers numbers or covers database notice there
+  document.body.dataset.area = v === "agenda" ? "live" : "covers";
+  const root = $("#crumb-root"); if (root) root.textContent = v === "agenda" ? "Live do Tohr" : "Lee Mujin Service";
   if (v !== "artista" && v !== "convidado") { document.title = APP_TITLE; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
   if (v === "artista") { renderArtist(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
