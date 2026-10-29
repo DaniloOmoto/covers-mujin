@@ -1174,6 +1174,14 @@ html.sc-open { overflow: hidden; }
 .ag-edit-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 10px; align-items: stretch; }
 .ag-ed { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; background: var(--zebra); }
 .ag-ed legend { font-weight: 650; font-size: 13px; padding: 0 4px; }
+.ag-ed { position: relative; }
+.ag-ed-clear { position: absolute; top: 4px; right: 8px; height: 24px; color: var(--muted); }
+.ag-ed-clear:hover { color: var(--danger); background: var(--danger-soft); }
+.ag-edit-top .spacer { flex: 1; }
+.ag-edit-top [data-ag="clear-all"] { color: var(--danger); }
+.ag-edit-top [data-ag="clear-all"]:hover { background: var(--danger-soft); }
+.ag-ask { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; }
+.ag-ask-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .ag-ed-times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ag-ed [hidden] { display: none !important; }
 body[data-area="live"] .stats, body[data-area="live"] #store-notice { display: none !important; }
@@ -5918,10 +5926,14 @@ function agEditHtml() {
   return `<section class="panel ag-edit"><div class="panel-head"><h2>Editar semana</h2><span class="hint">Horários de Brasília</span></div>
     <div class="ag-edit-top">
       <label class="field">Segunda-feira da semana<input type="date" id="ag-monday" value="${esc(e.week[0].date)}"></label>
-      <button class="btn sm" type="button" data-ag="next-week" title="Avança as datas 7 dias e mantém horários e conteúdos para você ajustar">Começar a próxima semana</button>
+      <button class="btn sm" type="button" data-ag="next-week" title="Avança as datas 7 dias">Começar a próxima semana</button>
+      <span class="spacer"></span>
+      <button class="btn sm ghost danger" type="button" data-ag="clear-all" title="Apaga os conteúdos de todos os dias (os horários ficam)">${e.clearArm ? "Toque de novo para limpar tudo" : "Limpar tudo"}</button>
     </div>
+    ${e.askClear ? `<div class="notice warn ag-ask" role="status"><span><b>Semana nova: ${fmt(e.week[0].date)} a ${fmt(e.week[6].date)}.</b> Quer limpar os conteúdos de todos os dias? Os horários continuam.</span><span class="ag-ask-btns"><button class="btn sm" type="button" data-ag="nw-keep">Manter conteúdos</button><button class="btn sm primary" type="button" data-ag="nw-clear">Limpar tudo</button></span></div>` : ""}
     <div class="ag-edit-days">${e.week.map((d, i) => `<fieldset class="ag-ed" data-i="${i}">
       <legend>${AG_DAYS[i]} · ${fmt(d.date)}</legend>
+      ${!d.off && d.items.some((x) => x && x !== "\u0000") ? `<button class="btn sm ghost ag-ed-clear" type="button" data-ag="clear-day" data-i="${i}">Limpar dia</button>` : ""}
       <label class="check"><input type="checkbox" class="ag-off" ${d.off ? "checked" : ""}>Sem live</label>
       <div class="ag-ed-times"${d.off ? " hidden" : ""}><label class="field">Começa<input type="time" class="ag-start" value="${esc(d.start)}"></label><label class="field">Termina<input type="time" class="ag-end" value="${esc(d.end)}"></label></div>
       <div class="ag-ed-items"${d.off ? " hidden" : ""}><span class="ag-ed-lbl">Conteúdos</span>
@@ -6034,7 +6046,24 @@ document.addEventListener("click", async (ev) => {
     const focus = act === "it-add" ? rows[rows.length - 1] : act === "it-del" ? null : rows[act === "it-up" ? j - 1 : j + 1];
     if (focus) focus.focus(); else if (act === "it-del" && f) { const add = f.querySelector(".ag-ed-add"); if (add) add.focus(); }
   }
-  else if (act === "next-week") { agReadWeek(); state.agEdit.week = state.agEdit.week.map((d) => ({ ...d, date: addDays(d.date, 7) })); renderAgenda(); toast("Datas avançadas uma semana. Ajuste os conteúdos e salve."); }
+  else if (act === "next-week") {
+    agReadWeek(); state.agEdit.week = state.agEdit.week.map((d) => ({ ...d, date: addDays(d.date, 7) }));
+    state.agEdit.askClear = state.agEdit.week.some((d) => d.items.some((x) => x && x !== "\u0000"));
+    renderAgenda(); if (!state.agEdit.askClear) toast("Datas avançadas uma semana.");
+  }
+  else if (act === "nw-keep") { agReadWeek(); state.agEdit.askClear = false; renderAgenda(); toast("Conteúdos mantidos. Ajuste o que mudou e salve."); }
+  else if (act === "nw-clear" || act === "clear-all") {
+    if (act === "clear-all" && !state.agEdit.clearArm) { state.agEdit.clearArm = true; b.textContent = "Toque de novo para limpar tudo"; return; }
+    agReadWeek(); state.agEdit.askClear = false; state.agEdit.clearArm = false;
+    state.agEdit.week = state.agEdit.week.map((d) => ({ ...d, items: d.off ? [] : ["\u0000"] }));
+    renderAgenda(); toast("Conteúdos apagados. Nada é salvo até você clicar em Salvar semana.");
+    const first = $(".ag-ed-row .ag-n"); if (first) first.focus();
+  }
+  else if (act === "clear-day") {
+    agReadWeek(); const i = Number(b.dataset.i); state.agEdit.week[i].items = ["\u0000"]; renderAgenda();
+    const f = document.querySelector(`.ag-ed[data-i="${i}"] .ag-n`); if (f) f.focus();
+    toast(`${AG_DAYS[i]} limpo.`);
+  }
   else if (act === "save-week") {
     agReadWeek();
     const bad = state.agEdit.week.find((d) => !d.off && !d.start);
@@ -6098,6 +6127,11 @@ document.addEventListener("change", (ev) => {
     state.agEdit.week = state.agEdit.week.map((x, i) => ({ ...x, date: addDays(monday, i) })); renderAgenda();
   }
 });
+// "Limpar tudo" asks for a second tap; any other click cancels it
+document.addEventListener("click", (ev) => {
+  if (!state.agEdit || !state.agEdit.clearArm || (ev.target.closest && ev.target.closest('[data-ag="clear-all"]'))) return;
+  state.agEdit.clearArm = false; const cb = $('[data-ag="clear-all"]'); if (cb) cb.textContent = "Limpar tudo";
+}, true);
 document.addEventListener("keydown", (ev) => {
   if (ev.key !== "Enter" || !ev.target.classList || !(ev.target.classList.contains("ag-n") || ev.target.classList.contains("ag-ep"))) return;
   ev.preventDefault();
