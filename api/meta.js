@@ -20,12 +20,20 @@ const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
 
 function parse(v) { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } }
 
+let cachedShell = null;
+let cachedShellAt = 0;
+const SHELL_TTL = 10 * 60 * 1000;
+
 async function getShell(req) {
+  const now = Date.now();
+  if (cachedShell && now - cachedShellAt < SHELL_TTL) return cachedShell;
   const proto = req.headers["x-forwarded-proto"] || "http";
   const host = req.headers.host || "localhost:3000";
   const r = await fetch(proto + "://" + host + "/", { headers: { "user-agent": "meta-bot" } });
   if (!r.ok) throw new Error("shell " + r.status);
-  return await r.text();
+  cachedShell = await r.text();
+  cachedShellAt = now;
+  return cachedShell;
 }
 
 function buildFallback(title, description, url) {

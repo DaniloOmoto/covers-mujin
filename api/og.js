@@ -48,17 +48,19 @@ const e = (type, props, ...kids) => { const children = kids.filter((c) => c != n
 
 const BG = "#121418", INK = "#eceef1", MUTED = "#949baa", ACCENT = "#8a9bff";
 
-// Episodes come from the site's own public route (/api/episodes), which already knows how to reach
-// whatever database is connected (Upstash REST, Redis by URL…). Redis REST is only a fallback.
+// Prioriza leitura direta via Redis REST no Edge (~20ms) para evitar invocação serverless dupla;
+// usa /api/episodes apenas como fallback se o banco não for REST.
 async function getEpisodes(origin) {
+  const raw = await redisHgetall("mujin:episodes");
+  const fromRest = Object.entries(raw || {}).map(([id, v]) => { const x = parse(v); return x ? { ...x, id } : null; }).filter(Boolean);
+  if (fromRest.length) return fromRest;
   try {
-    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 4000);
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 3000);
     const r = await fetch(origin + "/api/episodes", { signal: ctrl.signal, headers: { "user-agent": "og-card" } });
     clearTimeout(timer);
     if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.episodes) && j.episodes.length) return j.episodes; }
   } catch {}
-  const raw = await redisHgetall("mujin:episodes");
-  return Object.entries(raw).map(([id, v]) => { const x = parse(v); return x ? { ...x, id } : null; }).filter(Boolean);
+  return [];
 }
 
 // Geist regular and bold (the card's font; ImageResponse only ships the regular one). Korean or Japanese
@@ -82,11 +84,11 @@ function textOf(node, out = []) {
   return out;
 }
 
-async function loadAvatar(origin, type, name, artist) {
+async function loadAvatar(origin, type, name, artist, timeoutMs = 1200) {
   try {
     const qs = "type=" + encodeURIComponent(type) + "&name=" + encodeURIComponent(name) + (artist ? "&artist=" + encodeURIComponent(artist) : "");
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2000);
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     const r = await fetch(origin + "/api/artwork?" + qs, { signal: ctrl.signal });
     clearTimeout(timer);
     if (!r.ok) return null;
