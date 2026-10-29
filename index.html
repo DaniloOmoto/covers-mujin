@@ -1294,6 +1294,14 @@ function cleanCell(v) {
   if (v == null) return "";
   return String(v).replace(/\s+/g, " ").trim();
 }
+// "x"/"sim"/"yes"/"1"/"internacional" contam como verdadeiro;
+// "Não"/"no"/"0"/"-"/vazio contam como falso. Celula não reconhecida = verdadeiro,
+// para não perder dados de uma planilha antiga.
+function cellTruthy(v) {
+  const s = normText(cleanCell(v));
+  if (!s) return false;
+  return !["nao", "no", "n", "false", "falso", "0", "f", "-", "n/a", "na", "nenhum", "nenhuma", "✗"].includes(s);
+}
 function pad2(n) { return String(n).padStart(2, "0"); }
 function toISODate(v) {
   if (v == null || v === "") return "";
@@ -1418,10 +1426,10 @@ function parseWorkbook(XLSX, wb) {
       warnings.push({ row: rowNum, code: "missing_song", message: "Linha sem música (nem a anterior tem)." });
       missingSongWarned.add(key);
     }
-    const intl = cleanCell(trow[col.intl]) !== "";
+    const intl = cellTruthy(trow[col.intl]);
     const prev = ep.covers[ep.covers.length - 1];
     const sameSong = !!(prev && song && normText(song) === normText(prev.song));
-    const featCell = col.feat >= 0 && cleanCell(trow[col.feat]) !== "";
+    const featCell = col.feat >= 0 && cellTruthy(trow[col.feat]);
     if (featCell && !prev) warnings.push({ row: rowNum, code: "feat_without_prev", message: "Feat sem música anterior — tratado como música normal." });
     const feat = col.feat >= 0 ? (featCell && !!prev) : sameSong;
     ep.covers.push({ artist, song: feat && prev ? prev.song : song, intl, feat });
@@ -2018,6 +2026,11 @@ async function saveForm(next) {
 function readFile(file) {
   const name = file.name.toLowerCase();
   const isCsv = name.endsWith(".csv");
+  if (file.size > 20 * 1024 * 1024) {
+    state.importData = { file: file.name, error: "O arquivo é muito grande (mais de 20 MB). Use um .xlsx ou .csv menor." };
+    renderImportPreview();
+    return;
+  }
   const reader = new FileReader();
   reader.onload = () => {
     try {
@@ -2207,6 +2220,7 @@ function paintArt(k) {
 const audio = new Audio();
 audio.preload = "none";
 let lastPlayBtn = null;
+let playToken = 0;
 function playNextPreview() {
   if (!lastPlayBtn || !document.body.contains(lastPlayBtn)) { setPlaying(null); return; }
   const scope = lastPlayBtn.closest("tbody, .ep-covers, .a-songs, .cx-songs") || document;
@@ -2233,6 +2247,7 @@ async function togglePlay(btn) {
   const k = btn.dataset.play;
   if (state.playing === k) { audio.pause(); setPlaying(null); return; }
   lastPlayBtn = btn;
+  const token = ++playToken;
   let cur = art.get(k);
   if (!cur || cur.state === "wait" || cur.state === "loading") {
     const d = btn.closest(".av").dataset;
@@ -2244,9 +2259,10 @@ async function togglePlay(btn) {
     } catch (e) { cur = null; }
     btn.classList.remove("busy");
   }
+  if (token !== playToken) return;
   if (!cur || !cur.preview) { toast("Não encontrei prévia desta música."); return; }
   audio.pause(); audio.src = cur.preview;
-  try { await audio.play(); setPlaying(k); } catch (e) { toast("Não foi possível tocar a prévia."); }
+  try { await audio.play(); if (token !== playToken) return; setPlaying(k); } catch (e) { if (token === playToken) toast("Não foi possível tocar a prévia."); }
 }
 
 function pickerHtml(a) {
@@ -2267,8 +2283,12 @@ async function openPicker(a) {
     const r = await fetch("/api/artwork?" + artQuery(a) + "&all=1");
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "erro");
+    if (!state.picker || state.picker.k !== k) return;
     state.picker = { k, a, options: j.options || [], url: j.url };
-  } catch (e) { state.picker = { k, a, error: e.message === "erro" ? "Não foi possível buscar imagens agora." : e.message }; }
+  } catch (e) {
+    if (!state.picker || state.picker.k !== k) return;
+    state.picker = { k, a, error: e.message === "erro" ? "Não foi possível buscar imagens agora." : e.message };
+  }
   render();
 }
 async function choosePic(i) {
@@ -2381,6 +2401,16 @@ function setTheme(t) { try { if (t === "system") localStorage.removeItem("mujin_
 
 // ---------- member lookup on Wikidata (web version only) ----------
 const WD_SPARQL = "https://query.wikidata.org/sparql";
+// timeout: o SPARQL do Wikidata às vezes demora; sem AbortController a UI fica travada
+async function sparqlFetch(query, timeoutMs = 8000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(WD_SPARQL + "?format=json&query=" + encodeURIComponent(query), { headers: { Accept: "application/sparql-results+json" }, signal: ctrl.signal });
+    if (!r.ok) throw new Error("sparql " + r.status);
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
 // Stage name from Wikidata: the label is often the full name ("Lee Seok-min"); the aliases carry the stage name ("DK").
 function stageName(label, aliases, pseud) {
   const latin = (x) => /^[\p{Script=Latin}\d.'’-]+$/u.test(x);
@@ -2408,9 +2438,7 @@ async function wdFindGroups(term) {
     OPTIONAL { ?item wdt:P31 ?type } OPTIONAL { ?item wdt:P495 ?c } OPTIONAL { ?item wdt:P2031 ?ws } OPTIONAL { ?item wdt:P571 ?inc }
     SERVICE wikibase:label { bd:serviceParam wikibase:language "en,ko". }
   } GROUP BY ?item ?itemLabel ?itemDescription LIMIT 60`;
-  const r = await fetch(WD_SPARQL + "?format=json&query=" + encodeURIComponent(q), { headers: { Accept: "application/sparql-results+json" } });
-  if (!r.ok) throw new Error("sparql " + r.status);
-  const j = await r.json();
+  const j = await sparqlFetch(q);
   return j.results.bindings.map((b) => {
     const description = b.itemDescription ? b.itemDescription.value : "";
     const types = b.types ? b.types.value.split("|") : [];
@@ -2431,7 +2459,7 @@ async function lookupMembers(name, qid) {
     OPTIONAL { ?m skos:altLabel ?alt FILTER(LANG(?alt) = "en") }
     OPTIONAL { ?m wdt:P742 ?ps }
     SERVICE wikibase:label { bd:serviceParam wikibase:language "en,ko". } } GROUP BY ?m ?mLabel ?end`;
-  const r = await fetch(WD_SPARQL + "?format=json&query=" + encodeURIComponent(q), { headers: { Accept: "application/sparql-results+json" } }).then((x) => { if (!x.ok) throw new Error("sparql " + x.status); return x.json(); });
+  const r = await sparqlFetch(q);
   const byId = new Map();
   for (const b of r.results.bindings) {
     const id = b.m.value; let e = byId.get(id);
@@ -3263,8 +3291,26 @@ function renderConnections() {
     html += `<div class="empty"><p>${state.cGroup || state.cGen ? "Nenhum convidado com covers registrados para esses filtros." : "Ainda não há convidados nos episódios."}</p></div>`;
     body.innerHTML = html; return;
   }
-  if (view === "graph") { html += `<div id="cx-graph"></div>`; body.innerHTML = html; renderGraph(d); return; }
-  if (view === "explore") { html += `<div id="cx-explore"></div>`; body.innerHTML = html; renderExplorer($("#cx-explore")); return; }
+  if (view === "graph") {
+  html += `<div id="cx-graph"></div>`;
+  body.innerHTML = html;
+  renderGraph(d).catch((e) => {
+    console.error("graph", e);
+    const c = $("#cx-graph");
+    if (c) c.innerHTML = '<div class="empty"><p>Não foi possível montar o grafo agora. Recarregue a página.</p></div>';
+  });
+  return;
+}
+  if (view === "explore") {
+  html += `<div id="cx-explore"></div>`;
+  body.innerHTML = html;
+  try { renderExplorer($("#cx-explore")); } catch (e) {
+    console.error("explore", e);
+    const c = $("#cx-explore");
+    if (c) c.innerHTML = '<div class="empty"><p>Não foi possível montar o explorador. Recarregue a página.</p></div>';
+  }
+  return;
+}
 
   if (state.cGroup) html += groupSimilarityHtml(state.groups.get(state.cGroup));
   const songs = f ? d.songs.filter((s) => s.units.has(f)) : d.songs;
@@ -4579,7 +4625,15 @@ document.addEventListener("keydown", (ev) => {
 document.addEventListener("change", (ev) => {
   if (ev.target.id === "x-unit") { state.xUnit = ev.target.value; state.xSel = ""; renderConnections(); hydrateArt(); }
 });
-window.addEventListener("resize", () => { clearTimeout(window.__xT); window.__xT = setTimeout(() => { if (state.cView === "explore" && state.xData && !$("#v-conexoes").hidden) { drawExplorerMap(state.xData.d, state.xData.x, state.xData.d.units.get(state.xData.me)); } }, 200); });
+window.addEventListener("resize", () => {
+  clearTimeout(window.__xT);
+  window.__xT = setTimeout(() => {
+    if (state.cView === "explore" && state.xData && !$("#v-conexoes").hidden) {
+      const meU = state.xData.d.units.get(state.xData.me);
+      if (meU) drawExplorerMap(state.xData.d, state.xData.x, meU);
+    }
+  }, 200);
+});
 
 // ---- search: guests open their map; artists and songs list who sang them
 function xBuildIndex(d) {
@@ -5160,8 +5214,9 @@ function nextToWatch() {
   const have = new Set(allEpisodes().map((e) => R.epNumber(e)).filter((n) => n != null));
   const skip = (state.mara && state.mara.skip) || new Map();
   const max = Math.max(0, ...have);
-  for (let n = 1; n <= max + 1; n++) if (!have.has(n) && !skip.has(n)) return n;
-  return max + 1;
+  let n = 1;
+  while ((have.has(n) || skip.has(n)) && n < 100000) n++;
+  return n;
 }
 const todayISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 // A new episode being typed is kept in this browser until it is saved or cancelled, so a reload loses nothing.
@@ -5431,8 +5486,14 @@ document.addEventListener("click", (ev) => {
   else if (act === "list-mode") { state.listMode = b.dataset.v; try { localStorage.setItem("mujin_listmode", state.listMode); } catch (e) {} state.scrollCount = PER_PAGE; render(); }
   else if (act === "more-rows") showMoreRows();
   else if (act === "page") { state.page = Number(b.dataset.p) || 1; state.openKey = null; render(); $("#r-body").scrollIntoView && $("#r-body").scrollIntoView({ block: "start" }); }
-  else if (act === "new") openForm(null);
-  else if (act === "edit") { if (state.editing) { readForm(); } openForm(state.eps.get(id)); }
+  else if (act === "new") {
+    if (state.editing && !confirm("Descartar o episódio que você está editando?")) return;
+    openForm(null);
+  }
+  else if (act === "edit") {
+    if (state.editing && state.editing.origId !== id && !confirm("Descartar as alterações do episódio que você está editando?")) return;
+    openForm(state.eps.get(id));
+  }
   else if (act === "cancel") closeForm();
   else if (act === "add-row") {
     const rows = $("#cover-rows");
@@ -5504,9 +5565,21 @@ document.addEventListener("input", (ev) => {
     const row = t.closest(".cover-row"), rows = $("#cover-rows");
     if (row && rows && !row.classList.contains("feat") && !row.nextElementSibling) { rows.insertAdjacentHTML("beforeend", coverRowHtml(blankRow())); renumberRows(); }
   }
-  if (t.id === "r-search" || t.id === "e-search") {
-    clearTimeout(searchT);
-    searchT = setTimeout(() => { if (t.id === "r-search") { state.rSearch = t.value; state.page = 1; } else state.eSearch = t.value; render(); }, 120);
+  if (t.id === "r-search") {
+    clearTimeout(window.__rSearchT);
+    window.__rSearchT = setTimeout(() => {
+      state.rSearch = t.value; state.page = 1; state.openKey = null;
+      renderRanking(aggregateArtists());
+      hydrateArt();
+    }, 200);
+  }
+  if (t.id === "e-search") {
+    clearTimeout(window.__eSearchT);
+    window.__eSearchT = setTimeout(() => {
+      state.eSearch = t.value;
+      renderEpisodes(allEpisodes());
+      hydrateArt();
+    }, 200);
   }
 });
 const drop = $("#drop");
