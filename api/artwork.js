@@ -9,7 +9,7 @@
 // GET  /api/artwork?poster=1&kind=Anime&name=Naruto       -> { url, alt, total, link, title } | { url: null }
 //                    posters for the Agenda's "Reacts do Incentive": AniList (anime), TVmaze (K-dramas and series),
 //                    iTunes (movies, AniList for anime movies) and Steam (games), with English Wikipedia's
-//                    cover art as the last try for movies and games
+//                    cover art as the last try for movies and games (found through Wikidata for Portuguese titles)
 // POST /api/artwork  body { items: [{ type, name, artist }] }   (up to 100, no password)
 //                    -> { results: [{ url, preview } | null] }  only what is already saved; null = ask with GET
 import { redis, send, checkAuth, readBody, normText } from "./_lib.js";
@@ -276,12 +276,46 @@ export async function wikipedia(name, kind) {
   }
   return null;
 }
+// Titles in Portuguese ("Os Vingadores", "Cães de Guerra"): Wikidata knows the item by its Portuguese name and
+// links it to the English Wikipedia article, which has the cover art.
+const KIND_DESC = { movie: /\b(film|movie)\b/i, game: /\bvideo ?game\b/i, tv: /\b(television|tv|web) (series|program|show)|\breality\b|\bvariety show\b|\bdrama\b/i };
+export async function wikidata(name, kind) {
+  const { q, year } = splitYear(name);
+  const re = KIND_DESC[kind]; if (!re) return null;
+  const seen = new Set(), ids = [];
+  for (const language of ["pt", "en"]) {
+    const j = await getJson("https://www.wikidata.org/w/api.php?" + new URLSearchParams({ action: "wbsearchentities", format: "json", search: q, language, uselang: "en", type: "item", limit: "10" }));
+    for (const r of (j && j.search) || []) {
+      const d = String(r.description || "");
+      if (!re.test(d) || seen.has(r.id)) continue;
+      if (year && kind !== "tv" && !d.includes(String(year))) continue;
+      seen.add(r.id); ids.push(r.id);
+    }
+    if (ids.length) break;
+  }
+  if (!ids.length) return null;
+  const e = await getJson("https://www.wikidata.org/w/api.php?" + new URLSearchParams({ action: "wbgetentities", format: "json", ids: ids.slice(0, 5).join("|"), props: "sitelinks", sitefilter: "enwiki" }));
+  const titles = ids.slice(0, 5).map((id) => { const s = e && e.entities && e.entities[id] && e.entities[id].sitelinks && e.entities[id].sitelinks.enwiki; return s && s.title; }).filter(Boolean);
+  if (!titles.length) return null;
+  const w = await getJson("https://en.wikipedia.org/w/api.php?" + new URLSearchParams({
+    action: "query", format: "json", formatversion: "2", titles: titles.join("|"), redirects: "1",
+    prop: "pageimages|info", inprop: "url", piprop: "thumbnail", pithumbsize: "600", pilicense: "any",
+  }));
+  const pages = (w && w.query && w.query.pages) || [];
+  const norm = (w && w.query && w.query.redirects) || [];
+  for (const t0 of titles) {
+    const t = (norm.find((r) => r.from === t0) || {}).to || t0;
+    const p = pages.find((x) => x.title === t);
+    if (p && p.thumbnail && p.thumbnail.source) return { url: p.thumbnail.source, total: 0, link: p.fullurl || "", title: p.title };
+  }
+  return null;
+}
 export async function findPoster(kind, name) {
-  if (kind === "anime") return anilist(name);
-  if (kind === "tv") return tvmaze(name);
   const soft = (p) => p.catch((e) => { if (e.rate) throw e; return null; });
-  if (kind === "movie") return (await soft(itunesMovie(name))) || (await soft(anilist(name, "MOVIE"))) || wikipedia(name, "movie");
-  if (kind === "game") return (await soft(steam(name))) || wikipedia(name, "game");
+  if (kind === "anime") return anilist(name);
+  if (kind === "tv") return (await soft(tvmaze(name))) || soft(wikidata(name, "tv"));
+  if (kind === "movie") return (await soft(itunesMovie(name))) || (await soft(anilist(name, "MOVIE"))) || (await soft(wikipedia(name, "movie"))) || soft(wikidata(name, "movie"));
+  if (kind === "game") return (await soft(steam(name))) || (await soft(wikipedia(name, "game"))) || soft(wikidata(name, "game"));
   return null;
 }
 export const okPoster = (p) => !!(p && typeof p.url === "string" && POSTER_HOSTS.test(p.url));
@@ -341,7 +375,7 @@ export default async function handler(req, res) {
       const name = String(q.name || "").trim().slice(0, 160), kind = posterKind(String(q.kind || ""));
       if (!name) return send(res, 400, { error: "Informe o nome." });
       if (!kind) return send(res, 200, { url: null }, cacheHeaders);
-      const pk = `mujin:poster:v2:${kind}:${normText(name).replace(/\s+/g, " ")}`;
+      const pk = `mujin:poster:v3:${kind}:${normText(name).replace(/\s+/g, " ")}`;
       const hit = await db.get(pk);
       if (hit) { const v = parse(hit); return send(res, 200, v, v.url ? cacheHeaders : { "Cache-Control": "public, max-age=60, s-maxage=300" }); }
       const found = await findPoster(kind, name);
