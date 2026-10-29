@@ -1135,6 +1135,8 @@ html.sc-open { overflow: hidden; }
 .k-drama .ag-ic { color: var(--gen2); }
 .k-movie .ag-ic { color: var(--gen3); }
 .k-series .ag-ic { color: var(--gen5); }
+.k-reality .ag-ic { color: var(--gen6); }
+.k-other .ag-ic { color: var(--muted); }
 .k-publi .ag-ic { color: var(--amber); }
 .k-publi small { color: var(--amber); }
 .ag-prog { display: inline-block; font-family: var(--f-mono); font-size: 10.5px; padding: 0 5px; border-radius: 5px; background: var(--track); color: var(--muted); white-space: nowrap; }
@@ -1212,6 +1214,7 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
 .ag-card.k-anime .ag-ph { background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--gen1) 22%, var(--track))); }
 .ag-card.k-drama .ag-ph { background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--gen2) 22%, var(--track))); }
 .ag-card.k-movie .ag-ph { background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--gen3) 22%, var(--track))); }
+.ag-card.k-reality .ag-ph { background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--gen6) 22%, var(--track))); }
 .ag-card.k-game .ag-ph { background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--gen4) 22%, var(--track))); }
 .ag-badge, .ag-st { position: absolute; z-index: 2; font-size: 10.5px; font-weight: 650; letter-spacing: .03em; padding: 2px 7px; border-radius: 6px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .ag-badge { top: 8px; left: 8px; text-transform: uppercase; background: rgba(12, 14, 17, .72); color: #fff; }
@@ -1229,6 +1232,7 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
 .ag-card.k-drama .ag-bar i { background: var(--gen2); }
 .ag-card.k-movie .ag-bar i { background: var(--gen3); }
 .ag-card.k-game .ag-bar i { background: var(--gen4); }
+.ag-card.k-reality .ag-bar i { background: var(--gen6); }
 .ag-cacts { display: flex; gap: 4px; align-items: center; margin-top: auto; padding-top: 2px; }
 .ag-cprog { min-height: 26px; }
 .ag-cgrid .field small { font-size: 11px; }
@@ -1277,7 +1281,7 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
   #ag-print li { border-left: 3px solid #a3a9b5; padding-left: 5px; }
   #ag-print li small { display: block; font-size: 8.5px; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; color: #697080; }
   #ag-print li em, #ag-print .agp-watch em { font-style: normal; font-family: var(--f-mono); font-size: 9px; background: #e8ebfc; color: #3043d1; padding: 0 4px; border-radius: 3px; white-space: nowrap; }
-  #ag-print li.k-anime { border-color: #c2410c; } #ag-print li.k-drama { border-color: #a21caf; } #ag-print li.k-movie { border-color: #0f766e; } #ag-print li.k-game { border-color: #2563eb; } #ag-print li.k-publi { border-color: #a95f05; }
+  #ag-print li.k-anime { border-color: #c2410c; } #ag-print li.k-drama { border-color: #a21caf; } #ag-print li.k-movie { border-color: #0f766e; } #ag-print li.k-game { border-color: #2563eb; } #ag-print li.k-publi { border-color: #a95f05; } #ag-print li.k-reality { border-color: #4d7c0f; }
   #ag-print .agp-sec { margin-top: 8px; break-inside: avoid; }
   #ag-print h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 4px; color: #3a3f48; }
   #ag-print .agp-watch, #ag-print .agp-links { display: flex; flex-wrap: wrap; gap: 3px 14px; }
@@ -5735,6 +5739,7 @@ function agStatus(week) {
 const AG_KINDS = [
   [/^\*?\s*publi/i, "publi", "Publi"], [/^gameplay\s*:/i, "game", "Gameplay"], [/^anime\s*:/i, "anime", "Anime"],
   [/^k-?drama\s*:/i, "drama", "K-drama"], [/^filme\s*:/i, "movie", "Filme"], [/^s[ée]rie\s*:/i, "drama", "Série"],
+  [/^reality(\s*show)?\s*:/i, "reality", "Reality"], [/^outros?\s*:/i, "other", "Outro"],
 ];
 // "Anime: Jujutsu Kaisen · Ep. 14-15" -> { cls: "anime", label: "Anime", name: "Jujutsu Kaisen", ep: "14-15" }
 const AG_EP_RE = /\s+·\s+Ep\.?\s*([^·]+?)\s*$/i;
@@ -5744,7 +5749,7 @@ function agItem(raw) {
   return { cls: "show", label: "", name: text, ep };
 }
 // kinds that are watched episode by episode
-const agHasEp = (kind) => ["Anime", "K-drama", "Série"].includes(kind);
+const agHasEp = (kind) => ["Anime", "K-drama", "Série", "Reality", "Outro"].includes(kind);
 const agCleanEp = (v) => String(v || "").trim().replace(/^ep(is[oó]dio)?s?\.?\s*/i, "").replace(/\s*(a|até)\s*/i, "-").slice(0, 20);
 // "Anime: Hunter x Hunter" -> the content "Hunter x Hunter (2011)" and how far it is
 function agContentFor(name, contents) {
@@ -5758,6 +5763,8 @@ const AG_ICON = {
   anime: '<path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z"/>',
   drama: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
   movie: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+  reality: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="m8 3 4 5 4-5M7 13.5h.01M7 16.5h.01"/>',
+  other: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
   show: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l5.5-3.5z"/>',
 };
 const agIcon = (cls) => `<svg class="i ag-ic" viewBox="0 0 24 24" aria-hidden="true">${AG_ICON[cls] || AG_ICON.show}</svg>`;
@@ -5839,7 +5846,7 @@ const agFiltered = (a) => {
 };
 function agTypeCls(type) {
   const t = normText(type);
-  return /anime/.test(t) ? "anime" : /drama|dorama|serie/.test(t) ? "drama" : /filme|movie/.test(t) ? "movie" : /jogo|game/.test(t) ? "game" : "show";
+  return /anime/.test(t) ? "anime" : /drama|dorama|serie/.test(t) ? "drama" : /filme|movie/.test(t) ? "movie" : /jogo|game/.test(t) ? "game" : /reality/.test(t) ? "reality" : /outro/.test(t) ? "other" : "show";
 }
 function agCardsHtml(a, list) {
   const label = Object.fromEntries(AG_STATUS);
@@ -5884,7 +5891,7 @@ document.addEventListener("error", (ev) => {
 function agContentFormHtml(a) {
   const c = state.agCEdit === "new" ? { id: "", type: state.agType || "Anime", name: "", status: "watching", progress: "" } : a.contents.find((x) => x.id === state.agCEdit);
   if (!c) return "";
-  const types = [...new Set([...a.contents.map((x) => x.type), "Anime", "K-drama", "Filme", "Jogo", "Série"])];
+  const types = [...new Set([...a.contents.map((x) => x.type), "Anime", "K-drama", "Filme", "Jogo", "Série", "Reality", "Outro"])];
   return `<form class="ag-cform" id="ag-cform">
     <h3>${c.id ? "Editar conteúdo" : "Novo conteúdo"}</h3>
     <div class="ag-cgrid">
@@ -5922,12 +5929,12 @@ function agEditHtml() {
         <button class="btn sm ghost ag-ed-add" type="button" data-ag="it-add" data-i="${i}">+ Adicionar conteúdo</button></div>
     </fieldset>`).join("")}</div>
     <datalist id="ag-names">${agNameSuggestions().map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
-    <p class="hint">Escolha o tipo para o conteúdo ganhar ícone. Em animes, K-dramas e séries dá para informar o episódio da live (um número, ou vários como 14-16); a dica cinza é o episódio seguinte ao que parou nos Reacts do Incentive.</p>
+    <p class="hint">Escolha o tipo para o conteúdo ganhar ícone. Em animes, K-dramas, séries, realities e outros dá para informar o episódio da live (um número, ou vários como 14-16); a dica cinza é o episódio seguinte ao que parou nos Reacts do Incentive.</p>
     <div class="form-foot"><span class="err" id="ag-err" role="alert"></span><div class="right"><button class="btn sm" type="button" data-ag="cancel">Cancelar</button><button class="btn sm primary" type="button" data-ag="save-week">Salvar semana</button></div></div>
   </section>`;
 }
 // one row per content: type + name, with move up / down / remove
-const AG_EDIT_KINDS = [["", "Quadro"], ["Gameplay", "Gameplay"], ["Anime", "Anime"], ["K-drama", "K-Drama"], ["Filme", "Filme"], ["Série", "Série"], ["Publi", "Publi"]];
+const AG_EDIT_KINDS = [["", "Quadro"], ["Gameplay", "Gameplay"], ["Anime", "Anime"], ["K-drama", "K-Drama"], ["Filme", "Filme"], ["Série", "Série"], ["Reality", "Reality"], ["Publi", "Publi"], ["Outro", "Outro"]];
 function agEdRow(raw, i, j, n) {
   const text = raw === "\u0000" ? "" : raw, it = agItem(text), kind = text ? it.label : "", name = text ? it.name : "";
   return `<li class="ag-ed-row${agHasEp(kind) ? " has-ep" : ""}" data-orig="${esc(text)}">
@@ -6104,7 +6111,7 @@ document.addEventListener("change", (ev) => {
   if (k.value) return;
   const c = agData().contents.find((x) => normText(x.name) === normText(ev.target.value) || normText(x.name).replace(/\s*\(\d{4}\)$/, "") === normText(ev.target.value));
   if (!c) return;
-  const kind = agTypeCls(c.type), map = { anime: "Anime", drama: /s[ée]rie/i.test(c.type) ? "Série" : "K-drama", movie: "Filme", game: "Gameplay" };
+  const kind = agTypeCls(c.type), map = { anime: "Anime", drama: /s[ée]rie/i.test(c.type) ? "Série" : "K-drama", movie: "Filme", game: "Gameplay", reality: "Reality", other: "Outro" };
   if (map[kind]) { k.value = map[kind]; row.classList.toggle("has-ep", agHasEp(k.value)); }
 });
 // keep "ao vivo" / "em 2 h" fresh while the tab is open
