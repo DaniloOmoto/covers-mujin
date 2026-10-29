@@ -6117,11 +6117,13 @@ function agShareClose() {
 }
 // computer: a small window over the site, like other share buttons; phone: a new tab (the app takes over)
 function agOpenShare(url) {
-  if (agTouch()) { window.open(url, "_blank", "noopener"); return; }
+  const plain = () => { const tab = window.open(url, "_blank"); if (tab) { try { tab.opener = null; } catch (e) {} return true; } return false; };
+  if (agTouch()) { if (!plain()) location.href = url; return; }
   const w = 600, h = 620, left = Math.round((window.screenX || 0) + Math.max(0, (window.outerWidth - w) / 2)), top = Math.round((window.screenY || 0) + Math.max(0, (window.outerHeight - h) / 3));
   const win = window.open(url, "agshare", `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
   if (win) { try { win.opener = null; win.focus(); } catch (e) {} return; }
-  if (!window.open(url, "_blank", "noopener")) toast("O navegador bloqueou a janela. Libere os pop-ups deste site e tente de novo.");
+  // ("noopener" would make window.open return null even when it works, so it isn't used here)
+  if (!plain()) toast("O navegador bloqueou a janela. Libere os pop-ups deste site e tente de novo.");
 }
 async function agShareTo(net) {
   if (!agShareFor) return;
@@ -6138,9 +6140,11 @@ async function agShareTo(net) {
     else if (net === "download") { agDownload(img); toast("Imagem salva."); }
     else if (net === "copyimg") toast((await agCopyImage(img)) ? "Imagem copiada. Cole onde quiser (Ctrl+V)." : "Este navegador não deixa copiar imagens. Use Baixar imagem.");
     else {
-      const copied = await agCopyImage(img);
-      if (!copied) agDownload(img);
+      // start copying and open the window in the same click, before anything waits (or the browser blocks the window)
+      const copying = agCopyImage(img);
       if (net === "x") openX(cap + "\n\n" + AG_TW); else openTg(cap);
+      const copied = await copying;
+      if (!copied) agDownload(img);
       toast(copied ? `Imagem copiada. No ${net === "x" ? "X" : "Telegram"}, cole com Ctrl+V (⌘+V no Mac) para anexar.` : `Imagem baixada. Anexe ela no ${net === "x" ? "post" : "Telegram"}.`);
     }
   }
