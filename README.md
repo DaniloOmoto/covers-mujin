@@ -184,6 +184,18 @@ A exportação em .xlsx continua valendo como cópia extra, guardada onde você 
 
 Em outubro de 2026 o Wikidata deixou de responder ao endereço de busca que o site usava, e por isso "Buscar integrantes" dava erro. Agora o grupo é procurado pelo nome exato, ou por um dos outros nomes, no serviço de consultas do Wikidata (query.wikidata.org). Isso vale para "Buscar integrantes" e para a criação automática de grupos. Se o grupo estiver cadastrado lá com outra grafia (por exemplo "Big Bang" em vez de "BIGBANG"), tente essa grafia ou escolha outro resultado em "Não é este grupo?".
 
+## Visitas (Vercel Analytics)
+
+O site já vem com o script do **Vercel Web Analytics**. Para começar a contar:
+
+1. No painel da Vercel, abra o projeto e clique em **Analytics** no menu lateral.
+2. Clique em **Enable**.
+3. Faça um **Redeploy** (ou suba qualquer arquivo no GitHub).
+
+Depois disso, a mesma aba Analytics mostra visitantes, visualizações, de onde as pessoas vieram (X, Telegram, Google…), países, aparelhos e quais abas foram abertas: como o site usa `#abas`, "/#agenda" aparece como **/agenda**, e trocar de aba conta como uma visualização (artistas e convidados aparecem agrupados como /artista/[nome] e /convidado/[nome]). Só quem tem acesso ao projeto na Vercel vê esses números; nada aparece no site.
+
+No plano Hobby são 50 mil eventos por mês (cada visualização é um evento), com histórico de 1 mês. Se passar disso, a Vercel pausa a contagem até o mês seguinte, sem cobrar nada. O script só funciona no site publicado; no `npm run dev` ele não carrega, e tudo bem.
+
 ## Testes automáticos
 
 ```bash

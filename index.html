@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ranking dos covers no Mujin</title>
 <meta name="description" content="Ranking dos artistas e músicas com mais covers no Lee Mujin Service.">
-<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/jpeg" sizes="96x96" href="/tohr.jpg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script>try{var t=localStorage.getItem("mujin_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1552,6 +1551,16 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
   } catch (e) { /* silencioso */ }
 })();
 </script>
+<!-- Vercel Web Analytics (enable it in the Vercel dashboard: project → Analytics → Enable). The site uses #tabs, so
+     "/#agenda" is reported as "/agenda" and switching tabs counts as a page view. -->
+<script>
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  window.va("beforeSend", function (event) {
+    try { var u = new URL(event.url); if (u.hash.length > 1 && u.pathname === "/") { u.pathname = "/" + u.hash.slice(1).split("?")[0]; u.hash = ""; event.url = u.toString(); } } catch (e) {}
+    return event;
+  });
+</script>
+<script defer src="/_vercel/insights/script.js"></script>
 <script src="/rules.js"></script>
 <script>
 // ---- Spreadsheet parsing (shared by page and test) ----
@@ -6402,15 +6411,24 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) chec
 
 // ---------- UI wiring ----------
 const APP_TITLE = document.title;
+// Vercel Analytics: the first view is counted by the script itself; later tab changes are sent here
+let vaLast = null;
+function vaPageview(v) {
+  const key = v === "artista" ? "/artista/" + (state.artistName || "") : v === "convidado" ? "/convidado/" + (state.guestKey || "") : "/" + v;
+  if (vaLast === null) { vaLast = key; return; }
+  if (key === vaLast) return;
+  vaLast = key;
+  const route = v === "artista" ? "/artista/[nome]" : v === "convidado" ? "/convidado/[nome]" : key;
+  try { if (window.va) window.va("pageview", { route, path: key }); } catch (e) {}
+}
 function switchView(v) {
+  vaPageview(v);
   const tabFor = v === "artista" ? "ranking" : v === "convidado" ? "episodios" : v;
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.view === tabFor));
   for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== "v-" + v;
   const crumb = $("#crumb"), tab = $("#t-" + v); if (crumb && tab) crumb.textContent = tab.textContent.replace(/\d+$/, "").trim();
   // the live calendar is its own area: no covers numbers or covers database notice there
   document.body.dataset.area = v === "agenda" ? "live" : "covers";
-  // browser tab: tohr's photo and title on the live calendar, the Mujin logo everywhere else
-  for (const l of document.querySelectorAll('link[rel="icon"]')) { if (!l.dataset.orig) l.dataset.orig = l.getAttribute("href"); l.setAttribute("href", v === "agenda" ? "/tohr.jpg" : l.dataset.orig); l.type = v === "agenda" ? "image/jpeg" : "image/png"; }
   const root = $("#crumb-root"); if (root) root.textContent = v === "agenda" ? "Live do Tohr" : "Lee Mujin Service";
   if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Agenda da live · Tohr" : APP_TITLE; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
