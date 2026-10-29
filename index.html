@@ -1460,11 +1460,13 @@ function withFeat(covers) {
   });
 }
 function sanitizeEp(ep) {
+  const vodUrl = String(ep.vodUrl || "").trim();
   return {
     num: ep.num == null || ep.num === "" ? null : Number(ep.num),
     guest: String(ep.guest || "").trim(),
     liveDate: ep.liveDate || "",
     videoDate: ep.videoDate || "",
+    ...(vodUrl ? { vodUrl } : {}),
     covers: withFeat(ep.covers).map((c) => ({ artist: String(c.artist || "").trim(), song: String(c.song || "").trim(), intl: !!c.intl, feat: !!c.feat })).filter((c) => c.artist),
     seq: Number(ep.seq) || 0,
   };
@@ -1497,12 +1499,19 @@ function errMsg(e) {
   if (e && (e.status === 400 || e.status === 503)) return e.message;
   return "Não foi possível salvar agora. Confira sua conexão e tente de novo.";
 }
-async function loadEpisodes() {
+async function loadEpisodes(boot = !state.loaded) {
   try {
-    const res = await api("/api/episodes");
+    const res = await api(boot ? "/api/episodes?boot=1" : "/api/episodes");
     const m = new Map();
     for (const e of res.episodes || []) m.set(e.id, { ...e, covers: withFeat(e.covers) });
     state.eps = m; state.loaded = true; state.loadError = false;
+    if (res.groups) {
+      state.groups = new Map((res.groups || []).map((g) => [g.id, g]));
+      state.groupsLoaded = true;
+    }
+    if (res.marathon) {
+      state.mara = { skip: new Map((res.marathon.skip || []).map((s) => [s.n, s.note || ""])), lastEp: res.marathon.lastEp || 0 };
+    }
     const n = $("#store-notice");
     if (res.storage === "memory") {
       n.hidden = false; n.className = "notice warn";
@@ -1515,14 +1524,14 @@ async function loadEpisodes() {
   }
   render();
 }
-async function loadGroups() {
+async function loadGroups(force = false) {
+  if (!force && state.groupsLoaded && state.groups.size > 0) return;
   try {
     const res = await api("/api/groups");
     state.groups = new Map((res.groups || []).map((g) => [g.id, g]));
   } catch (e) { /* keep what we have */ }
   state.groupsLoaded = true;
   renderGroups(); renderDups();
-  // the artist page and Conexões group guests by band, so redraw them once the groups arrive
   if (!$("#v-artista").hidden) { renderArtist(); hydrateArt(); }
   if (!$("#v-conexoes").hidden) { renderConnections(); hydrateArt(); }
 }
@@ -1538,7 +1547,7 @@ async function seedGroups() {
   const r = await fetch("/seed-groups.json"); if (!r.ok) throw new Error("Não encontrei a lista sugerida.");
   const list = await r.json();
   await api("/api/groups", { method: "POST", body: JSON.stringify({ groups: list }) });
-  await loadGroups();
+  await loadGroups(true);
   toast(`${list.length} grupos carregados. Confira as listas de integrantes.`);
 }
 function setAuth(pw) {
@@ -1863,7 +1872,10 @@ function renderEpisodes(eps) {
   let list = eps;
   const unitOn = state.eUnit && typeof guestUnits === "function";
   if (unitOn) list = list.filter((e) => guestUnits(e, "guest").some((u) => u.key === state.eUnit));
-  const chip = unitOn ? `<div class="notice e-unit">Mostrando só os episódios de <b>${esc(state.eUnitName || "")}</b> (${plural(list.length, "episódio", "episódios")}). <button class="btn sm" type="button" data-act="e-unit-clear">Mostrar todos</button></div>` : "";
+  const liveOn = state.eLiveDate;
+  if (liveOn) list = list.filter((e) => e.liveDate === liveOn);
+  const chip = (unitOn ? `<div class="notice e-unit">Mostrando só os episódios de <b>${esc(state.eUnitName || "")}</b> (${plural(list.length, "episódio", "episódios")}). <button class="btn sm" type="button" data-act="e-unit-clear">Mostrar todos</button></div>` : "")
+    + (liveOn ? `<div class="notice e-unit">Episódios da live de <b>${fmtDate(liveOn)}</b> (${plural(list.length, "episódio", "episódios")}). ${typeof openShareCard === "function" ? `<button class="btn sm primary" type="button" data-share="live" data-date="${esc(liveOn)}">▣ Card desta live</button>` : ""} <button class="btn sm" type="button" data-act="e-live-clear">Mostrar todos</button></div>` : "");
   if (q) list = list.filter((e) => normText([epLabel(e), e.num, e.guest, ...(e.covers || []).flatMap((c) => [c.artist, c.song])].join(" ")).includes(q));
   const [k, dir] = state.eSort.split("-");
   const s = dir === "asc" ? 1 : -1;
@@ -1880,10 +1892,13 @@ function renderEpisodes(eps) {
     const del = state.confirmDel === e.id
       ? `<div class="confirm">Excluir ${esc(epLabel(e))} e suas ${plural(n, "música", "músicas")}? <button class="btn sm danger solid" type="button" data-act="del-yes" data-id="${esc(e.id)}">Excluir</button><button class="btn sm" type="button" data-act="del-no">Cancelar</button></div>`
       : "";
+    const liveHtml = e.liveDate
+      ? `<button type="button" class="linkish" data-act="e-live-filter" data-date="${esc(e.liveDate)}" title="Filtrar episódios e ver o card da live de ${fmtDate(e.liveDate)}">Live ${fmtDate(e.liveDate)}</button>`
+      : `<span>Live —</span>`;
     return `<article class="ep-card" id="epc-${esc(e.id)}">
       <div class="ep-head">
         <div class="ep-who">${e.guest ? avatarHtml({ type: "guest", name: e.guest, label: e.guest }) : ""}<div class="ep-title"><span class="epn">${esc(epLabel(e))}</span><h3>${typeof guestLinksHtml === "function" ? guestLinksHtml(e) : esc(e.guest || "Sem convidado")}</h3>
-          <div class="ep-meta"><span>Live ${fmtDate(e.liveDate)}</span><span>Vídeo ${fmtDate(e.videoDate)}</span><span>${plural(n, "música", "músicas")}</span>${e.num != null ? `<a class="ep-watch" href="https://www.youtube.com/results?search_query=${encodeURIComponent("리무진서비스 EP." + e.num)}" target="_blank" rel="noopener noreferrer" aria-label="Procurar o ${esc(epLabel(e))} no YouTube">▶ YouTube</a>` : ""}${typeof openShareCard === "function" && n ? `<button class="ep-watch ep-card-btn" type="button" data-share="episode" data-id="${esc(e.id)}" aria-label="Card do ${esc(epLabel(e))} para compartilhar">▣ Card</button>` : ""}</div></div></div>
+          <div class="ep-meta">${liveHtml}<span>Vídeo ${fmtDate(e.videoDate)}</span><span>${plural(n, "música", "músicas")}</span>${e.vodUrl ? `<a class="ep-watch" href="${esc(e.vodUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Assistir ao react do ${esc(epLabel(e))}">▶ React</a>` : ""}${e.num != null ? `<a class="ep-watch" href="https://www.youtube.com/results?search_query=${encodeURIComponent("리무진서비스 EP." + e.num)}" target="_blank" rel="noopener noreferrer" aria-label="Procurar o ${esc(epLabel(e))} no YouTube">▶ YouTube</a>` : ""}${typeof openShareCard === "function" && n ? `<button class="ep-watch ep-card-btn" type="button" data-share="episode" data-id="${esc(e.id)}" aria-label="Card do ${esc(epLabel(e))} para compartilhar">▣ Card</button>` : ""}</div></div></div>
         <div class="ep-actions needs-edit"><button class="btn sm" type="button" data-act="edit" data-id="${esc(e.id)}">Editar</button><button class="btn sm ghost" type="button" data-act="del" data-id="${esc(e.id)}">Excluir</button></div>
       </div>${del}
       <ul class="ep-covers">${perfs.map((p) => `<li><span class="song">${esc(p.song || "(sem título)")} ${p.main.intl ? '<span class="chip">INTL</span>' : ""}</span><span class="who">${artistLink(p.main.artist)}${p.feats.length ? ` <span class="ft-word">feat.</span> ${p.feats.map((f) => artistLink(f.artist)).join(", ")}` : ""}</span></li>`).join("")}</ul>
@@ -1897,8 +1912,8 @@ function openForm(ep) {
   const maxSeq = allEpisodes().reduce((m, e) => Math.max(m, e.seq || 0), -1);
   const lastEp = allEpisodes().find((e) => e.seq === maxSeq);
   state.editing = ep
-    ? { origId: ep.id, num: ep.num ?? "", guest: ep.guest || "", liveDate: ep.liveDate || "", videoDate: ep.videoDate || "", seq: ep.seq || 0, covers: withFeat(ep.covers).map((c) => ({ ...c })), error: "" }
-    : { origId: null, num: typeof nextToWatch === "function" ? String(nextToWatch()) : "", guest: "", liveDate: lastEp ? lastEp.liveDate : "", videoDate: "", seq: maxSeq + 1, covers: [blankRow()], error: "" };
+    ? { origId: ep.id, num: ep.num ?? "", guest: ep.guest || "", liveDate: ep.liveDate || "", videoDate: ep.videoDate || "", vodUrl: ep.vodUrl || "", seq: ep.seq || 0, covers: withFeat(ep.covers).map((c) => ({ ...c })), error: "" }
+    : { origId: null, num: typeof nextToWatch === "function" ? String(nextToWatch()) : "", guest: "", liveDate: lastEp ? lastEp.liveDate : "", videoDate: "", vodUrl: "", seq: maxSeq + 1, covers: [blankRow()], error: "" };
   if (!ep && typeof loadFormDraft === "function") { const d = loadFormDraft(); if (d) state.editing = { ...state.editing, ...d, origId: null, seq: maxSeq + 1, error: "", restored: true }; }
   state.confirmDel = null;
   $("#e-form-slot").dataset.open = "";
@@ -1910,6 +1925,7 @@ function openForm(ep) {
 function readForm() {
   const ed = state.editing; if (!ed) return;
   ed.num = $("#f-num").value; ed.guest = $("#f-guest").value; ed.liveDate = $("#f-live").value; ed.videoDate = $("#f-video").value;
+  ed.vodUrl = $("#f-vod") ? $("#f-vod").value.trim() : "";
   let song = null;
   ed.covers = [...document.querySelectorAll("#cover-rows .cover-row")].map((row) => {
     const feat = row.classList.contains("feat");
@@ -1934,6 +1950,7 @@ function renderForm() {
       <label class="field span2"><span>Data da live${typeof formChipsHtml === "function" ? ` <button class="linkish f-today" type="button" data-act="f-today">usar hoje</button>` : ""}</span><input type="date" id="f-live" value="${esc(ed.liveDate)}"></label>
       <label class="field span2">Data do vídeo<input type="date" id="f-video" value="${esc(ed.videoDate)}"></label>
     </div>
+    <label class="field">Link do React / VOD (opcional, ex.: Cinefy ou YouTube)<input type="text" id="f-vod" value="${esc(ed.vodUrl || "")}" placeholder="https://cinefy.gg/tohr/..."></label>
     <div class="cover-rows" id="cover-rows">
       <div class="cover-head"><span></span><span>Artista original</span><span>Música</span><span>Intl.</span><span></span></div>
       ${ed.covers.map((c) => coverRowHtml(c)).join("")}
@@ -1986,7 +2003,7 @@ async function saveForm(next) {
   const btn = $("#f-save"); btn.disabled = true; btn.textContent = "Salvando…";
   const clean = covers.map(({ orphan, ...c }) => c);
   try {
-    await writeEp(id, { num, guest: ed.guest, liveDate: ed.liveDate, videoDate: ed.videoDate, covers: clean, seq: ed.seq }, ed.origId);
+    await writeEp(id, { num, guest: ed.guest, liveDate: ed.liveDate, videoDate: ed.videoDate, vodUrl: ed.vodUrl, covers: clean, seq: ed.seq }, ed.origId);
     const n = clean.filter((c) => !c.feat).length;
     toast(`${num != null ? "Ep. " + num : "Episódio"} salvo com ${plural(n, "música", "músicas")}.`);
     closeForm();
@@ -2186,13 +2203,26 @@ function paintArt(k) {
   }
 }
 
-// ---------- song previews ----------
+// ---------- song previews (com Auto-play contínuo na mesma seção) ----------
 const audio = new Audio();
 audio.preload = "none";
-audio.addEventListener("ended", () => setPlaying(null));
+let lastPlayBtn = null;
+function playNextPreview() {
+  if (!lastPlayBtn || !document.body.contains(lastPlayBtn)) { setPlaying(null); return; }
+  const scope = lastPlayBtn.closest("tbody, .ep-covers, .a-songs, .cx-songs") || document;
+  const buttons = [...scope.querySelectorAll(".play[data-play]")];
+  const idx = buttons.indexOf(lastPlayBtn);
+  const nextBtn = idx >= 0 && idx + 1 < buttons.length ? buttons[idx + 1] : null;
+  if (nextBtn) {
+    if (nextBtn.scrollIntoView) nextBtn.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    togglePlay(nextBtn);
+  } else setPlaying(null);
+}
+audio.addEventListener("ended", playNextPreview);
 audio.addEventListener("error", () => { if (state.playing) { toast("Não foi possível tocar a prévia."); setPlaying(null); } });
 function setPlaying(k) {
   state.playing = k;
+  if (!k) lastPlayBtn = null;
   for (const b of document.querySelectorAll(".play")) {
     const on = b.dataset.play === k, label = b.closest(".av") ? b.closest(".av").dataset.label : "";
     b.classList.toggle("on", on); b.innerHTML = on ? ICON_PAUSE : ICON_PLAY;
@@ -2202,6 +2232,7 @@ function setPlaying(k) {
 async function togglePlay(btn) {
   const k = btn.dataset.play;
   if (state.playing === k) { audio.pause(); setPlaying(null); return; }
+  lastPlayBtn = btn;
   let cur = art.get(k);
   if (!cur || cur.state === "wait" || cur.state === "loading") {
     const d = btn.closest(".av").dataset;
@@ -2477,10 +2508,10 @@ function parseGuest(guest, groups) {
     const tokens = part.split(/\s+/);
     const m = groupPrefix(tokens, groups);
     if (m) { cur = m.group; const rest = tokens.slice(m.used).join(" ").trim(); out.push({ group: cur, member: rest || null }); }
-    // a name after a group belongs to it ("fromis_9 Hayoung & Jiwon") when it's one word or a listed member;
-    // otherwise it's another guest ("IVE Liz & &TEAM Maki", "IVE Liz & Choi Yu-ree")
-    else if (cur && (tokens.length === 1 || memberIndex(part, cur.members || []) >= 0)) out.push({ group: cur, member: part });
-    else out.push({ group: null, member: part });
+    // a name after a group belongs to it ("fromis_9 Hayoung & Jiwon") when it's one word, a listed member,
+    // or a 2-word stage/full name in an incomplete group that isn't another group prefix
+    else if (cur && (tokens.length === 1 || memberIndex(part, cur.members || []) >= 0 || (!cur.complete && tokens.length === 2 && !groupPrefix(tokens, groups)))) out.push({ group: cur, member: part });
+    else { cur = null; out.push({ group: null, member: part }); }
   }
   return out;
 }
@@ -4729,7 +4760,8 @@ document.addEventListener("change", (ev) => {
 // ---------------------------------------------------------------- marathon guide (Episódios)
 // Recaps and specials that won't be watched are marked once (saved on the server) and don't count as missing.
 state.mara = { skip: new Map(), lastEp: 0 };
-async function loadMarathon() {
+async function loadMarathon(force = false) {
+  if (!force && state.loaded && state.mara && (state.mara.skip.size > 0 || state.mara.lastEp > 0)) return;
   try {
     const r = await fetch("/api/settings", { cache: "no-store" }); if (!r.ok) return;
     const j = await r.json(), m = (j && j.marathon) || {};
@@ -4927,6 +4959,8 @@ document.addEventListener("click", (ev) => {
   if (!(ev.target.closest && ev.target.closest("#guest-menu"))) closeGuestMenu();
   const c = ev.target.closest && ev.target.closest('[data-act="e-unit-clear"]');
   if (c) { state.eUnit = ""; render(); }
+  const lf = ev.target.closest && ev.target.closest('[data-act="e-live-filter"], [data-act="e-live-clear"]');
+  if (lf) { state.eLiveDate = lf.dataset.act === "e-live-filter" ? lf.dataset.date : ""; renderEpisodes(allEpisodes()); hydrateArt(); }
 }, true);
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeGuestMenu(); });
 

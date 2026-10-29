@@ -70,12 +70,33 @@
     if (/\bver(sion)?\b\.?/.test(parts.join(" ")) && !tags.size) tags.add("versão");
     return [...tags].sort();
   }
+  const isVersionOrFeat = (txt) => VERSION_TAGS.some(([re]) => re.test(txt)) || /\bver(sion)?\b/.test(txt) || /\bfeat\b|\bft\b|\bwith\b|\bprod\b/.test(txt);
   // The title without its version part, for comparing: "Love Dive (Remix)" -> "lovedive"
   function titleBase(title) {
-    let t = norm(title).replace(/\(([^)]*)\)|\[([^\]]*)\]/g, (m, a, b) => (VERSION_TAGS.some(([re]) => re.test(a || b || "")) || /\bver(sion)?\b/.test(a || b || "") || /\bfeat\b|\bft\b|\bwith\b/.test(a || b || "") ? " " : m));
+    let t = norm(title).replace(/\(([^)]*)\)|\[([^\]]*)\]/g, (m, a, b) => (isVersionOrFeat(a || b || "") ? " " : m));
     const dash = t.split(/\s[-–—]\s/);
     if (dash.length > 1 && VERSION_TAGS.some(([re]) => re.test(dash.slice(1).join(" ")))) t = dash[0];
     return squash(t);
+  }
+  const hasHangulOrKana = (s) => /[\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(s);
+  const hasLatin = (s) => /\p{Script=Latin}/u.test(s);
+  // Extrai variantes bilíngues: "Through the Night (밤편지)" -> ["throughthenight밤편지", "throughthenight", "밤편지"]
+  function titleVariants(title) {
+    const base = titleBase(title);
+    const out = new Set([base]);
+    const t = norm(title);
+    const parens = [...t.matchAll(/\(([^)]+)\)|\[([^\]]+)\]/g)].map((m) => m[1] || m[2]).filter((p) => !isVersionOrFeat(p));
+    if (parens.length) {
+      const outside = squash(t.replace(/\([^)]*\)|\[[^\]]*\]/g, " "));
+      for (const p of parens) {
+        const inside = squash(p);
+        if (outside && inside && ((hasHangulOrKana(inside) && hasLatin(outside)) || (hasHangulOrKana(outside) && hasLatin(inside)))) {
+          if (outside.length >= 2) out.add(outside);
+          if (inside.length >= 2) out.add(inside);
+        }
+      }
+    }
+    return [...out].filter(Boolean);
   }
   function lev(a, b) {
     if (a === b) return 0;
@@ -89,18 +110,21 @@
   }
   // 1 = same text after normalization, 0 = nothing alike.
   function titleSimilarity(a, b) {
-    const x = titleBase(a), y = titleBase(b);
-    if (!x || !y) return 0;
-    return 1 - lev(x, y) / Math.max(x.length, y.length);
+    const va = titleVariants(a), vb = titleVariants(b);
+    if (!va.length || !vb.length) return 0;
+    let best = 0;
+    for (const x of va) for (const y of vb) {
+      if (!x || !y) continue;
+      if (x === y) return x === va[0] && y === vb[0] ? 1 : 0.96;
+      const s = 1 - lev(x, y) / Math.max(x.length, y.length);
+      if (s > best) best = s;
+    }
+    return best;
   }
   const digits = (s) => (titleBase(s).match(/\d+/g) || []).join(",");
-  // Compare one title with the titles already registered for THE SAME artist.
-  // songs: [{ title, artist, count? }]. Returns [{ title, kind: "same" | "similar", score, count }], best first.
-  // "same": only case, accents, spaces or punctuation change ("Don't Stop Me Now" = "Dont Stop Me Now").
-  // Different artists never match, even with identical titles. Different versions never match.
   function similarSongs(title, artist, songs, threshold) {
     const th = threshold == null ? config.songSimilarity : threshold;
-    const a = squash(artist), base = titleBase(title), tags = versionTags(title).join("|"), full = squash(title);
+    const a = squash(artist), base = titleBase(title), vars = titleVariants(title), tags = versionTags(title).join("|"), full = squash(title);
     if (!a || !full) return [];
     const out = [];
     for (const s of songs || []) {
@@ -109,12 +133,14 @@
       if (!other) continue;
       if (other === full) { out.push({ title: s.title, kind: "same", score: 1, count: s.count || 0 }); continue; }
       if (versionTags(s.title).join("|") !== tags) continue;
-      if (digits(s.title) !== digits(title)) continue; // "Part 1" vs "Part 2"
+      const ovars = titleVariants(s.title);
+      const bilingualMatch = vars.some((v) => ovars.includes(v) && v.length >= 2);
+      if (!bilingualMatch && digits(s.title) !== digits(title)) continue; // "Part 1" vs "Part 2"
       const ob = titleBase(s.title);
-      if (Math.min(ob.length, base.length) < config.minTitleLength) continue;
+      if (!bilingualMatch && Math.min(ob.length, base.length) < config.minTitleLength) continue;
       const score = titleSimilarity(title, s.title);
       const oneTypo = Math.min(ob.length, base.length) >= config.oneTypoMinLength && lev(ob, base) === 1;
-      if (score >= th || oneTypo) out.push({ title: s.title, kind: "similar", score, count: s.count || 0 });
+      if (bilingualMatch || score >= th || oneTypo) out.push({ title: s.title, kind: "similar", score, count: s.count || 0 });
     }
     return out.sort((x, y) => (x.kind === y.kind ? 0 : x.kind === "same" ? -1 : 1) || y.score - x.score || y.count - x.count);
   }
@@ -364,5 +390,5 @@
     const num = new Map(order.map((c, i) => [c, i]));
     return new Map(ids.map((id, i) => [id, num.get(assign[i])]));
   }
-  root.MujinRules = { config, coGraph, communities, norm, squash, epNumber, sortEpisodes, validDate, versionTags, titleBase, titleSimilarity, similarSongs, similarTitlePairs, unitPairs, explore, GEN_MAX, cleanGen, genLabel, cleanYear, genFromYear, groupGen, personGens, uniqueGens };
+  root.MujinRules = { config, coGraph, communities, norm, squash, epNumber, sortEpisodes, validDate, versionTags, titleBase, titleVariants, titleSimilarity, similarSongs, similarTitlePairs, unitPairs, explore, GEN_MAX, cleanGen, genLabel, cleanYear, genFromYear, groupGen, personGens, uniqueGens };
 })(typeof globalThis !== "undefined" ? globalThis : this);
