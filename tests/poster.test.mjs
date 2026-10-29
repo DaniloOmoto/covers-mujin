@@ -55,11 +55,27 @@ test("movie: iTunes, then AniList for anime films", async () => {
   assert.equal((await findPoster("movie", "Trapezium (2024)")).url, "https://s4.anilist.co/t.jpg");
 });
 
-test("game: Steam exact name, not a similar one", async () => {
-  mock([[/storesearch/, { items: [{ type: "app", name: "Idol Manager: Virtual Venture", id: 4654270 }, { type: "app", name: "Idol Manager", id: 821880 }] }]]);
+test("game: Steam exact name, not a similar one, with the real header address", async () => {
+  mock([[/storesearch/, { items: [{ type: "app", name: "Idol Manager: Virtual Venture", id: 4654270 }, { type: "app", name: "Idol Manager", id: 821880 }] }],
+    [/appdetails/, { 821880: { success: true, data: { header_image: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/821880/abc123/header.jpg?t=1" } } }]]);
   const p = await findPoster("game", "Idol Manager");
   assert.match(p.url, /apps\/821880\/library_600x900\.jpg$/);
-  assert.match(p.alt, /apps\/821880\/header\.jpg$/);
+  assert.equal(p.alt, "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/821880/abc123/header.jpg?t=1");
+});
+
+test("game outside Steam: Wikipedia cover art, only when the title matches", async () => {
+  let term;
+  const wiki = (pages) => [/wikipedia/, (u) => { term = new URL(u).searchParams.get("gsrsearch"); return { query: { pages } }; }];
+  mock([[/storesearch/, { items: [] }], wiki([
+    { index: 2, title: "Pokémon Sword and Shield", fullurl: "https://en.wikipedia.org/wiki/Pok%C3%A9mon_Sword_and_Shield", thumbnail: { source: "https://upload.wikimedia.org/wikipedia/en/sword.png" } },
+    { index: 1, title: "Nintendo Switch", thumbnail: { source: "https://upload.wikimedia.org/switch.png" } },
+  ])]);
+  const p = await findPoster("game", "Pokémon Sword e Shield");
+  assert.equal(term, "Pokémon Sword e Shield video game");
+  assert.equal(p.url, "https://upload.wikimedia.org/wikipedia/en/sword.png");
+  assert.ok(okPoster(p));
+  mock([[/storesearch/, { items: [] }], wiki([{ index: 1, title: "Nintendo Switch", thumbnail: { source: "https://upload.wikimedia.org/switch.png" } }])]);
+  assert.equal(await findPoster("game", "Pokémon Sword e Shield"), null);
 });
 
 test("agenda keeps a hand-picked poster and episode total", () => {

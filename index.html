@@ -5662,7 +5662,7 @@ document.addEventListener("click", (ev) => {
 // ======================================================================
 const AG_TZ = "America/Sao_Paulo";
 const AG_DAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
-const AG_STATUS = [["watching", "Vendo agora"], ["todo", "Não iniciado"], ["paused", "Pausado"], ["done", "Finalizado"]];
+const AG_STATUS = [["watching", "Vendo/jogando"], ["todo", "Não iniciado"], ["paused", "Pausado"], ["done", "Finalizado"]];
 // first version, from the spreadsheet (week of 26/10/2026)
 const AG_SEED = {
   week: [
@@ -5804,7 +5804,6 @@ function renderAgenda() {
   body.innerHTML = `${banner}
     <div class="ag-head"><h2>Semana de ${fmt(first)} a ${fmt(last)}</h2><span class="hint">Horários de Brasília</span><span class="spacer"></span>
       <button class="btn sm" type="button" data-ag="pdf"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z"/></svg>Exportar PDF</button>
-      <button class="btn sm" type="button" data-ag="ics">Adicionar ao calendário</button>
       ${state.canEdit ? `<button class="btn sm primary" type="button" data-ag="edit">Editar semana</button>` : ""}</div>
     <div class="ag-week">${days}</div>
     <section class="panel ag-contents">${agContentsHtml(a)}</section>
@@ -5868,7 +5867,7 @@ function agCardsHtml(a, list) {
       ? `<img class="ag-img${src === (p && p.alt) ? " wide" : ""}" src="${esc(src)}"${src === p.url && p.alt && !bad.has(p.alt) ? ` data-alt="${esc(p.alt)}"` : ""} alt="" loading="lazy" referrerpolicy="no-referrer">`
       : "";
     const ph = `<span class="ag-ph" aria-hidden="true">${agIcon(it.cls)}<b>${esc(c.name)}</b></span>`;
-    const poster = `${ph}${img}<span class="ag-badge">${esc(c.type)}</span><span class="ag-st st-${c.status}">${esc(label[c.status] || "")}</span>`;
+    const poster = `${ph}${img}<span class="ag-badge">${esc(c.type)}</span><span class="ag-st st-${c.status}">${esc(c.status === "watching" ? (it.cls === "game" ? "Jogando" : "Vendo") : label[c.status] || "")}</span>`;
     const head = p && p.link ? `<a class="ag-poster" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer" title="Abrir ficha de ${esc(c.name)}">${poster}</a>` : `<div class="ag-poster">${poster}</div>`;
     const prog = c.status === "done" ? "Finalizado" : c.progress && c.progress !== "-" ? esc(c.progress) + (showTotal ? ` <small>de ${total}</small>` : "") : c.status === "todo" ? "Ainda não começou" : "—";
     return `<li class="ag-card k-${it.cls}" data-id="${esc(c.id)}">${head}
@@ -5899,11 +5898,13 @@ document.addEventListener("error", (ev) => {
 function agContentFormHtml(a) {
   const c = state.agCEdit === "new" ? { id: "", type: state.agType || "Anime", name: "", status: "watching", progress: "" } : a.contents.find((x) => x.id === state.agCEdit);
   if (!c) return "";
-  const types = [...new Set([...a.contents.map((x) => x.type), "Anime", "K-drama", "Filme", "Jogo", "Série", "Reality", "Outro"])];
+  // fixed list, plus any older type already in use so editing it doesn't change it
+  const base = ["Anime", "K-drama", "Série", "Reality", "Filme", "Jogo", "Outro"];
+  const types = [...base, ...[...new Set(a.contents.map((x) => x.type))].filter((x) => !base.some((b) => normText(b) === normText(x)))];
   return `<form class="ag-cform" id="ag-cform">
     <h3>${c.id ? "Editar conteúdo" : "Novo conteúdo"}</h3>
     <div class="ag-cgrid">
-      <label class="field">Tipo<input type="text" id="agc-type" list="agc-types" value="${esc(c.type)}" required><datalist id="agc-types">${types.map((t) => `<option value="${esc(t)}">`).join("")}</datalist></label>
+      <label class="field">Tipo<select id="agc-type" required>${types.map((t) => `<option value="${esc(t)}"${normText(t) === normText(c.type) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
       <label class="field ag-cname">Nome<input type="text" id="agc-name" value="${esc(c.name)}" required placeholder="Hunter x Hunter (2011)"></label>
       <label class="field">Andamento<select id="agc-status">${AG_STATUS.map(([v, l]) => `<option value="${v}"${c.status === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="field">Último ep./cap. visto<input type="text" id="agc-prog" value="${esc(c.progress)}" placeholder="Ep. 12"></label>
@@ -5984,16 +5985,6 @@ function agReadWeek() {
     const off = $(".ag-off", f).checked;
     return { date: d.date, off, start: off ? "" : $(".ag-start", f).value, end: off ? "" : $(".ag-end", f).value, items: off ? [] : [...f.querySelectorAll(".ag-ed-row")].map((r) => (r.querySelector(".ag-n").value.trim() ? agEdText(r) : "\u0000")) };
   });
-}
-function agIcs(a) {
-  const pad = (n) => String(n).padStart(2, "0");
-  const utc = (stamp) => { const d = new Date(stamp + ":00-03:00"); return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`; };
-  const escI = (s) => String(s).replace(/[\\;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
-  const tw = (a.links.find((l) => /twitch/i.test(l.url)) || {}).url || "";
-  const ev = a.week.map((d) => ({ d, r: agRange(d) })).filter((x) => x.r).map(({ d, r }) => [
-    "BEGIN:VEVENT", `UID:tohr-${d.date}@covers-mujin`, `DTSTAMP:${utc(agNow().date + "T" + agNow().time)}`, `DTSTART:${utc(r.from)}`, `DTEND:${utc(r.to)}`,
-    `SUMMARY:${escI("Live do Tohr" + (d.items[0] ? " · " + agItem(d.items[0]).name : ""))}`, `DESCRIPTION:${escI(d.items.join("\n") + (tw ? "\n\n" + tw : ""))}`, ...(tw ? [`URL:${tw}`] : []), "END:VEVENT"].join("\r\n"));
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//covers-mujin//agenda//PT", "CALSCALE:GREGORIAN", ...ev, "END:VCALENDAR"].join("\r\n") + "\r\n";
 }
 const agClone = (x) => JSON.parse(JSON.stringify(x));
 
@@ -6080,10 +6071,6 @@ document.addEventListener("click", async (ev) => {
     await saveAgenda({ ...agClone(a), links }, "Links salvos.");
   }
   else if (act === "pdf") agPrint(a);
-  else if (act === "ics") {
-    const blob = new Blob([agIcs(a)], { type: "text/calendar" }), url = URL.createObjectURL(blob), el = document.createElement("a");
-    el.href = url; el.download = `lives-tohr-${a.week[0].date}.ics`; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
-  }
   else if (act === "plus") {
     const next = agClone(a), c = next.contents.find((x) => x.id === b.dataset.id); if (!c) return;
     c.progress = c.progress.replace(/(\d+)(?!.*\d)/, (n) => String(Number(n) + 1));

@@ -8,7 +8,8 @@
 //                    official titles of that artist that match what was typed (Deezer first, then iTunes)
 // GET  /api/artwork?poster=1&kind=Anime&name=Naruto       -> { url, alt, total, link, title } | { url: null }
 //                    posters for the Agenda's "Reacts do Incentive": AniList (anime), TVmaze (K-dramas and series),
-//                    iTunes (movies, AniList for anime movies) and Steam (games)
+//                    iTunes (movies, AniList for anime movies) and Steam (games), with English Wikipedia's
+//                    cover art as the last try for movies and games
 // POST /api/artwork  body { items: [{ type, name, artist }] }   (up to 100, no password)
 //                    -> { results: [{ url, preview } | null] }  only what is already saved; null = ask with GET
 import { redis, send, checkAuth, readBody, normText } from "./_lib.js";
@@ -175,7 +176,7 @@ async function trackSearch(artist, term) {
 }
 
 // ---- posters for the Agenda ----
-const POSTER_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(anilist\.co|tvmaze\.com|mzstatic\.com|steamstatic\.com|myanimelist\.net)\//i;
+const POSTER_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(anilist\.co|tvmaze\.com|mzstatic\.com|steamstatic\.com|myanimelist\.net|wikimedia\.org)\//i;
 export function posterKind(type) {
   const t = normText(type);
   if (/anime/.test(t)) return "anime";
@@ -192,7 +193,7 @@ export function splitYear(name) {
 const sameTitle = (a, b) => squash(a) === squash(b);
 const titleNear = (a, b) => { const x = squash(a), y = squash(b); return x && y && (x === y || x.startsWith(y) || y.startsWith(x)); };
 async function getJson(url, init) {
-  const r = await fetch(url, { ...init, headers: { "User-Agent": "mujin-covers/1.0", Accept: "application/json", ...(init && init.headers) } });
+  const r = await fetch(url, { ...init, headers: { "User-Agent": "mujin-covers/1.0 (https://covers-mujin.vercel.app)", Accept: "application/json", ...(init && init.headers) } });
   if (r.status === 429 || r.status === 403) throw rateError();
   if (!r.ok) throw new Error(new URL(url).host + " " + r.status);
   return r.json();
@@ -244,14 +245,43 @@ async function steam(name) {
   const best = items.find((x) => sameTitle(x.name, q)) || items.find((x) => titleNear(x.name, q));
   if (!best) return null;
   const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${best.id}/`;
+  // newer games keep their images under a hashed folder, so ask Steam for the real header address
+  let header = base + "header.jpg";
+  try {
+    const d = await getJson("https://store.steampowered.com/api/appdetails?" + new URLSearchParams({ appids: String(best.id), filters: "basic" }));
+    const h = d && d[best.id] && d[best.id].data && d[best.id].data.header_image;
+    if (typeof h === "string" && POSTER_HOSTS.test(h)) header = h;
+  } catch (e) { if (e.rate) throw e; }
   // the portrait cover exists for most games; the page shows the wide header when it doesn't
-  return { url: base + "library_600x900.jpg", alt: base + "header.jpg", total: 0, link: `https://store.steampowered.com/app/${best.id}/`, title: best.name };
+  return { url: base + "library_600x900.jpg", alt: header, total: 0, link: `https://store.steampowered.com/app/${best.id}/`, title: best.name };
+}
+// English Wikipedia's cover art (games outside Steam, like Nintendo ones, and films iTunes doesn't sell)
+const STOP = new Set(["the", "a", "an", "of", "and", "e", "o", "os", "as", "de", "do", "da", "part", "parte"]);
+const words = (s) => normText(s).replace(/\(.*?\)/g, " ").split(/[^\p{L}\p{N}]+/u).filter((w) => w && !STOP.has(w));
+export async function wikipedia(name, kind) {
+  const { q, year } = splitYear(name);
+  const term = `${q}${year ? " " + year : ""} ${kind === "game" ? "video game" : "film"}`;
+  const j = await getJson("https://en.wikipedia.org/w/api.php?" + new URLSearchParams({
+    action: "query", format: "json", formatversion: "2", generator: "search", gsrsearch: term, gsrlimit: "5",
+    prop: "pageimages|info", inprop: "url", piprop: "thumbnail", pithumbsize: "600", pilicense: "any",
+  }));
+  const pages = ((j && j.query && j.query.pages) || []).slice().sort((a, b) => (a.index || 0) - (b.index || 0));
+  const want = words(q);
+  for (const p of pages) {
+    if (!p.thumbnail || !p.thumbnail.source) continue;
+    const have = new Set(words(p.title));
+    const hit = want.filter((w) => have.has(w)).length;
+    if (!want.length || hit / want.length < 0.6) continue;
+    return { url: p.thumbnail.source, total: 0, link: p.fullurl || "", title: p.title };
+  }
+  return null;
 }
 export async function findPoster(kind, name) {
   if (kind === "anime") return anilist(name);
   if (kind === "tv") return tvmaze(name);
-  if (kind === "movie") return (await itunesMovie(name).catch((e) => { if (e.rate) throw e; return null; })) || anilist(name, "MOVIE");
-  if (kind === "game") return steam(name);
+  const soft = (p) => p.catch((e) => { if (e.rate) throw e; return null; });
+  if (kind === "movie") return (await soft(itunesMovie(name))) || (await soft(anilist(name, "MOVIE"))) || wikipedia(name, "movie");
+  if (kind === "game") return (await soft(steam(name))) || wikipedia(name, "game");
   return null;
 }
 export const okPoster = (p) => !!(p && typeof p.url === "string" && POSTER_HOSTS.test(p.url));
@@ -311,13 +341,13 @@ export default async function handler(req, res) {
       const name = String(q.name || "").trim().slice(0, 160), kind = posterKind(String(q.kind || ""));
       if (!name) return send(res, 400, { error: "Informe o nome." });
       if (!kind) return send(res, 200, { url: null }, cacheHeaders);
-      const pk = `mujin:poster:v1:${kind}:${normText(name).replace(/\s+/g, " ")}`;
+      const pk = `mujin:poster:v2:${kind}:${normText(name).replace(/\s+/g, " ")}`;
       const hit = await db.get(pk);
-      if (hit) return send(res, 200, parse(hit), cacheHeaders);
+      if (hit) { const v = parse(hit); return send(res, 200, v, v.url ? cacheHeaders : { "Cache-Control": "public, max-age=60, s-maxage=300" }); }
       const found = await findPoster(kind, name);
       const out = okPoster(found) ? { url: found.url, alt: found.alt && POSTER_HOSTS.test(found.alt) ? found.alt : "", total: found.total || 0, link: /^https:\/\//.test(found.link || "") ? found.link : "", title: found.title || "" } : { url: null };
-      await db.set(pk, JSON.stringify(out), { ex: (out.url ? CACHE_DAYS : MISS_DAYS) * 86400 });
-      return send(res, 200, out, cacheHeaders);
+      await db.set(pk, JSON.stringify(out), { ex: out.url ? CACHE_DAYS * 86400 : 86400 });
+      return send(res, 200, out, out.url ? cacheHeaders : { "Cache-Control": "public, max-age=60, s-maxage=300" });
     }
     const type = TYPES.includes(q.type) ? q.type : "artist";
     const name = String(q.name || "").slice(0, 200), artist = String(q.artist || "").slice(0, 200);
