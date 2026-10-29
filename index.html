@@ -1169,7 +1169,7 @@ html.sc-open { overflow: hidden; }
 .ag-edit code { font-family: var(--f-mono); font-size: 12px; background: var(--track); padding: 1px 5px; border-radius: 5px; }
 .ag-edit-top { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .ag-edit-top .field { width: 200px; }
-.ag-edit-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 10px; align-items: start; }
+.ag-edit-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 10px; align-items: stretch; }
 .ag-ed { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; background: var(--zebra); }
 .ag-ed legend { font-weight: 650; font-size: 13px; padding: 0 4px; }
 .ag-ed-times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -1219,8 +1219,8 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
 .ag-st.st-watching { background: #17794a; color: #fff; }
 .ag-st.st-paused { background: #a95f05; color: #fff; }
 .ag-st.st-done { background: rgba(12, 14, 17, .72); color: #fff; }
-.ag-cbody { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.ag-ctitle { font-weight: 600; font-size: 13.5px; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ag-cbody { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
+.ag-ctitle { min-height: 2.6em; font-weight: 600; font-size: 13.5px; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ag-cprog { display: flex; flex-direction: column; gap: 4px; font-family: var(--f-mono); font-size: 12px; color: var(--ink); }
 .ag-cprog small { color: var(--muted); font-size: 11.5px; }
 .ag-bar { display: block; height: 5px; border-radius: 99px; background: var(--track); overflow: hidden; }
@@ -1229,7 +1229,8 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
 .ag-card.k-drama .ag-bar i { background: var(--gen2); }
 .ag-card.k-movie .ag-bar i { background: var(--gen3); }
 .ag-card.k-game .ag-bar i { background: var(--gen4); }
-.ag-cacts { display: flex; gap: 4px; align-items: center; margin-top: 2px; }
+.ag-cacts { display: flex; gap: 4px; align-items: center; margin-top: auto; padding-top: 2px; }
+.ag-cprog { min-height: 26px; }
 .ag-cgrid .field small { font-size: 11px; }
 .ag-linklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 10px; }
 @media (max-width: 860px) { #t-agenda { margin-left: 6px; position: relative; } #t-agenda::before { content: ""; position: absolute; left: -6px; top: 7px; bottom: 7px; width: 1px; background: var(--line-strong); } }
