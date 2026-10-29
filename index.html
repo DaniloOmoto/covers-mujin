@@ -1259,6 +1259,12 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
 .ag-cacts { display: flex; gap: 4px; align-items: center; margin-top: auto; padding-top: 2px; }
 .ag-cprog { min-height: 26px; }
 .ag-cgrid .field small { font-size: 11px; }
+.ag-cform .ag-f-pct, .ag-cform.is-game .ag-f-ep, .ag-cform.is-game .ag-f-total { display: none; }
+.ag-cform.is-game .ag-f-pct { display: flex; }
+.ag-pct-in { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); height: 34px; padding-right: 10px; }
+.ag-pct-in:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ag-cgrid .ag-pct-in input { border: 0; height: 32px; box-shadow: none !important; background: none; }
+.ag-pct-in span { font-family: var(--f-mono); color: var(--muted); font-size: 13px; }
 .btn.ghost.ag-edit-btn { color: var(--ink); padding: 3px 8px; }
 .ag-edit-btn span { font-size: 13px; color: var(--muted); }
 .ag-linklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 10px; }
@@ -5876,13 +5882,16 @@ function agTypeCls(type) {
   const t = normText(type);
   return /anime/.test(t) ? "anime" : /drama|dorama|serie/.test(t) ? "drama" : /filme|movie/.test(t) ? "movie" : /jogo|game/.test(t) ? "game" : /reality/.test(t) ? "reality" : /outro/.test(t) ? "other" : "show";
 }
+// "45%" -> 45; anything else -> null
+const agPct = (s) => { const m = String(s || "").match(/^\s*(\d{1,3})(?:[.,]\d+)?\s*%\s*$/); return m ? Math.min(100, Number(m[1])) : null; };
+const agIsGame = (type) => agTypeCls(type) === "game";
 function agCardsHtml(a, list) {
   const label = Object.fromEntries(AG_STATUS);
   if (!list.length) return `<p class="hint" id="ag-cards">Nada aqui.</p>`;
   return `<ul class="ag-cards" id="ag-cards">${list.map((c) => {
     const p = agPoster(c), it = { cls: agTypeCls(c.type) }, n = agNum(c.progress), total = c.total || (p && p.total) || 0;
-    const showTotal = total > 1 && /ep|cap/i.test(c.progress || "ep");
-    const pct = showTotal && n ? Math.min(100, Math.round((n / total) * 100)) : c.status === "done" ? 100 : 0;
+    const pc = agPct(c.progress), showTotal = pc === null && total > 1 && /ep|cap/i.test(c.progress || "ep");
+    const pct = pc !== null ? pc : showTotal && n ? Math.min(100, Math.round((n / total) * 100)) : c.status === "done" ? 100 : 0;
     const bad = agBadImg, src = p && p.url && !bad.has(p.url) ? p.url : p && p.alt && !bad.has(p.alt) ? p.alt : "";
     const img = src
       ? `<img class="ag-img${src === (p && p.alt) ? " wide" : ""}" src="${esc(src)}"${src === p.url && p.alt && !bad.has(p.alt) ? ` data-alt="${esc(p.alt)}"` : ""} alt="" loading="lazy" referrerpolicy="no-referrer">`
@@ -5890,11 +5899,11 @@ function agCardsHtml(a, list) {
     const ph = `<span class="ag-ph" aria-hidden="true">${agIcon(it.cls)}<b>${esc(c.name)}</b></span>`;
     const poster = `${ph}${img}<span class="ag-badge">${esc(c.type)}</span><span class="ag-st st-${c.status}">${esc(c.status === "watching" ? (it.cls === "game" ? "Jogando" : "Vendo") : label[c.status] || "")}</span>`;
     const head = p && p.link ? `<a class="ag-poster" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer" title="Abrir ficha de ${esc(c.name)}">${poster}</a>` : `<div class="ag-poster">${poster}</div>`;
-    const prog = c.status === "done" ? "Finalizado" : c.progress && c.progress !== "-" ? esc(c.progress) + (showTotal ? ` <small>de ${total}</small>` : "") : c.status === "todo" ? "Ainda não começou" : "—";
+    const prog = c.status === "done" ? "Finalizado" : pc !== null ? `${pc}% <small>concluído</small>` : c.progress && c.progress !== "-" ? esc(c.progress) + (showTotal ? ` <small>de ${total}</small>` : "") : c.status === "todo" ? "Ainda não começou" : "—";
     return `<li class="ag-card k-${it.cls}" data-id="${esc(c.id)}">${head}
       <div class="ag-cbody"><b class="ag-ctitle">${esc(c.name)}</b>
         <div class="ag-cprog"><span>${prog}</span>${pct ? `<span class="ag-bar" role="img" aria-label="${pct}% visto"><i style="width:${pct}%"></i></span>` : ""}</div>
-        ${state.canEdit ? `<div class="ag-cacts">${c.status === "watching" && n ? `<button class="btn sm" type="button" data-ag="plus" data-id="${esc(c.id)}" title="Avançar um episódio">+1 ep.</button>` : ""}<button class="btn sm ghost ag-edit-btn" type="button" data-ag="c-edit" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.name)}"><span aria-hidden="true">✎</span> Editar</button></div>` : ""}
+        ${state.canEdit ? `<div class="ag-cacts">${c.status === "watching" && pc !== null ? (pc < 100 ? `<button class="btn sm" type="button" data-ag="plus-pct" data-id="${esc(c.id)}" title="Avançar 5%">+5%</button>` : "") : c.status === "watching" && n ? `<button class="btn sm" type="button" data-ag="plus" data-id="${esc(c.id)}" title="Avançar um episódio">+1 ep.</button>` : ""}<button class="btn sm ghost ag-edit-btn" type="button" data-ag="c-edit" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.name)}"><span aria-hidden="true">✎</span> Editar</button></div>` : ""}
       </div></li>`;
   }).join("")}</ul>`;
 }
@@ -5922,14 +5931,15 @@ function agContentFormHtml(a) {
   // fixed list, plus any older type already in use so editing it doesn't change it
   const base = ["Anime", "K-drama", "Série", "Reality", "Filme", "Jogo", "Outro"];
   const types = [...base, ...[...new Set(a.contents.map((x) => x.type))].filter((x) => !base.some((b) => normText(b) === normText(x)))];
-  return `<form class="ag-cform" id="ag-cform">
+  return `<form class="ag-cform${agIsGame(c.type) ? " is-game" : ""}" id="ag-cform">
     <h3>${c.id ? "Editar conteúdo" : "Novo conteúdo"}</h3>
     <div class="ag-cgrid">
       <label class="field">Tipo<select id="agc-type" required>${types.map((t) => `<option value="${esc(t)}"${normText(t) === normText(c.type) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
       <label class="field ag-cname">Nome<input type="text" id="agc-name" value="${esc(c.name)}" required placeholder="Hunter x Hunter (2011)"></label>
       <label class="field">Andamento<select id="agc-status">${AG_STATUS.map(([v, l]) => `<option value="${v}"${c.status === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
-      <label class="field">Último ep./cap. visto<input type="text" id="agc-prog" value="${esc(c.progress)}" placeholder="Ep. 12"></label>
-      <label class="field">Total de episódios <small>(opcional)</small><input type="number" id="agc-total" min="1" max="9999" inputmode="numeric" value="${c.total || ""}" placeholder="${(agPoster(c) || {}).total || "automático"}"></label>
+      <label class="field ag-f-ep">Último ep./cap. visto<input type="text" id="agc-prog" value="${esc(agPct(c.progress) === null ? c.progress : "")}" placeholder="Ep. 12"></label>
+      <label class="field ag-f-pct">Progresso <small>(% do jogo)</small><span class="ag-pct-in"><input type="number" id="agc-pct" min="0" max="100" step="1" inputmode="numeric" value="${agPct(c.progress) ?? ""}" placeholder="0"><span>%</span></span></label>
+      <label class="field ag-f-total">Total de episódios <small>(opcional)</small><input type="number" id="agc-total" min="1" max="9999" inputmode="numeric" value="${c.total || ""}" placeholder="${(agPoster(c) || {}).total || "automático"}"></label>
       <label class="field ag-cname">Imagem <small>(link, opcional)</small><input type="url" id="agc-img" value="${esc(c.img || "")}" placeholder="Deixe vazio para buscar sozinho"></label>
     </div>
     <div class="form-foot"><span class="err" id="agc-err" role="alert"></span><div class="right">
@@ -6092,6 +6102,12 @@ document.addEventListener("click", async (ev) => {
     await saveAgenda({ ...agClone(a), links }, "Links salvos.");
   }
   else if (act === "pdf") agPrint(a);
+  else if (act === "plus-pct") {
+    const next = agClone(a), c = next.contents.find((x) => x.id === b.dataset.id); if (!c) return;
+    const v = Math.min(100, (agPct(c.progress) || 0) + 5); c.progress = v + "%";
+    if (v === 100) c.status = "done";
+    await saveAgenda(next, v === 100 ? `${c.name}: 100%, finalizado!` : `${c.name}: ${v}%`);
+  }
   else if (act === "plus") {
     const next = agClone(a), c = next.contents.find((x) => x.id === b.dataset.id); if (!c) return;
     c.progress = c.progress.replace(/(\d+)(?!.*\d)/, (n) => String(Number(n) + 1));
@@ -6112,7 +6128,10 @@ document.addEventListener("submit", async (ev) => {
   if (!name) { $("#agc-err").textContent = "Informe o nome."; return; }
   const img = $("#agc-img").value.trim(), total = parseInt($("#agc-total").value, 10);
   if (img && !/^https:\/\/\S+$/i.test(img)) { $("#agc-err").textContent = "O link da imagem precisa começar com https://"; return; }
-  const item = { type, name, status: $("#agc-status").value, progress: $("#agc-prog").value.trim(), img: img || undefined, total: total > 0 ? total : undefined };
+  const pctIn = $("#agc-pct").value.trim(), pct = pctIn === "" ? null : Math.max(0, Math.min(100, Math.round(Number(pctIn))));
+  if (agIsGame(type) && pctIn !== "" && !Number.isFinite(Number(pctIn))) { $("#agc-err").textContent = "Informe o progresso como um número de 0 a 100."; return; }
+  const progress = agIsGame(type) ? (pct === null ? "" : pct + "%") : $("#agc-prog").value.trim();
+  const item = { type, name, status: agIsGame(type) && pct === 100 && $("#agc-status").value === "watching" ? "done" : $("#agc-status").value, progress, img: img || undefined, total: !agIsGame(type) && total > 0 ? total : undefined };
   if (state.agCEdit === "new") {
     let id = agSlug(name), n = 2; while (a.contents.some((c) => c.id === id)) id = agSlug(name).slice(0, 55) + "-" + n++;
     a.contents.push({ id, ...item });
@@ -6140,6 +6159,10 @@ document.addEventListener("click", (ev) => {
   if (!state.agEdit || !state.agEdit.clearArm || (ev.target.closest && ev.target.closest('[data-ag="clear-all"]'))) return;
   state.agEdit.clearArm = false; const cb = $('[data-ag="clear-all"]'); if (cb) cb.textContent = "Limpar tudo";
 }, true);
+document.addEventListener("change", (ev) => {
+  if (ev.target.id !== "agc-type") return;
+  const f = $("#ag-cform"); if (f) f.classList.toggle("is-game", agIsGame(ev.target.value));
+});
 document.addEventListener("keydown", (ev) => {
   if (ev.key !== "Enter" || !ev.target.classList || !(ev.target.classList.contains("ag-n") || ev.target.classList.contains("ag-ep"))) return;
   ev.preventDefault();
