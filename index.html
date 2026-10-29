@@ -5938,9 +5938,9 @@ function agContentFormHtml(a) {
       <label class="field ag-cname">Nome<input type="text" id="agc-name" value="${esc(c.name)}" required placeholder="Hunter x Hunter (2011)"></label>
       <label class="field">Andamento<select id="agc-status">${AG_STATUS.map(([v, l]) => `<option value="${v}"${c.status === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="field ag-f-ep">Último ep./cap. visto<input type="text" id="agc-prog" value="${esc(agPct(c.progress) === null ? c.progress : "")}" placeholder="Ep. 12"></label>
-      <label class="field ag-f-pct">Progresso <small>(% do jogo)</small><span class="ag-pct-in"><input type="number" id="agc-pct" min="0" max="100" step="1" inputmode="numeric" value="${agPct(c.progress) ?? ""}" placeholder="0"><span>%</span></span></label>
-      <label class="field ag-f-total">Total de episódios <small>(opcional)</small><input type="number" id="agc-total" min="1" max="9999" inputmode="numeric" value="${c.total || ""}" placeholder="${(agPoster(c) || {}).total || "automático"}"></label>
-      <label class="field ag-cname">Imagem <small>(link, opcional)</small><input type="url" id="agc-img" value="${esc(c.img || "")}" placeholder="Deixe vazio para buscar sozinho"></label>
+      <label class="field ag-f-pct"><span>Progresso <small>(% do jogo)</small></span><span class="ag-pct-in"><input type="number" id="agc-pct" min="0" max="100" step="1" inputmode="numeric" value="${agPct(c.progress) ?? ""}" placeholder="0"><span>%</span></span></label>
+      <label class="field ag-f-total"><span>Total de episódios <small>(opcional)</small></span><input type="number" id="agc-total" min="1" max="9999" inputmode="numeric" value="${c.total || ""}" placeholder="${(agPoster(c) || {}).total || "automático"}"></label>
+      <label class="field ag-cname"><span>Imagem <small>(link, opcional)</small></span><input type="url" id="agc-img" value="${esc(c.img || "")}" placeholder="Deixe vazio para buscar sozinho"></label>
     </div>
     <div class="form-foot"><span class="err" id="agc-err" role="alert"></span><div class="right">
       ${c.id ? `<button class="btn sm ghost danger" type="button" data-ag="c-del" data-id="${esc(c.id)}">${state.agDelArm === c.id ? "Toque de novo para excluir" : "Excluir"}</button>` : ""}
