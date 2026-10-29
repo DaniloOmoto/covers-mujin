@@ -1289,36 +1289,58 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
 }
 @media (prefers-reduced-motion: reduce) { .ag-live-dot { animation: none; } }
 
-/* ---------- agenda: printable sheet (Exportar PDF) ---------- */
+/* share menu (day / week) */
+.ag-day header { position: relative; }
+.ag-day-share { width: 26px; height: 24px; margin: -3px -4px 0 2px; color: var(--muted); display: inline-grid; place-items: center; font-size: 0; }
+.ag-day-share:hover { background: var(--hover); color: var(--accent); }
+.ag-day-share .i { width: 14px; height: 14px; }
+.ag-day header .ag-date { margin-left: auto; }
+.ag-share-pop { position: absolute; z-index: 60; min-width: 210px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; padding: 6px; box-shadow: 0 10px 30px rgba(0, 0, 0, .16); display: flex; flex-direction: column; gap: 2px; }
+.ag-share-pop[hidden] { display: none; }
+.ag-share-pop p { margin: 2px 8px 6px; font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.ag-share-pop button { appearance: none; border: 0; background: none; display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 7px; cursor: pointer; font-size: 13.5px; color: var(--ink); text-align: left; min-height: 40px; }
+.ag-share-pop button:hover, .ag-share-pop button:focus-visible { background: var(--hover); }
+.ag-sh-ic { width: 26px; height: 26px; border-radius: 7px; display: inline-grid; place-items: center; flex: none; color: #fff; font-weight: 700; font-size: 14px; }
+.ag-sh-ic svg { width: 15px; height: 15px; fill: currentColor; }
+.sh-x { background: #000; box-shadow: inset 0 0 0 1px #333; }
+.sh-tg { background: #229ed9; }
+.sh-copy { background: var(--track); color: var(--ink); }
+.sh-copy svg { fill: none; stroke: currentColor; stroke-width: 1.8; }
+
+/* ---------- agenda: one-page sheet of the week (Exportar PDF / imagem) ---------- */
 #ag-print { display: none; }
+.agp-sheet { color: #121418; background: #fff; font-family: var(--f-sans); font-size: 10.5px; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.agp-sheet .agp-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #121418; padding-bottom: 6px; margin-bottom: 8px; }
+.agp-sheet h1 { font-size: 19px; font-weight: 700; margin: 0; }
+.agp-sheet .agp-head p { margin: 2px 0 0; color: #555b66; font-size: 11px; }
+.agp-sheet .agp-head img { border-radius: 50%; }
+.agp-sheet .agp-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.agp-sheet .agp-day { border: 1px solid #c9ced6; border-radius: 6px; padding: 6px; break-inside: avoid; min-height: 300px; }
+.agp-sheet .agp-day.off { background: #f3f4f6; min-height: 0; }
+.agp-sheet .agp-dh { display: flex; justify-content: space-between; align-items: baseline; }
+.agp-sheet .agp-dh b { font-size: 11.5px; }
+.agp-sheet .agp-dh span { color: #697080; font-family: var(--f-mono); font-size: 10px; }
+.agp-sheet .agp-time { display: inline-block; margin: 4px 0 6px; padding: 1px 6px; border-radius: 4px; background: #121418; color: #fff; font-family: var(--f-mono); font-size: 10px; font-weight: 600; }
+.agp-sheet .agp-day.off .agp-time { background: none; color: #697080; padding: 0; }
+.agp-sheet ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.agp-sheet li { border-left: 3px solid #a3a9b5; padding-left: 5px; }
+.agp-sheet li small { display: block; font-size: 8.5px; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; color: #697080; }
+.agp-sheet li em, .agp-sheet .agp-watch em { font-style: normal; font-family: var(--f-mono); font-size: 9px; background: #e8ebfc; color: #3043d1; padding: 0 4px; border-radius: 3px; white-space: nowrap; }
+.agp-sheet li.k-anime { border-color: #c2410c; } .agp-sheet li.k-drama { border-color: #a21caf; } .agp-sheet li.k-movie { border-color: #0f766e; } .agp-sheet li.k-game { border-color: #2563eb; } .agp-sheet li.k-publi { border-color: #a95f05; } .agp-sheet li.k-reality { border-color: #4d7c0f; }
+.agp-sheet .agp-sec { margin-top: 8px; break-inside: avoid; }
+.agp-sheet h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 4px; color: #3a3f48; }
+.agp-sheet .agp-watch, .agp-sheet .agp-links { display: flex; flex-wrap: wrap; gap: 3px 14px; }
+.agp-sheet .agp-watch small { color: #697080; text-transform: uppercase; font-size: 8.5px; font-weight: 700; }
+.agp-sheet .agp-links span { color: #555b66; font-size: 9.5px; }
+.agp-sheet .agp-links b { color: #121418; }
+/* the image is drawn from a copy placed off screen */
+.agp-sheet.agp-shot { position: fixed; left: -12000px; top: 0; width: 1120px; padding: 22px 24px 18px; }
+.agp-shot .agp-foot { margin-top: 10px; text-align: right; color: #8a909b; font-size: 9px; }
 @media print {
   @page { size: A4 landscape; margin: 9mm; }
   body.ag-printing { background: #fff !important; }
   body.ag-printing > *:not(#ag-print) { display: none !important; }
-  body.ag-printing #ag-print { display: block; color: #121418; font-family: var(--f-sans); font-size: 10.5px; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  #ag-print .agp-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #121418; padding-bottom: 6px; margin-bottom: 8px; }
-  #ag-print h1 { font-size: 19px; font-weight: 700; margin: 0; }
-  #ag-print .agp-head p { margin: 2px 0 0; color: #555b66; font-size: 11px; }
-  #ag-print .agp-head img { border-radius: 50%; }
-  #ag-print .agp-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
-  #ag-print .agp-day { border: 1px solid #c9ced6; border-radius: 6px; padding: 6px; break-inside: avoid; min-height: 300px; }
-  #ag-print .agp-day.off { background: #f3f4f6; min-height: 0; }
-  #ag-print .agp-dh { display: flex; justify-content: space-between; align-items: baseline; }
-  #ag-print .agp-dh b { font-size: 11.5px; }
-  #ag-print .agp-dh span { color: #697080; font-family: var(--f-mono); font-size: 10px; }
-  #ag-print .agp-time { display: inline-block; margin: 4px 0 6px; padding: 1px 6px; border-radius: 4px; background: #121418; color: #fff; font-family: var(--f-mono); font-size: 10px; font-weight: 600; }
-  #ag-print .agp-day.off .agp-time { background: none; color: #697080; padding: 0; }
-  #ag-print ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
-  #ag-print li { border-left: 3px solid #a3a9b5; padding-left: 5px; }
-  #ag-print li small { display: block; font-size: 8.5px; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; color: #697080; }
-  #ag-print li em, #ag-print .agp-watch em { font-style: normal; font-family: var(--f-mono); font-size: 9px; background: #e8ebfc; color: #3043d1; padding: 0 4px; border-radius: 3px; white-space: nowrap; }
-  #ag-print li.k-anime { border-color: #c2410c; } #ag-print li.k-drama { border-color: #a21caf; } #ag-print li.k-movie { border-color: #0f766e; } #ag-print li.k-game { border-color: #2563eb; } #ag-print li.k-publi { border-color: #a95f05; } #ag-print li.k-reality { border-color: #4d7c0f; }
-  #ag-print .agp-sec { margin-top: 8px; break-inside: avoid; }
-  #ag-print h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 4px; color: #3a3f48; }
-  #ag-print .agp-watch, #ag-print .agp-links { display: flex; flex-wrap: wrap; gap: 3px 14px; }
-  #ag-print .agp-watch small { color: #697080; text-transform: uppercase; font-size: 8.5px; font-weight: 700; }
-  #ag-print .agp-links span { color: #555b66; font-size: 9.5px; }
-  #ag-print .agp-links b { color: #121418; }
+  body.ag-printing #ag-print { display: block; }
 }
 </style>
 </head>
@@ -5820,7 +5842,7 @@ function renderAgenda() {
   const days = a.week.map((d, i) => {
     const past = d.date < now.date, today = d.date === now.date, live = st && st.live && st.day === d;
     return `<article class="ag-day${d.off ? " off" : ""}${past ? " past" : ""}${today ? " today" : ""}${live ? " live" : ""}" aria-label="${AG_DAYS[i]}, ${fmt(d.date)}">
-      <header><span class="ag-wd">${AG_DAYS[i]}${today ? ' <em>hoje</em>' : ""}</span><span class="ag-date">${fmt(d.date)}</span></header>
+      <header><span class="ag-wd">${AG_DAYS[i]}${today ? ' <em>hoje</em>' : ""}</span><span class="ag-date">${fmt(d.date)}</span>${d.off ? "" : `<button class="icon-btn ag-day-share" type="button" data-ag="share" data-v="day" data-i="${i}" aria-label="Compartilhar ${AG_DAYS[i]}" title="Compartilhar o dia"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button>`}</header>
       <p class="ag-time">${live ? '<span class="ag-live-dot" aria-hidden="true"></span>' : ""}${esc(durLabel(d))}</p>
       ${d.items.length ? `<ul class="ag-items">${d.items.map((t) => {
         const it = agItem(t), c = it.cls !== "show" && it.cls !== "publi" ? agContentFor(it.name, a.contents) : null, mujin = /lee\s*mujin/i.test(t);
@@ -5831,6 +5853,8 @@ function renderAgenda() {
   body.innerHTML = `${banner}
     <div class="ag-head"><h2>Semana de ${fmt(first)} a ${fmt(last)}</h2><span class="hint">Horários de Brasília</span><span class="spacer"></span>
       <button class="btn sm" type="button" data-ag="pdf"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z"/></svg>Exportar PDF</button>
+      <button class="btn sm" type="button" data-ag="png"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Exportar imagem</button>
+      <button class="btn sm" type="button" data-ag="share" data-v="week"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>Compartilhar semana</button>
       ${state.canEdit ? `<button class="btn sm primary" type="button" data-ag="edit">Editar semana</button>` : ""}</div>
     <div class="ag-week">${days}</div>
     <section class="panel ag-contents">${agContentsHtml(a)}</section>
@@ -6036,7 +6060,7 @@ function agPrintHtml(a) {
 }
 function agPrint(a) {
   let box = document.getElementById("ag-print");
-  if (!box) { box = document.createElement("div"); box.id = "ag-print"; document.body.appendChild(box); }
+  if (!box) { box = document.createElement("div"); box.id = "ag-print"; box.className = "agp-sheet"; document.body.appendChild(box); }
   box.innerHTML = agPrintHtml(a);
   const title = document.title, fmt = (iso) => iso.slice(8, 10) + "-" + iso.slice(5, 7);
   document.title = `Lives do Tohr ${fmt(a.week[0].date)} a ${fmt(a.week[6].date)}`; // suggested file name
@@ -6047,6 +6071,130 @@ function agPrint(a) {
   let went = false;
   const go = () => { if (went) return; went = true; try { window.print(); } catch (e) { toast("Não foi possível abrir a impressão."); } setTimeout(() => { if (!window.matchMedia || !matchMedia("print").matches) done(); }, 1500); };
   if (img && !img.complete) { img.onload = img.onerror = () => setTimeout(go, 30); setTimeout(go, 800); } else setTimeout(go, 30);
+}
+// ---------- share the day or the week on X / Telegram ----------
+const AG_LINK = "https://covers-mujin.vercel.app/#agenda";
+const AG_SHORT = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+function agLine(x) { const it = agItem(x); return (it.label && it.label !== "Publi" ? it.label + ": " : "") + it.name + (it.ep ? ` (ep. ${it.ep})` : ""); }
+function agShareText(a, i, net) {
+  const fmt = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7), now = agNow();
+  if (i !== null) {
+    const d = a.week[i], when = d.date === now.date ? "hoje" : d.date === addDays(now.date, 1) ? "amanhã" : AG_DAYS[i].toLowerCase();
+    const head = `📅 Live do Tohr ${when} (${AG_SHORT[i].toLowerCase()}, ${fmt(d.date)})`;
+    const items = d.items.map(agLine);
+    if (net === "x") { // 280 characters, the link counts as 23
+      const fit = (n) => [head, ...items.slice(0, n).map((s) => "• " + s), ...(n < items.length ? [`+ ${items.length - n} ${items.length - n === 1 ? "conteúdo" : "conteúdos"}`] : [])].join("\n");
+      let n = items.length; while (n > 0 && fit(n).length + 26 > 280) n--;
+      return fit(n);
+    }
+    return [head, ...items.map((s) => "• " + s)].join("\n");
+  }
+  const range = `${fmt(a.week[0].date)} a ${fmt(a.week[6].date)}`;
+  const off = a.week.map((d, k) => (d.off ? AG_SHORT[k] : null)).filter(Boolean);
+  if (net === "x") { // one line per day with what fits, without the hours
+    const head = `📅 Lives do Tohr da semana (${range})`, tail = off.length ? [`${off.join(" e ")}: sem live`] : [];
+    let days = a.week.map((d, k) => (d.off ? null : { k, names: d.items.map((x) => agItem(x).name) })).filter(Boolean);
+    // something on every live day ("Os Últimos Lançamentos do Kpop") goes on one line instead of repeating
+    const every = days.length > 1 ? [...new Set(days[0].names)].filter((n) => days.every((d) => d.names.includes(n))) : [];
+    if (every.length) days = days.map((d) => ({ ...d, names: d.names.filter((n) => !every.includes(n)) }));
+    const daily = every.length ? [`Todo dia: ${every.join(", ")}`] : [];
+    const build = (max) => [head, ...daily, ...days.map(({ k, names }) => {
+      const shown = names.slice(0, max), more = names.length - shown.length;
+      return `${AG_SHORT[k]}: ${shown.join(", ") || "a definir"}${more > 0 ? ` +${more}` : ""}`;
+    }), ...tail].join("\n");
+    let max = Math.max(1, ...days.map((d) => d.names.length));
+    while (max > 1 && build(max).length + 26 > 280) max--;
+    let text = build(max);
+    if (text.length + 26 > 280) text = [head, ...daily, ...days.map(({ k }) => `${AG_SHORT[k]} ${fmt(a.week[k].date)}`), ...tail].join("\n");
+    return text;
+  }
+  return [`📅 Lives do Tohr · ${range}`, ...a.week.map((d, k) => `\n${AG_DAYS[k]} ${fmt(d.date)}${d.off ? " · sem live" : d.items.map((x) => "\n• " + agLine(x)).join("")}`)].join("\n");
+}
+let agShareFor = null;
+function agShareMenu(btn, i) {
+  let pop = document.getElementById("ag-share-pop");
+  if (pop && !pop.hidden && agShareFor && agShareFor.btn === btn) { agShareClose(); return; }
+  if (!pop) { pop = document.createElement("div"); pop.id = "ag-share-pop"; pop.className = "ag-share-pop"; pop.setAttribute("role", "menu"); document.body.appendChild(pop); }
+  agShareFor = { btn, i };
+  const a = agData(), what = i === null ? "a semana" : AG_DAYS[i].toLowerCase();
+  pop.innerHTML = `<p>Compartilhar ${esc(what)}</p>
+    <button type="button" role="menuitem" data-ag="share-to" data-v="x"><span class="ag-sh-ic sh-x" aria-hidden="true">𝕏</span>Postar no X</button>
+    <button type="button" role="menuitem" data-ag="share-to" data-v="tg"><span class="ag-sh-ic sh-tg" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21.5 4.3 2.9 11.5c-1 .4-1 1.6.1 1.9l4.7 1.5 1.8 5.6c.3.8 1.3 1 1.9.4l2.6-2.5 4.9 3.6c.7.5 1.7.1 1.9-.8l3.2-15.4c.2-1.1-.9-2-1.9-1.5zM9.6 14.6l-.4 3.6-1.3-4.1 9.6-6.1z"/></svg></span>Enviar no Telegram</button>
+    <button type="button" role="menuitem" data-ag="share-to" data-v="copy"><span class="ag-sh-ic sh-copy" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></span>Copiar texto</button>`;
+  pop.hidden = false;
+  const r = btn.getBoundingClientRect(), w = pop.offsetWidth;
+  pop.style.top = Math.round(r.bottom + window.scrollY + 6) + "px";
+  pop.style.left = Math.round(Math.max(8 + window.scrollX, Math.min(r.right + window.scrollX - w, window.scrollX + document.documentElement.clientWidth - w - 8))) + "px";
+  btn.setAttribute("aria-expanded", "true");
+  const first = pop.querySelector("button"); if (first) first.focus();
+}
+function agShareClose() {
+  const pop = document.getElementById("ag-share-pop"); if (pop) pop.hidden = true;
+  if (agShareFor && agShareFor.btn) { agShareFor.btn.setAttribute("aria-expanded", "false"); }
+  agShareFor = null;
+}
+async function agShareTo(net) {
+  if (!agShareFor) return;
+  const a = agData(), i = agShareFor.i, text = agShareText(a, i, net === "x" ? "x" : "full");
+  const back = agShareFor.btn; agShareClose();
+  if (net === "x") window.open("https://x.com/intent/tweet?" + new URLSearchParams({ text, url: AG_LINK }), "_blank", "noopener");
+  else if (net === "tg") window.open("https://t.me/share/url?" + new URLSearchParams({ url: AG_LINK, text }), "_blank", "noopener");
+  else {
+    try { await navigator.clipboard.writeText(text + "\n\n" + AG_LINK); toast("Texto copiado."); }
+    catch (e) { toast("Não consegui copiar. Selecione e copie manualmente."); }
+  }
+  if (back && back.focus) back.focus();
+}
+document.addEventListener("click", (ev) => {
+  const pop = document.getElementById("ag-share-pop"); if (!pop || pop.hidden) return;
+  if (ev.target.closest && (ev.target.closest("#ag-share-pop") || ev.target.closest('[data-ag="share"]'))) return;
+  agShareClose();
+}, true);
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && agShareFor) { const b = agShareFor.btn; agShareClose(); if (b) b.focus(); } });
+window.addEventListener("resize", () => { if (agShareFor) agShareClose(); });
+
+// ---------- image: the same sheet drawn into a PNG (html2canvas, loaded only when asked) ----------
+let agH2c = null;
+function agLoadH2c() {
+  if (window.html2canvas) return Promise.resolve(window.html2canvas);
+  if (!agH2c) agH2c = new Promise((ok, fail) => {
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
+    s.onload = () => (window.html2canvas ? ok(window.html2canvas) : fail(new Error("html2canvas"))); s.onerror = () => { agH2c = null; fail(new Error("html2canvas")); };
+    document.head.appendChild(s);
+  });
+  return agH2c;
+}
+async function agImage(a) {
+  const fmt = (iso) => iso.slice(8, 10) + "-" + iso.slice(5, 7), name = `Lives do Tohr ${fmt(a.week[0].date)} a ${fmt(a.week[6].date)}.png`;
+  toast("Gerando a imagem…");
+  let box;
+  try {
+    const h2c = await agLoadH2c();
+    box = document.createElement("div"); box.className = "agp-sheet agp-shot";
+    box.innerHTML = agPrintHtml(a) + `<p class="agp-foot">covers-mujin.vercel.app/#agenda</p>`;
+    document.body.appendChild(box);
+    await Promise.all([...box.querySelectorAll("img")].map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; setTimeout(r, 1500); }))));
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const w = box.offsetWidth, h = box.offsetHeight;
+    // the copy sits off screen; in html2canvas' own clone, bring it back to the corner so it is drawn
+    const canvas = await h2c(box, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false, width: w, height: h, windowWidth: Math.max(1200, w), x: 0, y: 0, scrollX: 0, scrollY: 0,
+      onclone: (doc) => { const c = doc.querySelector(".agp-shot"); if (c) { c.style.left = "0px"; c.style.top = "0px"; c.style.position = "absolute"; } } });
+    const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+    if (!blob) throw new Error("toBlob");
+    const file = typeof File === "function" ? new File([blob], name, { type: "image/png" }) : null;
+    // on the phone, open the share sheet (WhatsApp, Instagram, Salvar imagem); elsewhere, download
+    const touch = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+    if (touch && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: name.replace(/\.png$/, "") }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    const url = URL.createObjectURL(blob), el = document.createElement("a");
+    el.href = url; el.download = name; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast("Imagem salva.");
+  } catch (e) {
+    console.warn("agenda image", e);
+    toast("Não foi possível gerar a imagem agora. Tente de novo.");
+  } finally { if (box) box.remove(); }
 }
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest && ev.target.closest("[data-ag]"); if (!b) return;
@@ -6102,6 +6250,9 @@ document.addEventListener("click", async (ev) => {
     await saveAgenda({ ...agClone(a), links }, "Links salvos.");
   }
   else if (act === "pdf") agPrint(a);
+  else if (act === "share") agShareMenu(b, b.dataset.v === "day" ? Number(b.dataset.i) : null);
+  else if (act === "share-to") agShareTo(b.dataset.v);
+  else if (act === "png") { if (b.disabled) return; b.disabled = true; try { await agImage(a); } finally { b.disabled = false; } }
   else if (act === "plus-pct") {
     const next = agClone(a), c = next.contents.find((x) => x.id === b.dataset.id); if (!c) return;
     const v = Math.min(100, (agPct(c.progress) || 0) + 5); c.progress = v + "%";
