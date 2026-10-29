@@ -1028,6 +1028,16 @@ body.can-edit .ro-only { display: none !important; }
 .reacts .i { margin-left: auto; width: 16px; height: 16px; color: var(--muted); flex: none; }
 .reacts:hover { border-color: var(--line-strong); background: var(--hover); }
 .reacts:hover .i { color: var(--accent); }
+.reacts img.cf-ic { object-fit: cover; border-radius: 8px; background: #ffc107; }
+.reacts img.tw-ic { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; flex: none; }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gen0); margin-left: 6px; vertical-align: 1px; flex: none; }
+.live-dot[data-live="1"] { background: #e91916; box-shadow: 0 0 0 0 rgba(233, 25, 22, .55); animation: ag-pulse 1.6s infinite; }
+@media (prefers-reduced-motion: reduce) { .live-dot[data-live="1"] { animation: none; } }
+.side-live b { display: inline-flex; align-items: center; white-space: pre; }
+.tw-who { font-style: normal; }
+.side-live small { font-size: 11px; color: var(--muted); font-weight: 500; }
+.side-reacts + .side-live { margin-top: -10px; }
+@media (min-width: 861px) { .side .reacts { gap: 8px; padding: 9px 8px 9px 10px; } .side .reacts > span { white-space: nowrap; } .side .reacts .i { width: 14px; height: 14px; } }
 .credit-reacts a { color: var(--accent); font-weight: 600; text-decoration: none; }
 .credit-reacts a:hover { text-decoration: underline; }
 @media (min-width: 861px) { .credit-reacts { display: none; } }
@@ -1035,6 +1045,11 @@ body.can-edit .ro-only { display: none !important; }
   /* compact pill in the phone header: photo + "tohr | Cinefy" */
   .side-reacts { padding: 4px 10px 4px 4px; border-radius: 99px; gap: 7px; }
   .side-reacts img { width: 26px; height: 26px; }
+  .side-reacts + .side-live { margin-top: 0; }
+  .side-live .tw-who, .side-live > .i { display: none; }
+  .side-live { padding: 4px 10px 4px 4px; }
+  .reacts.side-live img.tw-ic { width: 26px; height: 26px; border-radius: 50%; }
+  .reacts img.cf-ic { border-radius: 50%; }
   .side-reacts span { font-size: 0; }
   .side-reacts b { font-size: 12.5px; }
   .side-reacts .i { width: 14px; height: 14px; }
@@ -1316,7 +1331,9 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
       <button class="tab" role="tab" id="t-agenda" data-view="agenda" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17.5h3"/></svg>Agenda</button>
     </nav>
     <a class="reacts side-reacts" href="https://cinefy.gg/tohr" target="_blank" rel="noopener noreferrer" aria-label="Assista os reacts em: tohr | Cinefy (abre em outra aba)">
-      <img src="/tohr.jpg" alt="" width="28" height="28"><span>Assista os reacts em:<b>tohr | Cinefy</b></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+      <img class="cf-ic" src="/cinefy.png" alt="" width="28" height="28"><span>Assista os reacts em:<b>tohr | Cinefy</b></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+    <a class="reacts side-reacts side-live" id="live-link" href="https://www.twitch.tv/tohr" target="_blank" rel="noopener noreferrer" aria-label="Assista a live em: tohr | Twitch (abre em outra aba)">
+      <img class="tw-ic" src="/twitch.png" alt="" width="28" height="28"><span>Assista a live em:<b><em class="tw-who">tohr | </em>Twitch<i class="live-dot" data-live="" aria-hidden="true"></i></b></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
     <div class="side-foot">
       <div class="theme-switch" role="group" aria-label="Tema">
         <button type="button" data-theme-set="system" aria-pressed="true" title="Seguir o sistema"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Auto</span></button>
@@ -1457,7 +1474,7 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
         </div>
       </section>
     </main>
-    <p class="credit credit-reacts">Assista os reacts em: <a href="https://cinefy.gg/tohr" target="_blank" rel="noopener noreferrer">tohr | Cinefy</a></p>
+    <p class="credit credit-reacts">Assista os reacts em: <a href="https://cinefy.gg/tohr" target="_blank" rel="noopener noreferrer">tohr | Cinefy</a> · Assista a live em: <a href="https://www.twitch.tv/tohr" target="_blank" rel="noopener noreferrer">tohr | Twitch<i class="live-dot" data-live="" aria-hidden="true"></i></a></p>
     <p class="credit">Fotos de artistas via Deezer · capas e prévias de músicas via iTunes.</p>
   </div>
 </div>
@@ -5789,7 +5806,9 @@ function renderAgenda() {
   const fmt = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
   const current = now.date >= first && now.date <= last;
   let banner;
-  if (st && st.live) banner = `<div class="ag-banner live"><span class="ag-live-dot" aria-hidden="true"></span><b>Ao vivo agora</b><span>${AG_DAYS[a.week.indexOf(st.day)]} · até ${hLabel(st.until)}</span>${agTwitch(a)}</div>`;
+  if (state.twLive === true && !(st && st.live)) banner = `<div class="ag-banner live"><span class="ag-live-dot" aria-hidden="true"></span><b>Ao vivo agora</b><span>fora do horário da agenda</span>${agTwitch(a)}</div>`;
+  else if (state.twLive === false && st && st.live) banner = `<div class="ag-banner"><b>Horário da live</b><span>${AG_DAYS[a.week.indexOf(st.day)]} · até ${hLabel(st.until)} · o canal ainda está offline</span>${agTwitch(a)}</div>`;
+  else if (st && st.live) banner = `<div class="ag-banner live"><span class="ag-live-dot" aria-hidden="true"></span><b>Ao vivo agora</b><span>${AG_DAYS[a.week.indexOf(st.day)]} · até ${hLabel(st.until)}</span>${agTwitch(a)}</div>`;
   else if (st) banner = `<div class="ag-banner"><b>Próxima live</b><span>${AG_DAYS[a.week.indexOf(st.day)]}, ${fmt(st.day.date)} às ${hLabel(st.day.start)} · ${inLabel(st.in)}</span>${agTwitch(a)}</div>`;
   else banner = `<div class="ag-banner off"><b>${current ? "Sem mais lives nesta semana" : now.date > last ? "A agenda desta semana já passou" : "Agenda da próxima semana"}</b><span>${now.date > last ? "A agenda nova ainda não foi publicada." : ""}</span>${agTwitch(a)}</div>`;
   const days = a.week.map((d, i) => {
@@ -6140,6 +6159,25 @@ document.addEventListener("change", (ev) => {
 // keep "ao vivo" / "em 2 h" fresh while the tab is open
 setInterval(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdit && !state.agCEdit && !document.hidden) renderAgenda(); }, 60000);
 
+// ---------- real live status (red dot beside "tohr | Twitch") ----------
+state.twLive = null;
+function setLive(v) {
+  state.twLive = v === true || v === false ? v : null;
+  for (const d of document.querySelectorAll(".live-dot")) d.dataset.live = v === true ? "1" : v === false ? "0" : "";
+  const a = document.getElementById("live-link");
+  if (a) {
+    a.title = v === true ? "Ao vivo agora" : v === false ? "Offline agora" : "";
+    a.setAttribute("aria-label", `Assista a live em: tohr | Twitch${v === true ? ", ao vivo agora" : v === false ? ", offline agora" : ""} (abre em outra aba)`);
+  }
+  const view = $("#v-agenda"); if (view && !view.hidden && !state.agEdit && !state.agCEdit) renderAgenda();
+}
+async function checkLive() {
+  try { const r = await fetch("/api/settings?live=1"); if (!r.ok) return; const j = await r.json(); if (j.live !== state.twLive) setLive(j.live); } catch (e) {}
+}
+checkLive();
+setInterval(() => { if (!document.hidden) checkLive(); }, 120000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkLive(); });
+
 // ---------- UI wiring ----------
 const APP_TITLE = document.title;
 function switchView(v) {
@@ -6149,8 +6187,10 @@ function switchView(v) {
   const crumb = $("#crumb"), tab = $("#t-" + v); if (crumb && tab) crumb.textContent = tab.textContent.replace(/\d+$/, "").trim();
   // the live calendar is its own area: no covers numbers or covers database notice there
   document.body.dataset.area = v === "agenda" ? "live" : "covers";
+  // browser tab: tohr's photo and title on the live calendar, the Mujin logo everywhere else
+  for (const l of document.querySelectorAll('link[rel="icon"]')) { if (!l.dataset.orig) l.dataset.orig = l.getAttribute("href"); l.setAttribute("href", v === "agenda" ? "/tohr.jpg" : l.dataset.orig); l.type = v === "agenda" ? "image/jpeg" : "image/png"; }
   const root = $("#crumb-root"); if (root) root.textContent = v === "agenda" ? "Live do Tohr" : "Lee Mujin Service";
-  if (v !== "artista" && v !== "convidado") { document.title = APP_TITLE; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} }
+  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Agenda da live · Tohr" : APP_TITLE; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
   if (v === "artista") { renderArtist(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
   if (v === "conexoes") { renderConnections(); hydrateArt(); }
