@@ -6,13 +6,14 @@ Contagem dos artistas e das músicas com mais covers no Lee Mujin Service, com f
 
 | Arquivo | Para que serve |
 | --- | --- |
-| `index.html` | O app inteiro (ranking, página do artista, episódios, grupos, conexões, importar e exportar planilha) |
+| `index.html` | O app inteiro (ranking, página do artista, episódios, grupos, conexões, agenda da live, importar e exportar planilha) |
 | `seed.json` | Os 83 episódios já contados, para carregar no primeiro acesso |
 | `seed-groups.json` | Lista sugerida de 48 grupos de K-pop e seus integrantes |
 | `api/groups.js` | Lê e grava os grupos e integrantes no Redis |
 | `api/episodes.js` | Lê e grava os episódios no Redis |
 | `api/artwork.js` | Busca fotos de artistas e convidados no Deezer, capa e prévia das músicas no iTunes, e guarda no Redis por 60 dias (com consulta de várias imagens de uma vez) |
 | `api/login.js` | Confere a senha de edição |
+| `api/settings.js` | Guarda o guia de maratona e a agenda da live |
 | `api/backup.js` | Lista, cria e restaura backups (com senha) |
 | `api/cron-backup.js` | Backup diário automático, chamado pela Vercel |
 | `api/_backup.js` | Grava os backups no Vercel Blob e mantém os 30 mais recentes |
@@ -45,6 +46,24 @@ A aba **Grupos** mostra, para cada grupo, quais integrantes já foram ao program
 - **Marcar à mão:** clique no quadradinho de quem foi num episódio que não está na contagem.
 - Convidados que não pertencem a nenhum grupo cadastrado aparecem em **Convidados sem grupo**, com um botão para criar o grupo.
 - Os grupos entram nos backups diários.
+
+## Agenda da live
+
+A aba **Agenda** substitui a planilha "Calendário Live do Tohr". Ela mostra:
+
+- **Ao vivo agora / Próxima live:** calculado sempre no horário de Brasília, seja qual for o fuso de quem abre. Uma live que termina "00h" acaba à meia-noite do dia seguinte. Tem o botão **Assistir na Twitch**.
+- **A semana:** um quadro por dia, com horário e conteúdos. O dia de hoje fica destacado, os que já passaram ficam apagados e o dia com live em andamento fica em vermelho. Linhas que começam com `Gameplay:`, `Anime:`, `K-Drama:`, `Filme:`, `Série:` ou `*publi` ganham ícone, e animes, doramas e filmes que estão na lista de conteúdos mostram o episódio em que parou. "Lee Mujin Service" leva à aba Episódios.
+- **Adicionar ao calendário:** baixa um arquivo .ics com as lives da semana, que abre no Google Agenda, no calendário do celular ou no Outlook.
+- **Conteúdos** (a antiga aba "Conteúdos Incentive"): filtro por andamento (Vendo agora, Não iniciado, Pausado, Finalizado) e por tipo.
+- **Links da live e canais oficiais.**
+
+Com a senha:
+
+- **Editar semana:** horário de começo e fim, "Sem live" e os conteúdos de cada dia (um por linha). **Começar a próxima semana** avança as datas sete dias e mantém o resto para você ajustar. Escolher outra data em "Segunda-feira da semana" alinha a semana inteira.
+- **Conteúdos:** **+1** avança um episódio em quem está "Vendo agora", ✎ edita, e "Excluir" pede um segundo toque para confirmar.
+- **Editar links:** um por linha, no formato `Nome | https://endereço`.
+
+Até a primeira vez que algo for salvo, a aba mostra os dados copiados da planilha (semana de 26/10 a 01/11/2026). A partir daí tudo fica no banco, pela rota `/api/settings`, e entra nos backups.
 
 ## Página do artista
 
@@ -149,6 +168,7 @@ Todo dia, por volta das 06:00 (horário de Brasília), a Vercel copia todos os e
 - **Fazer backup agora** cria um backup manual na hora.
 - **Restaurar** troca os episódios atuais pelos do backup. Antes, o app guarda uma cópia do estado atual ("Antes de restaurar"), então dá para desfazer.
 - Um banco vazio nunca vira backup, para não empurrar os backups bons para fora da lista.
+- A agenda da live e as marcações do guia de maratona entram no backup junto com os episódios.
 - As escolhas de **Trocar imagem** não entram no backup. Se forem perdidas, o app busca as imagens de novo.
 
 A exportação em .xlsx continua valendo como cópia extra, guardada onde você quiser.
