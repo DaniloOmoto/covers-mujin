@@ -164,7 +164,7 @@ async function buildArtist(origin, name, episodes) {
       )),
     e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", color: MUTED, fontSize: "20px" } },
       e("div", { style: { display: "flex" } }, "covers-mujin.vercel.app/artista/" + shown),
-      e("div", { style: { display: "flex", color: ACCENT } }, "Ranking dos covers no Mujin")));
+      e("div", { style: { display: "flex", color: ACCENT } }, "Central do Tohr")));
 }
 
 // ---------- shared frame of the new cards ----------
@@ -179,7 +179,7 @@ function frame(left, right, body, footLeft) {
       row({}, right || "")),
     row({ flex: 1, alignItems: "center", gap: "52px" }, ...body),
     row({ justifyContent: "space-between", alignItems: "center", color: MUTED, fontSize: "20px" },
-      row(clip(760), footLeft || "covers-mujin.vercel.app"), row({ color: ACCENT }, "Ranking dos covers no Mujin")));
+      row(clip(760), footLeft || "covers-mujin.vercel.app"), row({ color: ACCENT }, "Central do Tohr")));
 }
 const title = (t, big = 80) => row({ fontSize: (t.length > 30 ? 48 : t.length > 18 ? 60 : big) + "px", fontWeight: 700, lineHeight: 1.04, letterSpacing: "-0.02em", ...clip(800) }, t);
 const label = (t) => row({ fontSize: "18px", color: MUTED, textTransform: "uppercase", letterSpacing: "0.08em" }, t);
@@ -281,7 +281,7 @@ async function buildLive(origin, date, episodes) {
 }
 
 function fallbackCard() {
-  return frame("Covers no Lee Mujin Service", "", [row({ flex: 1, justifyContent: "center" }, title("Ranking dos covers no Mujin", 64))]);
+  return frame("Covers no Lee Mujin Service", "", [row({ flex: 1, justifyContent: "center" }, title("Central do Tohr", 64))]);
 }
 
 // Cards change when episodes are added: never let them be cached forever (the default of ImageResponse).

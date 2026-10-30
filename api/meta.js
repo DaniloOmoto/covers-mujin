@@ -60,7 +60,7 @@ function injectMeta(html, { title, description, url, image }) {
     '<meta property="og:description" content="' + esc(description) + '">',
     '<meta property="og:url" content="' + esc(url) + '">',
     '<meta property="og:type" content="website">',
-    '<meta property="og:site_name" content="Ranking dos covers no Mujin">',
+    '<meta property="og:site_name" content="Central do Tohr">',
     ...(image ? [
       '<meta property="og:image" content="' + esc(image) + '">',
       '<meta property="og:image:width" content="1200">',
@@ -78,8 +78,8 @@ export default async function handler(req, res) {
   const type = String(q.type || "").toLowerCase();
   const host = safeHost(req.headers.host);
   const proto = req.headers["x-forwarded-proto"] || "http";
-  let title = "Ranking dos covers no Mujin";
-  let description = "Contagem dos artistas e músicas com mais covers no Lee Mujin Service.";
+  let title = "Central do Tohr";
+  let description = "Agenda das lives do tohr, reacts do Incentive e o ranking dos covers no Lee Mujin Service.";
   let path = "/";
   try {
     const db = redis();
