@@ -12,7 +12,8 @@ assets/img/         imagens do site (foto do tohr, logos do Cinefy e da Twitch, 
 data/               dados iniciais (episódios e grupos sugeridos)
 api/                rotas da API (funções da Vercel)
 tests/              testes automáticos (npm test)
-vercel.json         backup diário e endereços de compartilhamento
+vercel.json         publicação, cache, backup diário e endereços de compartilhamento
+build.mjs           junta e compacta css/ e js/ em dist/ (npm run build)
 ```
 
 | Arquivo | Para que serve |
@@ -39,14 +40,15 @@ vercel.json         backup diário e endereços de compartilhamento
 | `api/og.js` | Imagem dos cards para compartilhar |
 | `api/_year.js` | Números da retrospectiva do ano (usado pelo card e pela prévia do link) |
 | `tests/` | Testes automáticos (`npm test`) |
-| `vercel.json` | Agenda o backup diário (09:00 UTC = 06:00 em Brasília) e os endereços de compartilhamento |
+| `vercel.json` | Publicação (`npm run build` → `dist/`), cache dos arquivos, backup diário (09:00 UTC = 06:00 em Brasília) e endereços de compartilhamento |
+| `build.mjs` | Junta e compacta estilos e scripts para publicar (veja "Estrutura do front-end") |
 
 Qualquer pessoa com o link pode **ver** o ranking. Para **cadastrar, editar, importar ou trocar imagem** é preciso a senha definida em `APP_PASSWORD`.
 
 ## Publicar na Vercel
 
 1. **Suba a pasta para um repositório no GitHub.** Ou, sem GitHub, rode `npx vercel` dentro da pasta e responda às perguntas.
-2. **Importe o repositório na Vercel** (Add New → Project). Em *Framework Preset* escolha **Other**. Não precisa de comando de build.
+2. **Importe o repositório na Vercel** (Add New → Project). Em *Framework Preset* escolha **Other** e deixe os comandos em branco: o `vercel.json` já diz para rodar `npm run build` e publicar a pasta `dist/`.
 3. **Crie o banco:** no projeto, abra **Storage → Create Database → Upstash for Redis** (plano grátis) e conecte ao projeto. A Vercel cria sozinha as variáveis de conexão. O app reconhece `KV_REST_API_URL`/`KV_REST_API_TOKEN`, `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`, as mesmas com prefixo (por exemplo `STORAGE_KV_REST_API_URL`) e também `REDIS_URL`. Se nenhuma existir, o site mostra o aviso "O banco de dados não está conectado" e não deixa salvar.
 4. **Defina a senha:** em **Settings → Environment Variables**, crie `APP_PASSWORD` com a senha que você quiser.
 5. **Faça um novo deploy** (Deployments → ⋯ → Redeploy), para as variáveis valerem.
@@ -54,7 +56,13 @@ Qualquer pessoa com o link pode **ver** o ranking. Para **cadastrar, editar, imp
 
 ## Estrutura do front-end
 
-Não há etapa de build: o `index.html` carrega os arquivos de `css/` e `js/` direto.
+Você edita os arquivos separados de `css/` e `js/`, e o `index.html` carrega um por um, então a pasta funciona como está (útil para testar). Para os visitantes, a Vercel roda **`npm run build`** antes de publicar (`build.mjs`):
+
+- junta os estilos e os scripts, na ordem do `index.html`, em um arquivo de cada e compacta os dois (esbuild);
+- dá a eles um nome com um código do conteúdo (`build/app.<código>.js`), que muda a cada versão. Por isso o navegador pode guardá-los por **1 ano** (`headers` no `vercel.json`): uma versão nova tem outro nome e é baixada de novo;
+- grava tudo em `dist/` (o `index.html` reescrito, os dois arquivos, `assets/` e `data/`), que é a pasta publicada (`outputDirectory`). As rotas de `api/` não mudam.
+
+Imagens e áudio ficam guardados por 1 dia (com atualização em segundo plano por mais 7), e `data/` por 1 hora. A biblioteca de planilha (SheetJS, ~900 KB) só é baixada quando alguém importa ou exporta. O GitHub Actions também roda o `npm run build`, então um erro de digitação que quebre a junção aparece antes de publicar.
 
 **Estilos (`css/`)**, nesta ordem (a ordem importa para a cascata):
 
@@ -105,7 +113,7 @@ Não há etapa de build: o `index.html` carrega os arquivos de `css/` e `js/` di
 | `search.js` | Busca global (Ctrl+K) |
 | `main.js` | Navegação entre abas, rotas, eventos gerais e início do app |
 
-Para adicionar um arquivo novo, crie em `js/` e inclua um `<script src="/js/...">` no `index.html` antes do `main.js`.
+Para adicionar um arquivo novo, crie em `js/` e inclua um `<script src="/js/...">` no `index.html` antes do `main.js` (um estilo novo: `<link rel="stylesheet" href="/css/...">` junto dos outros). O `build.mjs` acha os arquivos pelo próprio `index.html`, não é preciso mexer nele.
 
 ## Grupos de K-pop
 
@@ -365,6 +373,8 @@ npx vercel dev
 ```
 
 Sem as variáveis do Redis, a API usa um armazenamento em memória que se perde ao reiniciar. Rode `npx vercel env pull` para usar o banco de verdade localmente.
+
+Para ver a versão que os visitantes recebem (arquivos juntos e compactados), rode `npm run build` e sirva a pasta `dist/`.
 
 ## Sobre as imagens
 

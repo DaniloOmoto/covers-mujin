@@ -13,3 +13,5 @@ jobs:
           node-version: "20"
       - run: npm ci
       - run: npm test
+      # the same build Vercel runs before publishing: fails here if a script or stylesheet can't be bundled
+      - run: npm run build
