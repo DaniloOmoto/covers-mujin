@@ -98,6 +98,7 @@ Não há etapa de build: o `index.html` carrega os arquivos de `css/` e `js/` di
 | `agenda.js` | Agenda da live: calendário da semana, editor, status da live, eventos da aba |
 | `agenda-reacts.js` | Reacts do Incentive (cards com pôster e andamento) |
 | `agenda-export.js` | PDF, imagem da semana e compartilhar (X, Telegram) |
+| `search.js` | Busca global (Ctrl+K) |
 | `main.js` | Navegação entre abas, rotas, eventos gerais e início do app |
 
 Para adicionar um arquivo novo, crie em `js/` e inclua um `<script src="/js/...">` no `index.html` antes do `main.js`.
@@ -203,6 +204,10 @@ Se um título novo parecer um erro de digitação de uma música já cadastrada 
 Se a música ainda não foi cantada no programa, a lista também mostra o **título oficial** da faixa (♫), buscado no Deezer (e no iTunes, se precisar) só entre as músicas daquele artista. Isso evita erros de digitação. A busca começa sozinha quando você para de digitar e fica guardada por alguns dias.
 
 Para mudar a ordem das músicas, use **↑** e **↓** na linha (ou Alt+↑ / Alt+↓ com o cursor na linha). Os feats vão junto com a música.
+
+## Busca em todo o site
+
+O botão **Buscar** no topo (ou **Ctrl+K**, **⌘K** no Mac, ou a tecla **/**) abre uma busca que encontra **artistas, músicas, convidados e episódios** de qualquer aba. Use ↑ ↓ e Enter, ou clique. O artista abre a página dele; a música abre o ranking de músicas com a linha dela aberta; o convidado abre a página do convidado; o episódio rola até o card dele.
 
 ## Episódios favoritos
 
