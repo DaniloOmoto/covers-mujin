@@ -138,7 +138,7 @@ html.sc-open { overflow: hidden; }
 .av.iu-sing { animation: iu-sing 1.2s ease-in-out; }
 @keyframes iu-sing { 0%, 100% { transform: none; } 25% { transform: translateY(-4px) scale(1.04); } 50% { transform: translateY(-8px) scale(1.08); } 75% { transform: translateY(-12px) scale(1.12); } }
 .iu-day { margin-left: 12px; padding: 2px 10px; border-radius: 99px; background: color-mix(in srgb, #a78bfa 18%, transparent); color: var(--ink); font-size: 12px; white-space: nowrap; }
-/* "uaena": the whole site in IU's lilac, until the page is reloaded (background, menu, buttons, bars, highlights) */
+/* "uaena": the whole site in IU's lilac, saved in this browser until turned off (background, menu, buttons, bars, highlights) */
 :root[data-iu] {
   --bg: #f6f2fd; --surface: #ffffff; --zebra: #faf7ff; --hover: #f0e9fd; --line: #e6dcfa; --line-strong: #d4c4f5;
   --accent: #7c3aed; --accent-soft: #efe7fd; --primary: #6d28d9; --primary-ink: #ffffff; --bar: #7c3aed; --track: #ece4fb;
