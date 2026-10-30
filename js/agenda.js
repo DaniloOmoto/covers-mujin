@@ -256,6 +256,12 @@ document.addEventListener("click", async (ev) => {
   const act = b.dataset.ag, a = agData();
   if (act !== "c-del") state.agDelArm = null;
   if (act === "live-alert") { toggleLiveAlert(); return; }
+  if (act === "hist-img") {
+    if (b.disabled) return;
+    if (!isTouch()) { agImgOpen(a, b, "hist"); return; } // computer: small window, image already copied
+    b.disabled = true; try { await agImage(a, "hist"); } finally { b.disabled = false; }
+    return;
+  }
   if (act === "hist") { state.agHist = !state.agHist; lsSet("mujin_ag_hist", state.agHist ? "1" : ""); renderAgenda(); return; }
   if (act === "filter") { state.agFilter = b.dataset.v; renderAgenda(); }
   else if (act === "type") { state.agType = b.dataset.v; renderAgenda(); }
@@ -353,6 +359,8 @@ document.addEventListener("submit", async (ev) => {
   const started = $("#agc-started").value, finished = $("#agc-finished").value;
   if (started) item.started = started;
   if (finished && item.status === "done") item.finished = finished;
+  const seenIn = $("#agc-seen");
+  if (seenIn && seenIn.value !== seenIn.dataset.was) item.seenSet = Math.max(0, Math.min(999, parseInt(seenIn.value, 10) || 0));
   if (state.agCEdit === "new") {
     let id = agSlug(name), n = 2; while (a.contents.some((c) => c.id === id)) id = agSlug(name).slice(0, 55) + "-" + n++;
     a.contents.push({ id, ...item });

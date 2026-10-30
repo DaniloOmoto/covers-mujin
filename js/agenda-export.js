@@ -87,9 +87,9 @@ async function agShareTo(net) {
   }
   if (btn && btn.focus && !shareBlocked()) btn.focus();
 }
-// X / Telegram with the week image (see postWithImage)
-function agPostImage(net, img) {
-  const cap = agWeekCaption(agData());
+// X / Telegram with the week image, or the Reacts history (see postWithImage)
+function agPostImage(net, img, kind) {
+  const cap = kind === "hist" ? agHistCaption() : agWeekCaption(agData());
   return postWithImage(net, img.blob, img.name, { xText: cap + "\n\n" + AG_TW, tgText: cap, tgUrl: AG_TW_URL });
 }
 async function agShareWeek(btn) {
@@ -126,20 +126,25 @@ function agLoadH2c() {
   });
   return agH2c;
 }
-async function agMakeImage(a) {
-  const fmt = (iso) => iso.slice(8, 10) + "-" + iso.slice(5, 7), name = `Lives do Tohr ${fmt(a.week[0].date)} a ${fmt(a.week[6].date)}.png`;
+function agMakeImage(a) {
+  const fmt = (iso) => iso.slice(8, 10) + "-" + iso.slice(5, 7);
+  return agShot("agp-sheet agp-shot", agPrintHtml(a) + `<p class="agp-foot">covers-mujin.vercel.app/#agenda</p>`, `Lives do Tohr ${fmt(a.week[0].date)} a ${fmt(a.week[6].date)}.png`, "#ffffff");
+}
+// draws some html, placed off screen, into a PNG (html2canvas)
+async function agShot(cls, html, name, bg) {
   let box;
   try {
     const h2c = await agLoadH2c();
-    box = document.createElement("div"); box.className = "agp-sheet agp-shot";
-    box.innerHTML = agPrintHtml(a) + `<p class="agp-foot">covers-mujin.vercel.app/#agenda</p>`;
+    box = document.createElement("div"); box.className = cls;
+    box.innerHTML = html;
     document.body.appendChild(box);
     await Promise.all([...box.querySelectorAll("img")].map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; setTimeout(r, 1500); }))));
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const w = box.offsetWidth, h = box.offsetHeight;
     // the copy sits off screen; in html2canvas' own clone, bring it back to the corner so it is drawn
-    const canvas = await h2c(box, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false, width: w, height: h, windowWidth: Math.max(1200, w), x: 0, y: 0, scrollX: 0, scrollY: 0,
-      onclone: (doc) => { const c = doc.querySelector(".agp-shot"); if (c) { c.style.left = "0px"; c.style.top = "0px"; c.style.position = "absolute"; } } });
+    const first = "." + cls.split(" ").pop();
+    const canvas = await h2c(box, { scale: 2, backgroundColor: bg, useCORS: true, logging: false, width: w, height: h, windowWidth: Math.max(1200, w), x: 0, y: 0, scrollX: 0, scrollY: 0,
+      onclone: (doc) => { const c = doc.querySelector(first); if (c) { c.style.left = "0px"; c.style.top = "0px"; c.style.position = "absolute"; } } });
     const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
     if (!blob) throw new Error("toBlob");
     return { blob, name, file: typeof File === "function" ? new File([blob], name, { type: "image/png" }) : null };
@@ -149,16 +154,16 @@ const agCanShareFile = (file) => !!(file && navigator.canShare && navigator.shar
 const agDownload = (img) => downloadBlob(img.blob, img.name);
 // ---------- "Exportar imagem" on a computer: a small window with the image, already copied, and where to post it ----------
 let agImgCur = null, agImgBack = null;
-function agImgOpen(a, opener) {
+function agImgOpen(a, opener, kind) {
   agImgClose();
   agImgBack = opener || null;
-  const making = agMakeImage(a);
+  const hist = kind === "hist", making = hist ? agMakeHistImage(a) : agMakeImage(a);
   // copy in this same click (see copyImage); if the browser refuses, the "Copiar imagem" button is there
   const copying = copyImage(making.then((img) => img.blob));
   const m = document.createElement("div");
   m.id = "ag-img-modal"; m.className = "sc-back";
   m.innerHTML = `<div class="sc-box ag-img-box" role="dialog" aria-modal="true" aria-labelledby="ag-img-title">
-    <div class="a-card-head"><h2 id="ag-img-title">Imagem da semana</h2><button class="icon-btn a-card-x" type="button" data-agi="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
+    <div class="a-card-head"><h2 id="ag-img-title">${hist ? "Histórico dos Reacts" : "Imagem da semana"}</h2><button class="icon-btn a-card-x" type="button" data-agi="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
     <div class="a-card-img ag-img-prev"><p class="hint a-card-msg" data-agi-msg>Gerando a imagem…</p></div>
     <p class="copy-status" data-agi-status role="status"></p>
     <div class="a-card-acts">
@@ -171,12 +176,12 @@ function agImgOpen(a, opener) {
   document.body.appendChild(m);
   document.documentElement.classList.add("sc-open");
   m.querySelector('[data-agi="close"]').focus();
-  const mine = {}; agImgCur = mine;
+  const mine = { kind }; agImgCur = mine;
   making.then((img) => {
     if (agImgCur !== mine) return;
     mine.img = img;
     const url = URL.createObjectURL(img.blob); mine.url = url;
-    m.querySelector(".ag-img-prev").innerHTML = `<img src="${url}" alt="Calendário de lives da semana">`;
+    m.querySelector(".ag-img-prev").innerHTML = `<img src="${url}" alt="${hist ? "Histórico dos Reacts do Incentive" : "Calendário de lives da semana"}">`;
     for (const b of m.querySelectorAll("[data-agi]")) b.disabled = false;
     copying.then((ok) => { if (agImgCur === mine) agImgStatus(ok); });
   }, (e) => {
@@ -202,7 +207,7 @@ document.addEventListener("click", async (ev) => {
   const act = b.dataset.agi, img = agImgCur && agImgCur.img;
   if (act === "close") { agImgClose(); return; }
   if (!img) return;
-  if (act === "x" || act === "tg") agImgStatus(await agPostImage(act, img));
+  if (act === "x" || act === "tg") agImgStatus(await agPostImage(act, img, agImgCur.kind));
   else if (act === "copy") { const ok = await copyImage(img.blob); agImgStatus(ok); toast(ok ? "Imagem copiada. Cole onde quiser (Ctrl+V)." : "Este navegador não deixa copiar imagens. Use Baixar imagem."); }
   else if (act === "download") { agDownload(img); toast("Imagem salva."); }
 });
@@ -216,10 +221,10 @@ document.addEventListener("keydown", (ev) => {
     else if (!ev.shiftKey && i === f.length - 1) { ev.preventDefault(); f[0].focus(); }
   }
 }, true);
-async function agImage(a) {
+async function agImage(a, kind) {
   toast("Gerando a imagem…");
   try {
-    const img = await agMakeImage(a);
+    const img = kind === "hist" ? await agMakeHistImage(a) : await agMakeImage(a);
     // on the phone, open the share sheet (WhatsApp, Instagram, Salvar imagem); elsewhere, download
     if (isTouch() && agCanShareFile(img.file)) {
       try { await navigator.share({ files: [img.file], title: img.name.replace(/\.png$/, "") }); return; } catch (e) { if (e && e.name === "AbortError") return; }

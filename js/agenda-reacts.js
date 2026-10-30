@@ -96,6 +96,7 @@ function agContentFormHtml(a) {
       <label class="field ag-f-total"><span>Total de episódios <small>(opcional)</small></span><input type="number" id="agc-total" min="1" max="9999" inputmode="numeric" value="${c.total || ""}" placeholder="${(agPoster(c) || {}).total || "automático"}"></label>
       <label class="field"><span>Começou em <small>(opcional)</small></span><input type="date" id="agc-started" value="${esc(c.started || "")}"></label>
       <label class="field"><span>Terminou em <small>(se finalizado)</small></span><input type="date" id="agc-finished" value="${esc(c.finished || "")}"></label>
+      ${c.id ? `<label class="field ag-f-ep"><span>Episódios vistos em ${AG_MONTHS[Number(agNow().date.slice(5, 7)) - 1]}/${agNow().date.slice(0, 4)} <small>(para corrigir o histórico)</small></span><input type="number" id="agc-seen" min="0" max="999" inputmode="numeric" value="${(c.seen || {})[agNow().date.slice(0, 7)] || 0}" data-was="${(c.seen || {})[agNow().date.slice(0, 7)] || 0}"></label>` : ""}
       <label class="field ag-cname"><span>Imagem <small>(link, opcional)</small></span><input type="url" id="agc-img" value="${esc(c.img || "")}" placeholder="Deixe vazio para buscar sozinho"></label>
     </div>
     <div class="form-foot"><span class="err" id="agc-err" role="alert"></span><div class="right">
@@ -122,7 +123,24 @@ function agTrackHistory(prev, next) {
     else delete c.finished;
     // episodes seen this month (series only; a first big number is an old progress being typed in, not watched now)
     const delta = n - pn;
+    // this month's count typed by hand in the form: it wins over the automatic count
+    if (c.seenSet !== undefined) {
+      const seen = { ...(c.seen || {}) };
+      if (c.seenSet > 0) seen[month] = c.seenSet; else delete seen[month];
+      if (Object.keys(seen).length) c.seen = seen; else delete c.seen;
+      if (!c.seenSet && c.last === today && !advanced) delete c.last;
+      delete c.seenSet;
+      continue;
+    }
     if (p && pc === null && delta > 0 && (pn > 0 || delta <= 3) && delta <= 100) c.seen = { ...(c.seen || {}), [month]: ((c.seen || {})[month] || 0) + delta };
+    // the episode went back (a +1 ep. by mistake, or a typo fixed): take it off this month's count, never below zero
+    else if (p && pc === null && delta < 0 && n > 0 && c.seen && c.seen[month]) {
+      const left = Math.max(0, c.seen[month] + delta), seen = { ...c.seen };
+      if (left) seen[month] = left; else delete seen[month];
+      if (Object.keys(seen).length) c.seen = seen; else delete c.seen;
+      // nothing left counted today: "visto hoje" was only that mistake
+      if (!left && c.last === today) delete c.last;
+    }
   }
 }
 const agShortDate = (iso) => { if (!iso) return ""; const [y, m, d] = iso.split("-"); return d + "/" + m + (y !== agNow().date.slice(0, 4) ? "/" + y : ""); };
@@ -141,7 +159,9 @@ function agWhenHtml(c, cls) {
   return txt ? `<small class="ag-when"${tip ? ` title="${esc(tip)}"` : ""}>${esc(txt)}</small>` : "";
 }
 const AG_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-function agHistoryHtml(a) {
+// episodes counted in the history for one content (all months)
+const agSeenTotal = (c) => Object.values(c.seen || {}).reduce((s, n) => s + n, 0);
+function agHistoryHtml(a, shot) {
   const now = agNow().date, [y0, m0] = now.split("-").map(Number);
   const months = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(y0, m0 - 1 - (11 - i), 1)).toISOString().slice(0, 7));
   const cols = months.map((m) => {
@@ -158,16 +178,28 @@ function agHistoryHtml(a) {
       }).join("")}</div>`
     : `<p class="hint">Ainda não há episódios contados. A partir de agora, cada avanço (+1 ep. ou o episódio editado) entra no mês em que foi visto.</p>`;
   const done = a.contents.filter((c) => c.status === "done" && c.finished).sort((x, y) => y.finished.localeCompare(x.finished));
-  const going = a.contents.filter((c) => (c.status === "watching" || c.status === "paused") && (c.started || c.last)).sort((x, y) => (y.last || y.started).localeCompare(x.last || x.started));
-  const row = (c, right) => `<li><span class="agh-type">${esc(c.type)}</span><b>${esc(c.name)}</b><span class="agh-when">${right}</span></li>`;
+  const going = a.contents.filter((c) => (c.status === "watching" || c.status === "paused") && (c.started || c.last || agSeenTotal(c)))
+    .sort((x, y) => (y.last || y.started || "").localeCompare(x.last || x.started || "") || agSeenTotal(y) - agSeenTotal(x));
+  // the count on the right: episodes seen in the history (or the % of a game)
+  const count = (c) => { const t = agSeenTotal(c), pc = agPct(c.progress); return t ? `<span class="agh-n">${t}<small>${t === 1 ? "ep." : "eps."}</small></span>` : pc !== null && agIsGame(c.type) ? `<span class="agh-n">${pc}<small>%</small></span>` : ""; };
+  const row = (c, right) => `<li><span class="agh-type">${esc(c.type)}</span><b>${esc(c.name)}</b>${count(c)}<span class="agh-when">${right}</span></li>`;
+  const where = (c) => agPct(c.progress) === null && agNum(c.progress) ? "no " + esc(c.progress) : "";
   const span = (c) => c.started ? `${agShortDate(c.started)} → ${agShortDate(c.finished)} · ${plural(Math.max(1, agDaysBetween(c.started, c.finished) + 1), "dia", "dias")}` : `terminou em ${agShortDate(c.finished)}`;
   return `<section class="agh" aria-label="Histórico dos Reacts">
-    <div class="agh-head"><b>Episódios vistos por mês</b><span class="hint">${total ? plural(total, "episódio", "episódios") + " nos últimos 12 meses" : ""}</span></div>
+    <div class="agh-head"><b>Episódios vistos por mês</b><span class="hint">${total ? plural(total, "episódio", "episódios") + " nos últimos 12 meses" : ""}</span>${shot ? "" : `<button class="btn sm ghost agh-export" type="button" data-ag="hist-img"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Exportar imagem</button>`}</div>
     ${chart}
     <div class="agh-lists">
-      <div><h3>Em andamento</h3>${going.length ? `<ul>${going.map((c) => row(c, [c.started && "desde " + agShortDate(c.started), c.last && (agIsGame(c.type) ? "jogado " : "visto ") + agAgo(c.last)].filter(Boolean).join(" · "))).join("")}</ul>` : `<p class="hint">Nada com data ainda.</p>`}</div>
+      <div><h3>Em andamento</h3>${going.length ? `<ul>${going.map((c) => row(c, [where(c), c.started && "desde " + agShortDate(c.started), c.last && (agIsGame(c.type) ? "jogado " : "visto ") + agAgo(c.last)].filter(Boolean).join(" · "))).join("")}</ul>` : `<p class="hint">Nada com data ainda.</p>`}</div>
       <div><h3>Finalizados</h3>${done.length ? `<ul>${done.slice(0, 30).map((c) => row(c, span(c))).join("")}</ul>` : `<p class="hint">Nenhum finalizado com data ainda.</p>`}</div>
     </div>
-    <p class="hint">As datas começam a ser registradas agora. Conteúdos antigos ganham data quando o andamento muda, ou pelo formulário (Editar).</p>
+    ${shot ? "" : `<p class="hint">As datas começam a ser registradas agora. Conteúdos antigos ganham data quando o andamento muda, ou pelo formulário (Editar).</p>`}
   </section>`;
 }
+// the history as an image, in the dark look of the other cards (colors set on .agh-shot, see agenda.css)
+function agMakeHistImage(a) {
+  const now = agNow().date, f = now.slice(8, 10) + "-" + now.slice(5, 7) + "-" + now.slice(0, 4);
+  const html = `<div class="agh-shot-head"><div><p>Central do Tohr</p><h1>Histórico dos Reacts do Incentive</h1></div><img src="/assets/img/tohr.jpg" alt="" width="52" height="52"></div>
+    ${agHistoryHtml(a, true)}<p class="agh-shot-foot"><span>Atualizado em ${fmtDate(now)}</span><span>covers-mujin.vercel.app/#agenda</span></p>`;
+  return agShot("agh-shot", html, `Historico dos Reacts ${f}.png`, "#121418");
+}
+const agHistCaption = () => "📺 Histórico dos Reacts do Incentive nas lives do Tohr";
