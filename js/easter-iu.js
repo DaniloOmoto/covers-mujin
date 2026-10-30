@@ -1,0 +1,79 @@
+// ---------- hidden things about IU (아이유, Lee Ji-eun) ----------
+// Spoilers for whoever maintains the site (the README lists them too):
+//  • type "dlwlrma" anywhere (her Instagram name; it is 이지금 typed on an English keyboard) -> purple hearts
+//  • type "uaena" (her fandom, 유애나) -> the site turns lilac until the page is reloaded; type it again to undo
+//  • on IU's artist page, click her photo three times -> the "3단 고음" of 좋은 날 (Good Day, 2010)
+//  • on 16/05 (her birthday, 1993) and 18/09 (debut with 미아 "Lost Child", 2008) a small note shows in the top bar
+//  • the search understands 아이유, 이지은, Lee Ji-eun and dlwlrma as IU
+//  • a message in the browser console
+const IU_ALIASES = ["아이유", "이지은", "lee ji eun", "lee jieun", "dlwlrma", "이지금", "uaena", "유애나"];
+let iuAliasSet = null; // compared after normText, which also splits Korean syllables into letters
+const iuAlias = (q) => { iuAliasSet = iuAliasSet || new Set(IU_ALIASES.map((x) => normText(x))); return iuAliasSet.has(normText(q).trim().replace(/-/g, " ")) ? "iu" : q; };
+const iuCalm = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+// little things floating up from a point (hearts, notes)
+function iuFloat(chars, x, y, n) {
+  if (iuCalm()) return;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("span");
+    s.className = "iu-float"; s.setAttribute("aria-hidden", "true");
+    s.textContent = chars[i % chars.length];
+    s.style.left = x + (Math.random() - 0.5) * 160 + "px";
+    s.style.top = y + (Math.random() - 0.5) * 40 + "px";
+    s.style.animationDelay = (i * 70) + "ms";
+    s.style.fontSize = 16 + Math.round(Math.random() * 16) + "px";
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 2600 + i * 70);
+  }
+}
+
+// words typed outside of the text fields
+let iuTyped = "";
+document.addEventListener("keydown", (ev) => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.key.length !== 1) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "") || (ev.target && ev.target.isContentEditable)) return;
+  iuTyped = (iuTyped + ev.key.toLowerCase()).slice(-12);
+  if (iuTyped.endsWith("dlwlrma")) {
+    iuTyped = "";
+    iuFloat(["💜", "🤍", "💜", "✨"], window.innerWidth / 2, window.innerHeight * 0.7, 22);
+    toast("💜 dlwlrma! É 이지금 digitado no teclado em inglês. Achou um segredo da IU.");
+  } else if (iuTyped.endsWith("uaena")) {
+    iuTyped = "";
+    const on = document.documentElement.toggleAttribute("data-iu");
+    if (on) iuFloat(["💜"], window.innerWidth / 2, window.innerHeight * 0.7, 10);
+    toast(on ? "Modo UAENA ligado 💜 (digite uaena de novo para desligar)" : "Modo UAENA desligado.");
+  }
+});
+
+// IU's page: three quick clicks on her photo
+let iuClicks = [];
+document.addEventListener("click", (ev) => {
+  const av = ev.target.closest && ev.target.closest("#v-artista .a-hero .av");
+  if (!av || artistKey(state.artistName || "") !== "iu") return;
+  const now = Date.now();
+  iuClicks = [...iuClicks.filter((t) => now - t < 1200), now];
+  if (iuClicks.length < 3) return;
+  iuClicks = [];
+  const r = av.getBoundingClientRect();
+  // three notes, each one higher: the famous three-step high note
+  ["♪", "♫", "♬"].forEach((c, i) => setTimeout(() => iuFloat([c], r.left + r.width / 2 + (i - 1) * 40, r.top - i * 30, 3), i * 380));
+  av.classList.add("iu-sing"); setTimeout(() => av.classList.remove("iu-sing"), 1300);
+  toast("🎤 3단 고음! As três notas altas seguidas de 좋은 날 (Good Day, 2010).");
+});
+
+// birthday and debut anniversary (Brasília date)
+function iuDayNote() {
+  const d = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", month: "2-digit", day: "2-digit" }).format(new Date());
+  const crumbs = $(".crumbs"); if (!crumbs || crumbs.querySelector(".iu-day")) return;
+  const note = d === "05-16" ? `🎂 Hoje é aniversário da IU (${new Date().getFullYear() - 1993} anos)`
+    : d === "09-18" ? `💜 Hoje faz ${new Date().getFullYear() - 2008} anos da estreia da IU (미아, 2008)` : "";
+  if (!note) return;
+  const s = document.createElement("span"); s.className = "iu-day"; s.textContent = note;
+  crumbs.insertBefore(s, $("#gs-open"));
+}
+iuDayNote();
+
+try {
+  console.log("%c💜 IU · 아이유 · dlwlrma", "color:#a78bfa;font-size:16px;font-weight:700");
+  console.log("Tem segredos da IU escondidos neste site. Tente digitar o nome do Instagram dela em qualquer lugar da página.");
+} catch (e) {}

@@ -20,7 +20,7 @@ function gsBuild() {
 const GS_KINDS = [["artist", "Artistas"], ["song", "Músicas"], ["guest", "Convidados"], ["episode", "Episódios"]];
 // best matches first: whole name, then start of the name, then start of a word, then anywhere; bigger counts break ties
 function gsFind(q) {
-  const t = normText(q).trim(); if (!t) return [];
+  const t = normText(typeof iuAlias === "function" ? iuAlias(q) : q).trim(); if (!t) return [];
   const score = (it) => {
     const x = it.text;
     if (x === t) return 0;
