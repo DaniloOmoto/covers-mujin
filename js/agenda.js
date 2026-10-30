@@ -53,6 +53,7 @@ async function loadAgenda() {
 const agData = () => state.agenda || AG_SEED;
 async function saveAgenda(next, msg) {
   const prev = state.agenda;
+  agTrackHistory(agData(), next);
   state.agenda = next; renderAgenda();
   try { const r = await api("/api/settings", { method: "PUT", body: JSON.stringify({ agenda: next }) }); state.agenda = r.agenda; if (msg) toast(msg); renderAgenda(); return true; }
   catch (e) { state.agenda = prev; renderAgenda(); toast(e.status === 401 ? "Entre com a senha para editar a agenda." : "Não foi possível salvar: " + errMsg(e)); return false; }
@@ -154,7 +155,7 @@ function renderAgenda() {
     <div class="ag-week">${days}</div>
     <section class="panel ag-contents">${agContentsHtml(a)}</section>
     <section class="panel ag-links"><div class="panel-head"><h2>Links da live e canais oficiais</h2>${state.canEdit ? `<button class="btn sm ghost" type="button" data-ag="edit-links">Editar links</button>` : ""}</div>
-      <ul class="ag-linklist">${a.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${agLinkIcon(l.url)}<span><b>${esc(l.label)}</b><small>${esc(l.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""))}</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>`).join("")}</ul>
+      <ul class="ag-linklist">${a.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.label)}">${agLinkIcon(l.url)}<span><b>${esc(l.label)}</b><small>${esc(l.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""))}</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>`).join("")}</ul>
       ${!state.agenda && state.canEdit ? `<p class="hint">Estes dados vieram da planilha. Ao salvar qualquer mudança, a agenda passa a ficar guardada no site.</p>` : ""}
     </section>`;
 }
@@ -255,6 +256,7 @@ document.addEventListener("click", async (ev) => {
   const act = b.dataset.ag, a = agData();
   if (act !== "c-del") state.agDelArm = null;
   if (act === "live-alert") { toggleLiveAlert(); return; }
+  if (act === "hist") { state.agHist = !state.agHist; lsSet("mujin_ag_hist", state.agHist ? "1" : ""); renderAgenda(); return; }
   if (act === "filter") { state.agFilter = b.dataset.v; renderAgenda(); }
   else if (act === "type") { state.agType = b.dataset.v; renderAgenda(); }
   else if (act === "edit") { state.agEdit = { week: agClone(a.week) }; renderAgenda(); window.scrollTo && window.scrollTo(0, 0); }
@@ -347,6 +349,10 @@ document.addEventListener("submit", async (ev) => {
   if (agIsGame(type) && pctIn !== "" && !Number.isFinite(Number(pctIn))) { $("#agc-err").textContent = "Informe o progresso como um número de 0 a 100."; return; }
   const progress = agIsGame(type) ? (pct === null ? "" : pct + "%") : $("#agc-prog").value.trim();
   const item = { type, name, status: agIsGame(type) && pct === 100 && $("#agc-status").value === "watching" ? "done" : $("#agc-status").value, progress, img: img || undefined, total: !agIsGame(type) && total > 0 ? total : undefined };
+  // dates typed by hand (empty = keep the automatic ones)
+  const started = $("#agc-started").value, finished = $("#agc-finished").value;
+  if (started) item.started = started;
+  if (finished && item.status === "done") item.finished = finished;
   if (state.agCEdit === "new") {
     let id = agSlug(name), n = 2; while (a.contents.some((c) => c.id === id)) id = agSlug(name).slice(0, 55) + "-" + n++;
     a.contents.push({ id, ...item });

@@ -171,8 +171,16 @@ export function cleanMarathon(m) {
 }
 
 // Live calendar ("Agenda"): the week's schedule, official links and the list of contents being watched.
-// { week: [7 × { date, off, start, end, items[] }], links: [{ label, url }], contents: [{ id, type, name, status, progress, img?, total? }] }
+// { week: [7 × { date, off, start, end, items[] }], links: [{ label, url }], contents: [{ id, type, name, status, progress, img?, total?, started?, finished?, last?, seen? }] }
 const AG_STATUS = ["watching", "todo", "done", "paused"];
+function cleanSeen(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const out = {};
+  for (const k of Object.keys(v).filter((k) => /^\d{4}-(0[1-9]|1[0-2])$/.test(k)).sort().slice(-120)) {
+    const n = Number(v[k]); if (Number.isInteger(n) && n > 0 && n < 10000) out[k] = n;
+  }
+  return Object.keys(out).length ? out : null;
+}
 export function cleanAgenda(a) {
   if (!a || typeof a !== "object") return null;
   const time = (v) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || "")) ? String(v) : "");
@@ -190,6 +198,11 @@ export function cleanAgenda(a) {
     // optional: a poster chosen by hand and the number of episodes, when the automatic lookup gets it wrong
     ...(typeof (c && c.img) === "string" && /^https:\/\/[^\s"<>]+$/i.test(c.img.trim()) ? { img: c.img.trim().slice(0, 400) } : {}),
     ...(Number.isInteger(c && c.total) && c.total > 0 && c.total < 10000 ? { total: c.total } : {}),
+    // history: when it started / ended, when the progress last moved, episodes seen per month ("YYYY-MM": n)
+    ...(date(c && c.started) ? { started: date(c.started) } : {}),
+    ...(date(c && c.finished) ? { finished: date(c.finished) } : {}),
+    ...(date(c && c.last) ? { last: date(c.last) } : {}),
+    ...(cleanSeen(c && c.seen) ? { seen: cleanSeen(c.seen) } : {}),
   })).filter((c) => c.id && c.name && !seen.has(c.id) && seen.add(c.id));
   return { week, links, contents };
 }

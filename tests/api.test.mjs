@@ -54,3 +54,15 @@ test("agenda: semana de 7 dias, links só https, conteúdos com status conhecido
   assert.deepEqual(a.contents.map((c) => c.id + ":" + c.status), ["hxh:watching", "x:todo"]);
   assert.equal(cleanAgenda({ week: week.slice(0, 6) }), null);
 });
+
+test("agenda: histórico dos conteúdos (início, fim, último visto, episódios por mês)", () => {
+  const week = ["2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-10-31", "2026-11-01"].map((date) => ({ date, items: [] }));
+  const [c] = cleanAgenda({ week, contents: [{ id: "hxh", name: "Hunter x Hunter", status: "watching", progress: "Ep. 93",
+    started: "2026-09-01", finished: "ontem", last: "2026-10-28", seen: { "2026-09": 12, "2026-10": 5, "2026-13": 3, "x": 1, "2026-08": -2, "2026-07": 2.5 } }] }).contents;
+  assert.equal(c.started, "2026-09-01");
+  assert.equal(c.finished, undefined);
+  assert.equal(c.last, "2026-10-28");
+  assert.deepEqual(c.seen, { "2026-09": 12, "2026-10": 5 });
+  const [d] = cleanAgenda({ week, contents: [{ id: "a", name: "A", seen: { x: 1 } }] }).contents;
+  assert.equal(d.seen, undefined);
+});
