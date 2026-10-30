@@ -3,7 +3,7 @@
 //  • type "iu" or "dlwlrma" anywhere (her Instagram name; it is 이지금 typed on an English keyboard) -> purple hearts
 //  • type "uaena" (her fandom, 유애나) or "lilac" (her 2021 song) -> the site turns lilac until the page is reloaded; type it again to undo
 //  • on IU's artist page, click her photo three times -> the "3단 고음" of 좋은 날 (Good Day, 2010): notes float up and
-//    the browser plays three rising notes (a nod to it, not the recording)
+//    the excerpt in assets/audio plays (three clicks again stop it)
 //  • on 16/05 (her birthday, 1993) and 18/09 (debut with 미아 "Lost Child", 2008) a small note shows in the top bar
 //  • the search understands 아이유, 이지은, Lee Ji-eun and dlwlrma as IU
 //  • a message in the browser console
@@ -63,8 +63,19 @@ function iuMode(on) {
   return on;
 }
 
-// three rising sung-like notes, made by the browser (not the recording: that is copyrighted, and the song previews
-// are fixed 30-second excerpts that don't include the high note). Starts on a click, so browsers allow the sound.
+// the high note itself: a 28-second excerpt of 좋은 날 (assets/audio), loaded only when asked.
+// Three clicks again while it plays stop it. If the file can't play, the browser makes three rising notes instead.
+let iuAudio = null;
+function iuPlayHighNote() {
+  if (iuAudio && !iuAudio.paused) { iuAudio.pause(); iuAudio.currentTime = 0; toast("Pausado."); return false; }
+  try { if (typeof audio !== "undefined" && !audio.paused) { audio.pause(); if (typeof setPlaying === "function") setPlaying(null); } } catch (e) {} // a song preview of the site
+  if (!iuAudio) { iuAudio = new Audio("/assets/audio/iu-good-day-high-note.mp3"); iuAudio.preload = "auto"; iuAudio.volume = 0.8; }
+  iuAudio.currentTime = 0;
+  const p = iuAudio.play();
+  if (p && p.catch) p.catch(() => iuHighNote());
+  return true;
+}
+// three rising sung-like notes, made by the browser (used when the recording can't play). Starts on a click, so browsers allow the sound.
 function iuHighNote() {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   let ctx; try { ctx = new AC(); } catch (e) { return; }
@@ -95,12 +106,12 @@ document.addEventListener("click", (ev) => {
   iuClicks = [...iuClicks.filter((t) => now - t < 1200), now];
   if (iuClicks.length < 3) return;
   iuClicks = [];
+  if (!iuPlayHighNote()) return; // it was playing: stopped
   const r = av.getBoundingClientRect();
   // three notes, each one higher: the famous three-step high note
   ["♪", "♫", "♬"].forEach((c, i) => setTimeout(() => iuFloat([c], r.left + r.width / 2 + (i - 1) * 40, r.top - i * 30, 3), i * 380));
   av.classList.add("iu-sing"); setTimeout(() => av.classList.remove("iu-sing"), 1300);
-  iuHighNote();
-  toast("🎤 3단 고음! As três notas altas seguidas de 좋은 날 (Good Day, 2010).");
+  toast("🎤 3단 고음! As três notas altas seguidas de 좋은 날 (Good Day, 2010). Três cliques de novo para parar.");
 });
 
 // birthday and debut anniversary (Brasília date)
