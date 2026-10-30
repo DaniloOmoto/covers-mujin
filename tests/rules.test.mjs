@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import "../rules.js";
+import "../js/rules.js";
 const R = globalThis.MujinRules;
 
 test("número do episódio: EP1, EP10, Ep. 186, ep-186, especiais", () => {

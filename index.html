@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Central do Tohr</title>
 <meta name="description" content="Central do Tohr: agenda das lives, reacts do Incentive e o ranking dos covers no Lee Mujin Service.">
-<link rel="icon" type="image/jpeg" sizes="96x96" href="/tohr.jpg">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/jpeg" sizes="96x96" href="/assets/img/tohr.jpg">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
 <script>try{var t=localStorage.getItem("mujin_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,7 +23,7 @@
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><img class="logo logo-img logo-tohr" src="/tohr.jpg" alt="" width="32" height="32"><div><b>Central do Tohr</b><small>Agenda e covers no Mujin</small></div></div>
+    <div class="brand"><img class="logo logo-img logo-tohr" src="/assets/img/tohr.jpg" alt="" width="32" height="32"><div><b>Central do Tohr</b><small>Agenda e covers no Mujin</small></div></div>
     <nav class="nav" role="tablist" aria-label="Seções">
       <p class="nav-label">Live do Tohr</p>
       <button class="tab" role="tab" id="t-agenda" data-view="agenda" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17.5h3"/></svg>Agenda</button>
@@ -35,9 +35,9 @@
       <button class="tab" role="tab" id="t-planilha" data-view="planilha" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Planilha</button>
     </nav>
     <a class="reacts side-reacts" href="https://cinefy.gg/tohr" target="_blank" rel="noopener noreferrer" aria-label="Assista os reacts em: tohr | Cinefy (abre em outra aba)">
-      <img class="cf-ic" src="/cinefy.png" alt="" width="28" height="28"><span>Assista os reacts em:<b>tohr | Cinefy</b></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+      <img class="cf-ic" src="/assets/img/cinefy.png" alt="" width="28" height="28"><span>Assista os reacts em:<b>tohr | Cinefy</b></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
     <a class="reacts side-reacts side-live" id="live-link" href="https://www.twitch.tv/tohr" target="_blank" rel="noopener noreferrer" aria-label="Assista a live em: tohr | Twitch (abre em outra aba)">
-      <img class="tw-ic" src="/twitch.png" alt="" width="28" height="28"><span>Assista a live em:<b><em class="tw-who">tohr | </em>Twitch<i class="live-dot" data-live="" aria-hidden="true"></i></b></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+      <img class="tw-ic" src="/assets/img/twitch.png" alt="" width="28" height="28"><span>Assista a live em:<b><em class="tw-who">tohr | </em>Twitch<i class="live-dot" data-live="" aria-hidden="true"></i></b></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
     <div class="side-foot">
       <div class="theme-switch" role="group" aria-label="Tema">
         <button type="button" data-theme-set="system" aria-pressed="true" title="Seguir o sistema"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Auto</span></button>
@@ -188,7 +188,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="/js/monitoring.js"></script>
 <script defer src="/_vercel/insights/script.js"></script>
-<script src="/rules.js"></script>
+<script src="/js/rules.js"></script>
 <!-- App: scripts clássicos que compartilham o escopo global; a ordem importa (main.js inicia o app por último) -->
 <script src="/js/spreadsheet.js"></script>
 <script src="/js/core.js"></script>

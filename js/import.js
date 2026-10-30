@@ -70,7 +70,7 @@ async function runImport() {
 async function loadSeed(btn) {
   if (btn) { btn.disabled = true; btn.textContent = "Carregando…"; }
   try {
-    const r = await fetch("/seed.json"); if (!r.ok) throw new Error("seed");
+    const r = await fetch("/data/seed.json"); if (!r.ok) throw new Error("seed");
     const list = await r.json();
     await api("/api/episodes", { method: "POST", body: JSON.stringify({ episodes: list, replace: false }) });
     await loadEpisodes();

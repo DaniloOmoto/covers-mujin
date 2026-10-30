@@ -115,7 +115,7 @@ async function removeGroup(id) {
   state.groups.delete(id);
 }
 async function seedGroups() {
-  const r = await fetch("/seed-groups.json"); if (!r.ok) throw new Error("Não encontrei a lista sugerida.");
+  const r = await fetch("/data/seed-groups.json"); if (!r.ok) throw new Error("Não encontrei a lista sugerida.");
   const list = await r.json();
   await api("/api/groups", { method: "POST", body: JSON.stringify({ groups: list }) });
   await loadGroups(true);

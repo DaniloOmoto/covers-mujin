@@ -349,7 +349,7 @@ function agPrintHtml(a) {
     </div>`).join("");
   const watching = a.contents.filter((c) => c.status === "watching");
   const links = a.links.map((l) => `<span><b>${esc(l.label)}</b> ${esc(l.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""))}</span>`).join("");
-  return `<div class="agp-head"><div><h1>Calendário de lives da semana</h1><p>${fmt(a.week[0].date)} a ${fmt(a.week[6].date)} · horários de Brasília</p></div><img src="/tohr.jpg" alt="" width="44" height="44"></div>
+  return `<div class="agp-head"><div><h1>Calendário de lives da semana</h1><p>${fmt(a.week[0].date)} a ${fmt(a.week[6].date)} · horários de Brasília</p></div><img src="/assets/img/tohr.jpg" alt="" width="44" height="44"></div>
     <div class="agp-week">${days}</div>
     ${watching.length ? `<div class="agp-sec"><h2>Reacts do Incentive em andamento</h2><div class="agp-watch">${watching.map((c) => `<span><small>${esc(c.type)}</small> ${esc(c.name)}${c.progress && c.progress !== "-" ? ` <em>${esc(c.progress)}</em>` : ""}</span>`).join("")}</div></div>` : ""}
     ${links ? `<div class="agp-sec"><h2>Links da live e canais oficiais</h2><div class="agp-links">${links}</div></div>` : ""}`;

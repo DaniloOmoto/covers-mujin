@@ -4,25 +4,40 @@ Site com a agenda das lives do tohr, os reacts do Incentive e o ranking dos cove
 
 ## O que tem aqui
 
+```
+index.html          a página (HTML) e a lista de estilos e scripts
+css/                estilos, um arquivo por área
+js/                 código do site, um arquivo por área (+ rules.js)
+assets/img/         imagens do site (foto do tohr, logos do Cinefy e da Twitch, ícone do iPhone)
+data/               dados iniciais (episódios e grupos sugeridos)
+api/                rotas da API (funções da Vercel)
+tests/              testes automáticos (npm test)
+vercel.json         backup diário e endereços de compartilhamento
+```
+
 | Arquivo | Para que serve |
 | --- | --- |
-| `index.html` | A estrutura da página (HTML) e a lista de estilos e scripts, na ordem em que carregam |
-| `css/` | Os estilos do site, um arquivo por área (veja "Estrutura do front-end") |
-| `js/` | O código do app, um arquivo por área (ranking, página do artista, episódios, grupos, conexões, agenda da live, importar e exportar planilha) |
-| `seed.json` | Os 83 episódios já contados, para carregar no primeiro acesso |
-| `seed-groups.json` | Lista sugerida de 48 grupos de K-pop e seus integrantes |
-| `api/groups.js` | Lê e grava os grupos e integrantes no Redis |
+| `index.html` | A estrutura da página e a lista de estilos e scripts, na ordem em que carregam |
+| `css/`, `js/` | Estilos e código do site, um arquivo por área (veja "Estrutura do front-end") |
+| `js/rules.js` | Regras usadas pelo site e pelos testes: ordem dos episódios, títulos parecidos, semelhanças entre convidados, gerações |
+| `data/seed.json` | Os 83 episódios já contados, para carregar no primeiro acesso |
+| `data/seed-groups.json` | Lista sugerida de 48 grupos de K-pop e seus integrantes |
+| `assets/img/` | `tohr.jpg` (ícone da aba e logo), `cinefy.png`, `twitch.png`, `apple-touch-icon.png` |
+| `api/_lib.js` | Conexão com o Redis, senha e validação |
+| `api/_backup.js` | Grava os backups no Vercel Blob e mantém os 30 mais recentes |
+| `api/_sentry.js` | Envio de erros do servidor ao Sentry (opcional) |
 | `api/episodes.js` | Lê e grava os episódios no Redis |
+| `api/groups.js` | Lê e grava os grupos e integrantes no Redis |
 | `api/artwork.js` | Busca fotos de artistas e convidados no Deezer, capa e prévia das músicas no iTunes, capas dos Reacts do Incentive, e guarda no Redis por 60 dias (com consulta de várias imagens de uma vez) |
 | `api/login.js` | Confere a senha de edição |
-| `api/settings.js` | Guarda o guia de maratona e a agenda da live |
+| `api/settings.js` | Guarda o guia de maratona e a agenda da live; diz se a live está no ar |
 | `api/backup.js` | Lista, cria e restaura backups (com senha) |
 | `api/cron-backup.js` | Backup diário automático, chamado pela Vercel |
-| `api/_backup.js` | Grava os backups no Vercel Blob e mantém os 30 mais recentes |
-| `rules.js` | Regras usadas pelo site e pelos testes: ordem dos episódios, títulos parecidos, semelhanças entre convidados, gerações |
+| `api/config.js` | Configuração pública do site (DSN do Sentry) |
+| `api/meta.js` | Prévia dos links compartilhados (`/artista/…`, `/episodio/…`, `/musica/…`, `/live/…`) |
+| `api/og.js` | Imagem dos cards para compartilhar |
 | `tests/` | Testes automáticos (`npm test`) |
-| `vercel.json` | Agenda o backup diário (09:00 UTC = 06:00 em Brasília) |
-| `api/_lib.js` | Conexão com o Redis, senha e validação |
+| `vercel.json` | Agenda o backup diário (09:00 UTC = 06:00 em Brasília) e os endereços de compartilhamento |
 
 Qualquer pessoa com o link pode **ver** o ranking. Para **cadastrar, editar, importar ou trocar imagem** é preciso a senha definida em `APP_PASSWORD`.
 
@@ -51,10 +66,11 @@ Não há etapa de build: o `index.html` carrega os arquivos de `css/` e `js/` di
 | `extras.css` | Card do artista, logo, "voltar ao topo", compartilhar, página do convidado, revisão de dados |
 | `agenda.css` | Agenda da live, Reacts do Incentive, folha da semana (PDF e imagem) |
 
-**Scripts (`js/`)**: são scripts comuns (não módulos), que compartilham as mesmas variáveis globais (`state`, `$`, `esc`, `toast`...). Por isso a **ordem no `index.html` importa**: um arquivo só pode *executar na hora* código de arquivos carregados antes dele. Funções chamadas depois (num clique, num `fetch`) podem estar em qualquer arquivo. O `main.js` vem por último e é ele que inicia o app.
+**Scripts (`js/`)**: são scripts comuns (não módulos), que compartilham as mesmas variáveis globais (`state`, `$`, `esc`, `toast`...). Por isso a **ordem no `index.html` importa**: um arquivo só pode *executar na hora* código de arquivos carregados antes dele. Antes deles carrega `js/rules.js` (as regras, também usadas pelos testes). Funções chamadas depois (num clique, num `fetch`) podem estar em qualquer arquivo. O `main.js` vem por último e é ele que inicia o app.
 
 | Arquivo | Conteúdo |
 | --- | --- |
+| `rules.js` | Regras puras (sem DOM), também usadas pelos testes; ficam em `globalThis.MujinRules` |
 | `monitoring.js` | Sentry e Vercel Web Analytics |
 | `spreadsheet.js` | Leitura da planilha (SheetJS) |
 | `core.js` | Utilitários (`$`, `esc`, `toast`...), `state`, acesso às APIs, login, dados derivados (contagens) |
@@ -96,7 +112,7 @@ A aba **Grupos** mostra, para cada grupo, quais integrantes já foram ao program
 
 ## Agenda da live
 
-Na aba Agenda, a aba do navegador mostra a foto do tohr e o título "Agenda da live · Tohr"; nas outras, a logo do Mujin. No menu lateral, "Assista os reacts em: tohr | Cinefy" usa a logo do Cinefy (arquivo `cinefy.png`). Abaixo dele fica **Assista a live em: tohr | Twitch**, com a logo da Twitch (arquivo `twitch.png`) e uma bolinha: **vermelha** quando o canal está ao vivo de verdade e **cinza** quando está offline. O site confere a cada 2 minutos pela rota `/api/settings?live=1`, sem precisar de chave da Twitch (usa a imagem de prévia da live, que só existe com o canal no ar, e o DecAPI como reserva). Na aba Agenda, o aviso do topo também usa isso: mostra "Ao vivo agora" mesmo fora do horário previsto e avisa quando é horário de live mas o canal ainda está offline.
+A aba do navegador mostra a foto do tohr (`assets/img/tohr.jpg`) e o título "Agenda · Central do Tohr" na aba Agenda. No menu lateral, "Assista os reacts em: tohr | Cinefy" usa a logo do Cinefy (arquivo `assets/img/cinefy.png`). Abaixo dele fica **Assista a live em: tohr | Twitch**, com a logo da Twitch (arquivo `assets/img/twitch.png`) e uma bolinha: **vermelha** quando o canal está ao vivo de verdade e **cinza** quando está offline. O site confere a cada 2 minutos pela rota `/api/settings?live=1`, sem precisar de chave da Twitch (usa a imagem de prévia da live, que só existe com o canal no ar, e o DecAPI como reserva). Na aba Agenda, o aviso do topo também usa isso: mostra "Ao vivo agora" mesmo fora do horário previsto e avisa quando é horário de live mas o canal ainda está offline.
 
 A aba **Agenda** substitui a planilha "Calendário Live do Tohr". O site abre nela: no topo do menu ficam a marca "Live do Tohr" e a Agenda, e abaixo, no grupo "Lee Mujin Service", as abas dos covers (Ranking, Episódios, Grupos, Conexões, Planilha). Ela não mostra os números nem os avisos dos covers. Ela mostra:
 
@@ -150,7 +166,7 @@ Filtros (combinam entre si): **Grupo**, **Geração** e **Convidado**.
 
 ## Gerações
 
-A geração de cada grupo é **calculada pelo ano de estreia**. Os intervalos ficam num lugar só, `config.generations` em `rules.js`, e podem ser mudados sem mexer no resto:
+A geração de cada grupo é **calculada pelo ano de estreia**. Os intervalos ficam num lugar só, `config.generations` em `js/rules.js`, e podem ser mudados sem mexer no resto:
 
 | Geração | Estreia |
 | --- | --- |
