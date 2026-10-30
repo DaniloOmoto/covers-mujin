@@ -132,9 +132,9 @@ function renderAgenda() {
   // "ao vivo" follows the real channel status (the same red dot as the sidebar), not the schedule
   const isLive = state.twLive === true;
   if (isLive) banner = `<div class="ag-banner live"><span class="ag-live-dot" aria-hidden="true"></span><b>Ao vivo agora</b><span>${st && st.live ? `${AG_DAYS[a.week.indexOf(st.day)]} · até ${hLabel(st.until)}` : "fora do horário da agenda"}</span>${agTwitch(a)}</div>`;
-  else if (st && st.live) banner = `<div class="ag-banner"><span class="live-dot" data-live="${state.twLive === false ? "0" : ""}" aria-hidden="true"></span><b>Horário da live</b><span>${AG_DAYS[a.week.indexOf(st.day)]} · até ${hLabel(st.until)}${state.twLive === false ? " · o canal ainda está offline" : ""}</span>${agTwitch(a)}</div>`;
-  else if (st) banner = `<div class="ag-banner"><b>Próxima live</b><span>${AG_DAYS[a.week.indexOf(st.day)]}, ${fmt(st.day.date)} às ${hLabel(st.day.start)} · ${inLabel(st.in)}</span>${agTwitch(a)}</div>`;
-  else banner = `<div class="ag-banner off"><b>${current ? "Sem mais lives nesta semana" : now.date > last ? "A agenda desta semana já passou" : "Agenda da próxima semana"}</b><span>${now.date > last ? "A agenda nova ainda não foi publicada." : ""}</span>${agTwitch(a)}</div>`;
+  else if (st && st.live) banner = `<div class="ag-banner"><span class="live-dot" data-live="${state.twLive === false ? "0" : ""}" aria-hidden="true"></span><b>Horário da live</b><span>${AG_DAYS[a.week.indexOf(st.day)]} · até ${hLabel(st.until)}${state.twLive === false ? " · o canal ainda está offline" : ""}</span>${agAlertBtn()}${agTwitch(a)}</div>`;
+  else if (st) banner = `<div class="ag-banner"><b>Próxima live</b><span>${AG_DAYS[a.week.indexOf(st.day)]}, ${fmt(st.day.date)} às ${hLabel(st.day.start)} · ${inLabel(st.in)}</span>${agAlertBtn()}${agTwitch(a)}</div>`;
+  else banner = `<div class="ag-banner off"><b>${current ? "Sem mais lives nesta semana" : now.date > last ? "A agenda desta semana já passou" : "Agenda da próxima semana"}</b><span>${now.date > last ? "A agenda nova ainda não foi publicada." : ""}</span>${agAlertBtn()}${agTwitch(a)}</div>`;
   const days = a.week.map((d, i) => {
     const past = d.date < now.date, today = d.date === now.date, live = isLive && (st && st.live ? st.day === d : today);
     return `<article class="ag-day${d.off ? " off" : ""}${past ? " past" : ""}${today ? " today" : ""}${live ? " live" : ""}" aria-label="${AG_DAYS[i]}, ${fmt(d.date)}">
@@ -242,6 +242,7 @@ document.addEventListener("click", async (ev) => {
   const b = ev.target.closest && ev.target.closest("[data-ag]"); if (!b) return;
   const act = b.dataset.ag, a = agData();
   if (act !== "c-del") state.agDelArm = null;
+  if (act === "live-alert") { toggleLiveAlert(); return; }
   if (act === "filter") { state.agFilter = b.dataset.v; renderAgenda(); }
   else if (act === "type") { state.agType = b.dataset.v; renderAgenda(); }
   else if (act === "edit") { state.agEdit = { week: agClone(a.week) }; renderAgenda(); window.scrollTo && window.scrollTo(0, 0); }
@@ -387,7 +388,9 @@ setInterval(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdi
 // ---------- real live status (red dot beside "tohr | Twitch") ----------
 state.twLive = null;
 function setLive(v) {
+  const was = state.twLive;
   state.twLive = v === true || v === false ? v : null;
+  if (was === false && v === true) liveStarted();
   for (const d of document.querySelectorAll(".live-dot")) d.dataset.live = v === true ? "1" : v === false ? "0" : "";
   const a = document.getElementById("live-link");
   if (a) {
@@ -399,5 +402,34 @@ function setLive(v) {
 async function checkLive() {
   try { const r = await fetch("/api/settings?live=1"); if (!r.ok) return; const j = await r.json(); if (j.live !== state.twLive) setLive(j.live); } catch (e) {}
 }
-setInterval(() => { if (!document.hidden) checkLive(); }, 120000);
+// with the reminder on, keep checking in a background tab too (the browser may slow it to once a minute or so)
+setInterval(() => { if (!document.hidden || liveAlertOn()) checkLive(); }, 120000);
+
+// ---------- "Avisar quando começar": a browser notification when the live starts ----------
+// Works while the site is open (in any tab); saved in this browser only.
+const liveAlertOn = () => lsGet("mujin_live_alert", "") === "1" && "Notification" in window && Notification.permission === "granted";
+function agAlertBtn() {
+  if (!("Notification" in window)) return "";
+  const on = liveAlertOn();
+  return `<button class="btn sm ghost ag-alert${on ? " on" : ""}" type="button" data-ag="live-alert" aria-pressed="${on}" title="${on ? "Desligar o aviso" : "Receber uma notificação quando a live começar (com o site aberto)"}">`
+    + `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>${on ? "" : '<path d="M3 3l18 18" class="ag-alert-off"/>'}</svg>${on ? "Aviso ligado" : "Avisar quando começar"}</button>`;
+}
+async function toggleLiveAlert() {
+  if (liveAlertOn()) { lsSet("mujin_live_alert", ""); toast("Aviso desligado."); renderAgenda(); return; }
+  let perm = Notification.permission;
+  if (perm === "default") { try { perm = await Notification.requestPermission(); } catch (e) { perm = "denied"; } }
+  if (perm !== "granted") { toast("O navegador bloqueou as notificações deste site. Libere no ícone ao lado do endereço e tente de novo."); return; }
+  lsSet("mujin_live_alert", "1"); renderAgenda();
+  toast("Pronto! Com o site aberto (pode ser em outra aba), você recebe um aviso quando a live começar.");
+  checkLive();
+}
+function liveStarted() {
+  if (!liveAlertOn()) return;
+  const url = (agData().links.find((l) => /twitch\.tv/i.test(l.url)) || {}).url || AG_TW_URL;
+  try {
+    const n = new Notification("O tohr está ao vivo! 🔴", { body: "A live começou. Clique para assistir na Twitch.", icon: "/assets/img/tohr.jpg", tag: "tohr-live" });
+    n.onclick = () => { window.open(url, "_blank"); n.close(); };
+  } catch (e) { /* some phones only allow notifications from a service worker */ }
+  toast("O tohr está ao vivo! 🔴");
+}
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkLive(); });

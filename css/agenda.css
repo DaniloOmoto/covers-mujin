@@ -3,6 +3,9 @@
 .ag-banner b { font-size: 15px; font-weight: 650; }
 .ag-banner > span:not(.ag-live-dot) { color: var(--muted); }
 .ag-banner .ag-watch { margin-left: auto; }
+.ag-banner .ag-alert { margin-left: auto; color: var(--muted); }
+.ag-banner .ag-alert + .ag-watch { margin-left: 0; }
+.ag-banner .ag-alert.on { color: var(--accent); background: var(--accent-soft); }
 .ag-banner.live { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); background: var(--danger-soft); }
 .ag-banner.live b { color: var(--danger); }
 .ag-banner.live > span:not(.ag-live-dot) { color: var(--ink); }
@@ -180,6 +183,7 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
   .ag-day.off header { gap: 10px; }
   .ag-day.past:not(.off) .ag-items { display: none; }
   .ag-banner .ag-watch { margin-left: 0; width: 100%; height: 36px; }
+  .ag-banner .ag-alert { margin-left: 0; width: 100%; height: 36px; justify-content: center; }
       .ag-cgrid { grid-template-columns: minmax(0, 1fr); }
   .ag-edit-top .field { width: 100%; }
   .ag-head .btn { flex: 1 1 auto; }
