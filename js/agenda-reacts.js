@@ -96,6 +96,7 @@ function agContentFormHtml(a) {
       <label class="field ag-f-total"><span>Total de episódios <small>(opcional)</small></span><input type="number" id="agc-total" min="1" max="9999" inputmode="numeric" value="${c.total || ""}" placeholder="${(agPoster(c) || {}).total || "automático"}"></label>
       <label class="field"><span>Começou em <small>(opcional)</small></span><input type="date" id="agc-started" value="${esc(c.started || "")}"></label>
       <label class="field"><span>Terminou em <small>(se finalizado)</small></span><input type="date" id="agc-finished" value="${esc(c.finished || "")}"></label>
+      ${c.id ? `<label class="field ag-f-ep"><span>Episódios vistos em ${AG_MONTHS[Number(agNow().date.slice(5, 7)) - 1]}/${agNow().date.slice(0, 4)} <small>(para corrigir o histórico)</small></span><input type="number" id="agc-seen" min="0" max="999" inputmode="numeric" value="${(c.seen || {})[agNow().date.slice(0, 7)] || 0}" data-was="${(c.seen || {})[agNow().date.slice(0, 7)] || 0}"></label>` : ""}
       <label class="field ag-cname"><span>Imagem <small>(link, opcional)</small></span><input type="url" id="agc-img" value="${esc(c.img || "")}" placeholder="Deixe vazio para buscar sozinho"></label>
     </div>
     <div class="form-foot"><span class="err" id="agc-err" role="alert"></span><div class="right">
@@ -122,7 +123,24 @@ function agTrackHistory(prev, next) {
     else delete c.finished;
     // episodes seen this month (series only; a first big number is an old progress being typed in, not watched now)
     const delta = n - pn;
+    // this month's count typed by hand in the form: it wins over the automatic count
+    if (c.seenSet !== undefined) {
+      const seen = { ...(c.seen || {}) };
+      if (c.seenSet > 0) seen[month] = c.seenSet; else delete seen[month];
+      if (Object.keys(seen).length) c.seen = seen; else delete c.seen;
+      if (!c.seenSet && c.last === today && !advanced) delete c.last;
+      delete c.seenSet;
+      continue;
+    }
     if (p && pc === null && delta > 0 && (pn > 0 || delta <= 3) && delta <= 100) c.seen = { ...(c.seen || {}), [month]: ((c.seen || {})[month] || 0) + delta };
+    // the episode went back (a +1 ep. by mistake, or a typo fixed): take it off this month's count, never below zero
+    else if (p && pc === null && delta < 0 && n > 0 && c.seen && c.seen[month]) {
+      const left = Math.max(0, c.seen[month] + delta), seen = { ...c.seen };
+      if (left) seen[month] = left; else delete seen[month];
+      if (Object.keys(seen).length) c.seen = seen; else delete c.seen;
+      // nothing left counted today: "visto hoje" was only that mistake
+      if (!left && c.last === today) delete c.last;
+    }
   }
 }
 const agShortDate = (iso) => { if (!iso) return ""; const [y, m, d] = iso.split("-"); return d + "/" + m + (y !== agNow().date.slice(0, 4) ? "/" + y : ""); };
