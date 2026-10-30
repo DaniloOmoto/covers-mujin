@@ -12,6 +12,8 @@ function vaPageview(v) {
 }
 function switchView(v) {
   vaPageview(v);
+  // a share window belongs to the page it was opened on
+  closeShareCard(); agImgClose();
   const tabFor = v === "artista" ? "ranking" : v === "convidado" ? "episodios" : v;
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.view === tabFor));
   for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== "v-" + v;
@@ -196,5 +198,7 @@ renderAuth();
 render();
 loadEpisodes();
 loadGroups();
+loadAgenda();
+checkLive();
 try { if (window.Sentry) window.Sentry.setUser({ id: state.canEdit ? "editor" : "viewer" }); } catch (e) {}
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !state.editing && !state.importing) { loadEpisodes(); if (!state.gEdit) loadGroups(); } });

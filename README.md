@@ -80,7 +80,9 @@ Não há etapa de build: o `index.html` carrega os arquivos de `css/` e `js/` di
 | `import.js` | Importar planilha |
 | `artwork.js` | Fotos e capas (Deezer / iTunes) e prévias de áudio |
 | `backup-export.js` | Backups, exportar planilha, tema claro/escuro |
-| `groups.js` | Grupos de K-pop, busca de integrantes no Wikidata, grupos automáticos |
+| `wikidata.js` | Busca de grupos e integrantes no Wikidata |
+| `groups.js` | Aba Grupos: quem já foi ao programa, formulário do grupo, busca automática de integrantes |
+| `groups-auto.js` | Grupos criados sozinhos a partir do nome do convidado |
 | `artist.js` | Página do artista e nomes duplicados |
 | `conexoes.js` | Linha do tempo do artista e aba Conexões |
 | `episode-songs.js` | Músicas do artista no formulário, títulos parecidos, foto do grupo |
@@ -92,7 +94,9 @@ Não há etapa de build: o `index.html` carrega os arquivos de `css/` e `js/` di
 | `marathon.js` | Guia de maratona e grupo x grupo |
 | `ui-extras.js` | Menu dos convidados, juntar músicas, card do artista, "voltar ao topo", compartilhar |
 | `guest.js` | Novo episódio (rascunho), página do convidado, revisão de dados |
-| `agenda.js` | Agenda da live, Reacts do Incentive, PDF, imagem e compartilhamento |
+| `agenda.js` | Agenda da live: calendário da semana, editor, status da live, eventos da aba |
+| `agenda-reacts.js` | Reacts do Incentive (cards com pôster e andamento) |
+| `agenda-export.js` | PDF, imagem da semana e compartilhar (X, Telegram) |
 | `main.js` | Navegação entre abas, rotas, eventos gerais e início do app |
 
 Para adicionar um arquivo novo, crie em `js/` e inclua um `<script src="/js/...">` no `index.html` antes do `main.js`.
