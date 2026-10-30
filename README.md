@@ -218,7 +218,7 @@ No Ranking, ao lado de "Card da live", o botão **Retrospectiva 2026** abre um c
 Há easter eggs sobre a IU escondidos no site (código em `js/easter-iu.js`):
 
 - Digitar **iu** ou **dlwlrma** em qualquer lugar da página (fora dos campos de texto): corações roxos. dlwlrma é o nome do Instagram dela, 이지금 digitado no teclado em inglês.
-- Digitar **uaena** (o fandom, 유애나) ou **lilac** (a música de 2021): o site todo fica lilás (fundo, menu, botões, barras) até recarregar a página, com um selo "💜 Modo UAENA" no topo e uma coroa 👑 na foto da IU onde ela aparecer (página dela, ranking, conexões); digitar de novo ou clicar no selo desliga.
+- Digitar **uaena** (o fandom, 유애나) ou **lilac** (a música de 2021): o site todo fica lilás (fundo, menu, botões, barras) e continua assim neste navegador, mesmo recarregando, até ser desligado, com um selo "💜 Modo UAENA" no topo e uma coroa 👑 na foto da IU onde ela aparecer (página dela, ranking, conexões); digitar de novo ou clicar no selo desliga.
 - Na página da IU, **três cliques rápidos na foto**: o 3단 고음 (as três notas altas seguidas) de 좋은 날 (Good Day, 2010). A foto sobe, notinhas flutuam e toca o trecho do 3단 고음 (`assets/audio/iu-good-day-high-note.mp3`, 28 s, carregado só nessa hora); três cliques de novo param. Se o arquivo não tocar, o navegador gera três notas subindo no lugar. O áudio é um trecho de música com direitos autorais: para tirar, apague o arquivo e o site volta a usar as notas geradas.
 - Em **16/05** (aniversário, 1993) e **18/09** (estreia com 미아, 2008), um aviso aparece no topo.
 - A busca entende **아이유**, **이지은**, **Lee Ji-eun** e **dlwlrma** como IU.

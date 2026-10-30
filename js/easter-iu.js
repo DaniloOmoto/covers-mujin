@@ -1,7 +1,7 @@
 // ---------- hidden things about IU (아이유, Lee Ji-eun) ----------
 // Spoilers for whoever maintains the site (the README lists them too):
 //  • type "iu" or "dlwlrma" anywhere (her Instagram name; it is 이지금 typed on an English keyboard) -> purple hearts
-//  • type "uaena" (her fandom, 유애나) or "lilac" (her 2021 song) -> the site turns lilac until the page is reloaded; type it again to undo
+//  • type "uaena" (her fandom, 유애나) or "lilac" (her 2021 song) -> the site turns lilac, saved in this browser until it is turned off (type it again, or click the badge)
 //  • on IU's artist page, click her photo three times -> the "3단 고음" of 좋은 날 (Good Day, 2010): notes float up and
 //    the excerpt in assets/audio plays (three clicks again stop it)
 //  • on 16/05 (her birthday, 1993) and 18/09 (debut with 미아 "Lost Child", 2008) a small note shows in the top bar
@@ -54,6 +54,7 @@ document.addEventListener("keydown", (ev) => {
 // lilac mode: the colors come from css (:root[data-iu]); a badge in the top bar shows it is on and turns it off
 function iuMode(on) {
   document.documentElement.toggleAttribute("data-iu", on);
+  lsSet("mujin_uaena", on ? "1" : "");
   let b = document.querySelector(".iu-mode");
   if (on && !b) {
     b = document.createElement("button"); b.type = "button"; b.className = "iu-mode"; b.textContent = "💜 Modo UAENA";
@@ -125,6 +126,7 @@ function iuDayNote() {
   crumbs.insertBefore(s, $("#gs-open"));
 }
 iuDayNote();
+if (lsGet("mujin_uaena", "") === "1") iuMode(true);
 
 try {
   console.log("%c💜 IU · 아이유 · dlwlrma", "color:#a78bfa;font-size:16px;font-weight:700");
