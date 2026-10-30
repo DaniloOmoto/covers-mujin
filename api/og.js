@@ -3,10 +3,12 @@
 // GET /api/og?type=episode&id=ep-238
 // GET /api/og?type=song&key=iu|endingscene
 // GET /api/og?type=live&date=2026-10-27   (no date = the latest live)
+// GET /api/og?type=year&year=2026          (retrospectiva: lives of that year; no year = the latest)
 //
 // Gera um PNG 1200×630 para o card no Discord/Twitter/WhatsApp.
 // Lê o Redis via REST (funciona no Edge). Sem _lib.js, sem @upstash/redis.
 import { ImageResponse } from "@vercel/og";
+import { yearStats, liveYears } from "./_year.js";
 
 export const config = { runtime: "edge" };
 
@@ -280,6 +282,29 @@ async function buildLive(origin, date, episodes) {
   ], "covers-mujin.vercel.app");
 }
 
+// Year in review: totals of the year's lives and its three highlights (artist, guest, song).
+async function buildYear(origin, year, episodes) {
+  const y = /^\d{4}$/.test(year) ? year : liveYears(episodes)[0];
+  const s = y && yearStats(y, episodes);
+  if (!s) return fallbackCard();
+  const photo = s.topArtist ? await loadAvatar(origin, "artist", s.topArtist.name) : null;
+  const hi = (what, name, extra) => row({ alignItems: "baseline", gap: "14px", fontSize: "27px" },
+    row({ fontSize: "17px", color: MUTED, textTransform: "uppercase", letterSpacing: "0.05em", width: "300px", flex: "none" }, what),
+    row({ fontWeight: 700, color: INK, ...clip(330) }, name), row({ fontSize: "21px", color: MUTED, flex: "none" }, extra));
+  return frame("Covers no Lee Mujin Service", "Retrospectiva " + s.year, [
+    e("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: "12px", width: "250px", flex: "none" } },
+      s.topArtist ? avatarNode(s.topArtist.name, photo, 230) : null,
+      s.topArtist ? row({ fontSize: "20px", color: MUTED }, "o mais cantado") : null),
+    e("div", { style: { display: "flex", flexDirection: "column", gap: "18px", flex: 1, minWidth: 0 } },
+      title("Retrospectiva " + s.year, 68),
+      row({ gap: "14px" }, stat(String(s.episodes), s.episodes === 1 ? "episódio" : "episódios"), stat(String(s.songs), s.songs === 1 ? "música" : "músicas"), stat(String(s.artists), s.artists === 1 ? "artista" : "artistas")),
+      e("div", { style: { display: "flex", flexDirection: "column", gap: "10px", marginTop: "4px" } },
+        s.topArtist ? hi("Artista mais cantado", s.topArtist.name, plural(s.topArtist.n, "cover", "covers")) : null,
+        s.topGuest ? hi("Convidado com mais músicas", s.topGuest.name, plural(s.topGuest.n, "música", "músicas")) : null,
+        s.topSong ? hi("Música mais repetida", s.topSong.title, s.topSong.artist + " · " + s.topSong.n + "×") : null)),
+  ], "covers-mujin.vercel.app/retrospectiva/" + s.year + " · " + plural(s.lives, "live", "lives"));
+}
+
 function fallbackCard() {
   return frame("Covers no Lee Mujin Service", "", [row({ flex: 1, justifyContent: "center" }, title("Central do Tohr", 64))]);
 }
@@ -299,6 +324,7 @@ export default async function handler(req) {
     else if (type === "episode") node = await buildEpisode(origin, safeDecode(url.searchParams.get("id") || ""), episodes);
     else if (type === "song") node = await buildSong(origin, safeDecode(url.searchParams.get("key") || ""), episodes);
     else if (type === "live") node = await buildLive(origin, safeDecode(url.searchParams.get("date") || ""), episodes);
+    else if (type === "year") node = await buildYear(origin, String(url.searchParams.get("year") || ""), episodes);
     else node = fallbackCard();
   } catch {
     node = fallbackCard();

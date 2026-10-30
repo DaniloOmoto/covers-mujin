@@ -12,6 +12,8 @@ function vaPageview(v) {
 }
 function switchView(v) {
   vaPageview(v);
+  // a share window belongs to the page it was opened on
+  closeShareCard(); agImgClose();
   const tabFor = v === "artista" ? "ranking" : v === "convidado" ? "episodios" : v;
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.view === tabFor));
   for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== "v-" + v;
@@ -165,10 +167,11 @@ function routeFromLocation() {
   // Turn them into the hash routes the app uses everywhere, so the address goes back to "/" and
   // relative files, tabs and reloads keep working.
   const p = location.pathname.replace(/\/+$/, "");
-  const m = p.match(/^\/(artista|episodio|musica|live)\/(.+)$/);
+  const m = p.match(/^\/(artista|episodio|musica|live|retrospectiva)\/(.+)$/);
   if (m) {
     let v = m[2]; try { v = decodeURIComponent(v); } catch (e) {}
-    const hash = m[1] === "musica" || m[1] === "live" ? "ranking" : m[1] + "/" + encodeURIComponent(v);
+    const hash = m[1] === "musica" || m[1] === "live" || m[1] === "retrospectiva" ? "ranking" : m[1] + "/" + encodeURIComponent(v);
+    if (m[1] === "retrospectiva" && /^\d{4}$/.test(v)) setTimeout(() => openShareCard(shareTarget({ dataset: { share: "year", year: v } })), 0);
     if (m[1] === "musica") state.kind = "songs";
     try { history.replaceState(null, "", "/#" + hash); } catch (e) {}
   }
@@ -196,5 +199,7 @@ renderAuth();
 render();
 loadEpisodes();
 loadGroups();
+loadAgenda();
+checkLive();
 try { if (window.Sentry) window.Sentry.setUser({ id: state.canEdit ? "editor" : "viewer" }); } catch (e) {}
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !state.editing && !state.importing) { loadEpisodes(); if (!state.gEdit) loadGroups(); } });

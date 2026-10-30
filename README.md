@@ -22,7 +22,7 @@ vercel.json         backup diário e endereços de compartilhamento
 | `js/rules.js` | Regras usadas pelo site e pelos testes: ordem dos episódios, títulos parecidos, semelhanças entre convidados, gerações |
 | `data/seed.json` | Os 83 episódios já contados, para carregar no primeiro acesso |
 | `data/seed-groups.json` | Lista sugerida de 48 grupos de K-pop e seus integrantes |
-| `assets/img/` | `tohr.jpg` (ícone da aba e logo), `cinefy.png`, `twitch.png`, `apple-touch-icon.png` |
+| `assets/img/` | `tohr.jpg` (ícone da aba e logo), `cinefy.png`, `twitch.png`, `incentive.png`, `apple-touch-icon.png` |
 | `api/_lib.js` | Conexão com o Redis, senha e validação |
 | `api/_backup.js` | Grava os backups no Vercel Blob e mantém os 30 mais recentes |
 | `api/_sentry.js` | Envio de erros do servidor ao Sentry (opcional) |
@@ -34,8 +34,9 @@ vercel.json         backup diário e endereços de compartilhamento
 | `api/backup.js` | Lista, cria e restaura backups (com senha) |
 | `api/cron-backup.js` | Backup diário automático, chamado pela Vercel |
 | `api/config.js` | Configuração pública do site (DSN do Sentry) |
-| `api/meta.js` | Prévia dos links compartilhados (`/artista/…`, `/episodio/…`, `/musica/…`, `/live/…`) |
+| `api/meta.js` | Prévia dos links compartilhados (`/artista/…`, `/episodio/…`, `/musica/…`, `/live/…`, `/retrospectiva/…`) |
 | `api/og.js` | Imagem dos cards para compartilhar |
+| `api/_year.js` | Números da retrospectiva do ano (usado pelo card e pela prévia do link) |
 | `tests/` | Testes automáticos (`npm test`) |
 | `vercel.json` | Agenda o backup diário (09:00 UTC = 06:00 em Brasília) e os endereços de compartilhamento |
 
@@ -74,12 +75,17 @@ Não há etapa de build: o `index.html` carrega os arquivos de `css/` e `js/` di
 | `monitoring.js` | Sentry e Vercel Web Analytics |
 | `spreadsheet.js` | Leitura da planilha (SheetJS) |
 | `core.js` | Utilitários (`$`, `esc`, `toast`...), `state`, acesso às APIs, login, dados derivados (contagens) |
+| `share.js` | Ajudantes de compartilhar: copiar imagem, janelinha do X/Telegram, baixar arquivo |
+| `panels.js` | Minimizar/expandir quadros e cards de episódio (Compacto) |
+| `favorites.js` | Episódios favoritos (estrela e filtro Favoritos) |
 | `render.js` | `render()`, ranking (filtros, períodos, paginação) e lista de episódios |
 | `form.js` | Formulário de episódio |
 | `import.js` | Importar planilha |
 | `artwork.js` | Fotos e capas (Deezer / iTunes) e prévias de áudio |
 | `backup-export.js` | Backups, exportar planilha, tema claro/escuro |
-| `groups.js` | Grupos de K-pop, busca de integrantes no Wikidata, grupos automáticos |
+| `wikidata.js` | Busca de grupos e integrantes no Wikidata |
+| `groups.js` | Aba Grupos: quem já foi ao programa, formulário do grupo, busca automática de integrantes |
+| `groups-auto.js` | Grupos criados sozinhos a partir do nome do convidado |
 | `artist.js` | Página do artista e nomes duplicados |
 | `conexoes.js` | Linha do tempo do artista e aba Conexões |
 | `episode-songs.js` | Músicas do artista no formulário, títulos parecidos, foto do grupo |
@@ -91,7 +97,10 @@ Não há etapa de build: o `index.html` carrega os arquivos de `css/` e `js/` di
 | `marathon.js` | Guia de maratona e grupo x grupo |
 | `ui-extras.js` | Menu dos convidados, juntar músicas, card do artista, "voltar ao topo", compartilhar |
 | `guest.js` | Novo episódio (rascunho), página do convidado, revisão de dados |
-| `agenda.js` | Agenda da live, Reacts do Incentive, PDF, imagem e compartilhamento |
+| `agenda.js` | Agenda da live: calendário da semana, editor, status da live, eventos da aba |
+| `agenda-reacts.js` | Reacts do Incentive (cards com pôster e andamento) |
+| `agenda-export.js` | PDF, imagem da semana e compartilhar (X, Telegram) |
+| `search.js` | Busca global (Ctrl+K) |
 | `main.js` | Navegação entre abas, rotas, eventos gerais e início do app |
 
 Para adicionar um arquivo novo, crie em `js/` e inclua um `<script src="/js/...">` no `index.html` antes do `main.js`.
@@ -118,6 +127,8 @@ A aba **Agenda** substitui a planilha "Calendário Live do Tohr". O site abre ne
 
 - **Ao vivo agora / Próxima live:** "Ao vivo agora" (e o dia em vermelho) segue o status real do canal na Twitch, o mesmo da bolinha do menu lateral; no horário previsto com o canal offline aparece "Horário da live", sem vermelho. A próxima live é calculada sempre no horário de Brasília, seja qual for o fuso de quem abre. Uma live que termina "00h" acaba à meia-noite do dia seguinte. Tem o botão **Assistir na Twitch**.
 - **A semana:** um quadro por dia, com horário e conteúdos. O dia de hoje fica destacado, os que já passaram ficam apagados e o dia com live em andamento fica em vermelho. Linhas que começam com `Gameplay:`, `Anime:`, `K-Drama:`, `Filme:`, `Série:` ou `*publi` ganham ícone, e animes, doramas e filmes que estão na lista de conteúdos mostram o episódio em que parou. "Lee Mujin Service" leva à aba Episódios.
+- **Histórico dos Reacts:** cada conteúdo guarda quando começou, quando terminou e quando o andamento mudou pela última vez. O card mostra "Visto por último ontem" ("Jogado por último…" nos jogos) ou "Terminou em 30/10". O botão **Histórico** abre um gráfico de episódios vistos por mês (últimos 12 meses; passe o mouse para ver quais), a lista do que está em andamento e dos finalizados com a duração. As datas são registradas sozinhas ao salvar (+1 ep., Finalizado, Editar). Conteúdos de antes disso ganham data quando o andamento muda, ou à mão nos campos "Começou em" e "Terminou em" do formulário.
+- **Avisar quando começar:** botão com sino no aviso do topo da Agenda. Depois de permitir as notificações, o navegador avisa quando a live começar (o site confere a cada 2 minutos). Funciona com o site aberto, mesmo em outra aba; fica salvo só naquele navegador. Clique de novo para desligar.
 - **Exportar imagem:** gera um PNG com a mesma folha do PDF (semana, reacts em andamento e links). No computador abre uma janelinha com a prévia e a imagem **já copiada**: em **Postar no X** ou **Enviar no Telegram** a janela do post abre com a legenda pronta e é só colar a imagem com Ctrl+V (⌘+V no Mac). Nenhum site consegue anexar a imagem sozinho no post de outro site, então esse Ctrl+V é o único passo manual. Também há **Copiar imagem** e **Baixar imagem**. Se o navegador não deixar copiar na hora, a imagem é copiada ao clicar num dos botões. No celular abre a tela de compartilhar (WhatsApp, X, Telegram, Instagram, Salvar imagem). A biblioteca que desenha a imagem (html2canvas) só é carregada quando você clica.
 - **Compartilhar o dia:** o ícone de compartilhar em cada dia com live abre **Postar no X**, **Enviar no Telegram** e **Copiar texto**, com o texto "LIVE ON 🔴", os conteúdos do dia (um por linha) e twitch.tv/tohr. No X a lista é cortada se passar de 280 caracteres. No computador, o X e o Telegram abrem numa janela pequena por cima do site, já com a mensagem escrita (é só clicar em Postar/Enviar); no celular abrem numa aba nova ou no aplicativo. Se o navegador bloquear a janela, aparece um aviso com o botão **Abrir no X** (ou Telegram), que abre a mensagem pronta numa aba; para não ver mais o aviso, permita pop-ups do site no ícone de bloqueio da barra de endereço.
 - **Exportar PDF:** monta uma folha A4 deitada com a semana, os reacts em andamento e os links, e abre a janela de impressão do navegador. Escolha "Salvar como PDF" (no celular: Compartilhar → Imprimir → Salvar PDF). O arquivo já vem com o nome "Lives do Tohr 26-10 a 01-11".
@@ -145,7 +156,7 @@ Abra um artista no ranking e clique em **Abrir a página de…** (ou clique no n
 - quem cantou o artista, por convidado ou por grupo.
 
 
-**Gerar card:** na página do artista, o botão **Gerar card** mostra a imagem de compartilhamento (1200×630): foto, nome, covers, episódios e posição no ranking, as três músicas mais cantadas e quem cantou. O botão vira **Fechar card**, e o × ou a tecla Esc também fecham. Dá para **baixar a imagem**, **compartilhar** (no celular, manda a imagem direto para o app) ou **copiar o link** `covers-mujin.vercel.app/artista/Nome`, que mostra o card como prévia no WhatsApp, Discord e X. A imagem vem de `/api/og`, que roda no Edge da Vercel com `@vercel/og` **1.0.1** (fixo de propósito: as versões 1.0.2 e 1.0.3 importam módulos do Node e quebram no Edge com `FUNCTION_INVOCATION_FAILED`).
+**Gerar card:** na página do artista, o botão **Gerar card** mostra a imagem de compartilhamento (1200×630): foto, nome, covers, episódios e posição no ranking, as três músicas mais cantadas e quem cantou. O botão vira **Fechar card**, e o × ou a tecla Esc também fecham. Dá para **baixar a imagem**, **compartilhar** (no celular, manda a imagem direto para o app) ou **copiar o link** `covers-mujin.vercel.app/artista/Nome`, que mostra o card como prévia no WhatsApp, Discord e X. A imagem vem de `/api/og`, que roda no Edge da Vercel com `@vercel/og` **1.0.1** (fixo de propósito: as versões 1.0.2 e 1.0.3 importam módulos do Node e quebram no Edge com `FUNCTION_INVOCATION_FAILED`). No computador, **Gerar card** abre a mesma janelinha dos outros cards, com a imagem já copiada e os botões **Postar no X** e **Enviar no Telegram**.
 ## Conexões (quem canta quem)
 
 A aba **Conexões** cruza convidados e artistas. Por padrão cada convidado conta separado, como foi ao programa: "IVE Liz & ILLIT Wonhee" são dois convidados, e o mesmo integrante escrito de dois jeitos continua sendo um só. O botão **Por grupo** junta os integrantes de um grupo cadastrado (IVE Rei e IVE Liz viram IVE). A escolha fica salva e vale também para "Quem cantou" na página do artista.
@@ -195,6 +206,24 @@ Se um título novo parecer um erro de digitação de uma música já cadastrada 
 Se a música ainda não foi cantada no programa, a lista também mostra o **título oficial** da faixa (♫), buscado no Deezer (e no iTunes, se precisar) só entre as músicas daquele artista. Isso evita erros de digitação. A busca começa sozinha quando você para de digitar e fica guardada por alguns dias.
 
 Para mudar a ordem das músicas, use **↑** e **↓** na linha (ou Alt+↑ / Alt+↓ com o cursor na linha). Os feats vão junto com a música.
+
+## Retrospectiva do ano
+
+No Ranking, ao lado de "Card da live", o botão **Retrospectiva 2026** abre um card para compartilhar com o que foi assistido **nas lives daquele ano** (pela data da live, não do vídeo): episódios, músicas e artistas diferentes, o **artista mais cantado**, o **convidado com mais músicas** e a **música mais repetida** (só aparece quando alguma música foi cantada mais de uma vez). Na janelinha dá para trocar o ano. O link `covers-mujin.vercel.app/retrospectiva/2026` mostra o card como prévia e, ao abrir, já mostra a janelinha. O cálculo fica em `api/_year.js` (com testes em `tests/year.test.mjs`).
+
+## Busca em todo o site
+
+O botão **Buscar** no topo (ou **Ctrl+K**, **⌘K** no Mac, ou a tecla **/**) abre uma busca que encontra **artistas, músicas, convidados e episódios** de qualquer aba. Use ↑ ↓ e Enter, ou clique. O artista abre a página dele; a música abre o ranking de músicas com a linha dela aberta; o convidado abre a página do convidado; o episódio rola até o card dele.
+
+## Minimizar quadros, modo compacto e Spotify
+
+- Todo quadro com título (Links da live, Reacts, Linha do tempo, Quem cantou, Conexões…) tem uma **seta** para minimizar ou expandir; clicar no título de um quadro minimizado também abre. A escolha fica salva neste navegador.
+- Na aba Episódios, cada card tem a mesma seta para esconder as músicas, e o botão **Compacto** esconde as de todos (dá para abrir um por um).
+- O **nome de cada música** no card do episódio abre a busca dela no **Spotify** (título + artista original).
+
+## Episódios favoritos
+
+Cada episódio tem uma **estrela** no canto: toque para favoritar. O botão **Favoritos**, ao lado da busca na aba Episódios, mostra só os favoritos (com a quantidade) e combina com a busca e a ordenação. Os favoritos ficam salvos **só neste navegador** (não precisam de senha e cada pessoa tem os seus).
 
 ## Guia de maratona e convidados
 
@@ -337,7 +366,7 @@ Sem as variáveis do Redis, a API usa um armazenamento em memória que se perde 
 
 ## Cards para compartilhar, página do convidado e revisão
 
-- **Cards**: além do artista, há cards de **episódio** (foto do convidado, número, data e as músicas com seus artistas), de **música** (capa, artista, quantas vezes foi cantada e por quem) e da **live** ("Resumo da live": episódios assistidos naquele dia, total de músicas, artistas novos e quem subiu no ranking, dando preferência a quem subiu perto do topo). Botões: **▣ Card** em cada episódio, **Gerar card** no detalhe de uma música do ranking e **Card da live** ao lado do aviso “+/− mostra a variação…”. A janelinha mostra a prévia e tem **Baixar imagem**, **Compartilhar** e **Copiar link**; fecha no ×, no Esc ou clicando fora. Os links `/episodio/…`, `/musica/…` e `/live/AAAA-MM-DD` mostram o card como prévia.
+- **Cards**: além do artista, há cards de **episódio** (foto do convidado, número, data e as músicas com seus artistas), de **música** (capa, artista, quantas vezes foi cantada e por quem) e da **live** ("Resumo da live": episódios assistidos naquele dia, total de músicas, artistas novos e quem subiu no ranking, dando preferência a quem subiu perto do topo). Botões: **▣ Card** em cada episódio, **Gerar card** no detalhe de uma música do ranking e **Card da live** ao lado do aviso “+/− mostra a variação…”. No computador, a janelinha mostra a prévia com o card **já copiado**: **Postar no X** ou **Enviar no Telegram** abre o post com o título e o link, e é só colar a imagem com Ctrl+V (⌘+V no Mac); também há **Copiar imagem**, **Baixar imagem** e **Copiar link**. No celular os botões são **Baixar imagem**, **Compartilhar** e **Copiar link**. A janelinha fecha no ×, no Esc ou clicando fora. Os links `/episodio/…`, `/musica/…` e `/live/AAAA-MM-DD` mostram o card como prévia.
 - **Novo episódio**: o número já vem preenchido com o próximo episódio a assistir do Guia de maratona (pulando recaps marcados). Abaixo das músicas aparecem artistas para tocar: os que o grupo do convidado já cantou e os mais cantados; o toque preenche o artista da linha em que você está (ou da primeira vazia) e leva o cursor para a música. “usar hoje” coloca a data de hoje na live. O episódio que você está cadastrando fica guardado no navegador: se a página recarregar, ao clicar em “+ Novo episódio” ele volta como estava (“Começar do zero” descarta). Salvar ou Cancelar apaga o rascunho. O feat continua pelo botão “+ feat” de cada música.
 - **Página do convidado** (`#convidado/…`): clique no nome de um convidado num episódio e escolha **Página de …**. Mostra o que cantou em cada episódio, o artista favorito, % de internacionais, **com quem se parece** (♪ = a mesma música em outro episódio) e a **comunidade** dele no mapa de convidados, com atalhos para o mapa e o Explorador.
 - **Revisão dos dados** (aba Planilha, com a senha): lista num lugar só episódios sem data do vídeo ou da live, sem número, com número repetido, sem convidado ou sem músicas; músicas sem título; títulos que podem ser a mesma música (coreano de um lado e a tradução do outro); nomes de artista e títulos parecidos; grupos sem ano de estreia ou com lista incompleta; e nomes que começam vários convidados sem grupo cadastrado (por exemplo “The Boyz”, “Oh My Girl”).

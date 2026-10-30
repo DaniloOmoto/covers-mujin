@@ -50,10 +50,10 @@ async function loadAgenda() {
   state.agLoaded = true;
   if (!$("#v-agenda").hidden) renderAgenda();
 }
-loadAgenda();
 const agData = () => state.agenda || AG_SEED;
 async function saveAgenda(next, msg) {
   const prev = state.agenda;
+  agTrackHistory(agData(), next);
   state.agenda = next; renderAgenda();
   try { const r = await api("/api/settings", { method: "PUT", body: JSON.stringify({ agenda: next }) }); state.agenda = r.agenda; if (msg) toast(msg); renderAgenda(); return true; }
   catch (e) { state.agenda = prev; renderAgenda(); toast(e.status === 401 ? "Entre com a senha para editar a agenda." : "Não foi possível salvar: " + errMsg(e)); return false; }
@@ -133,9 +133,9 @@ function renderAgenda() {
   // "ao vivo" follows the real channel status (the same red dot as the sidebar), not the schedule
   const isLive = state.twLive === true;
   if (isLive) banner = `<div class="ag-banner live"><span class="ag-live-dot" aria-hidden="true"></span><b>Ao vivo agora</b><span>${st && st.live ? `${AG_DAYS[a.week.indexOf(st.day)]} · até ${hLabel(st.until)}` : "fora do horário da agenda"}</span>${agTwitch(a)}</div>`;
-  else if (st && st.live) banner = `<div class="ag-banner"><span class="live-dot" data-live="${state.twLive === false ? "0" : ""}" aria-hidden="true"></span><b>Horário da live</b><span>${AG_DAYS[a.week.indexOf(st.day)]} · até ${hLabel(st.until)}${state.twLive === false ? " · o canal ainda está offline" : ""}</span>${agTwitch(a)}</div>`;
-  else if (st) banner = `<div class="ag-banner"><b>Próxima live</b><span>${AG_DAYS[a.week.indexOf(st.day)]}, ${fmt(st.day.date)} às ${hLabel(st.day.start)} · ${inLabel(st.in)}</span>${agTwitch(a)}</div>`;
-  else banner = `<div class="ag-banner off"><b>${current ? "Sem mais lives nesta semana" : now.date > last ? "A agenda desta semana já passou" : "Agenda da próxima semana"}</b><span>${now.date > last ? "A agenda nova ainda não foi publicada." : ""}</span>${agTwitch(a)}</div>`;
+  else if (st && st.live) banner = `<div class="ag-banner"><span class="live-dot" data-live="${state.twLive === false ? "0" : ""}" aria-hidden="true"></span><b>Horário da live</b><span>${AG_DAYS[a.week.indexOf(st.day)]} · até ${hLabel(st.until)}${state.twLive === false ? " · o canal ainda está offline" : ""}</span>${agAlertBtn()}${agTwitch(a)}</div>`;
+  else if (st) banner = `<div class="ag-banner"><b>Próxima live</b><span>${AG_DAYS[a.week.indexOf(st.day)]}, ${fmt(st.day.date)} às ${hLabel(st.day.start)} · ${inLabel(st.in)}</span>${agAlertBtn()}${agTwitch(a)}</div>`;
+  else banner = `<div class="ag-banner off"><b>${current ? "Sem mais lives nesta semana" : now.date > last ? "A agenda desta semana já passou" : "Agenda da próxima semana"}</b><span>${now.date > last ? "A agenda nova ainda não foi publicada." : ""}</span>${agAlertBtn()}${agTwitch(a)}</div>`;
   const days = a.week.map((d, i) => {
     const past = d.date < now.date, today = d.date === now.date, live = isLive && (st && st.live ? st.day === d : today);
     return `<article class="ag-day${d.off ? " off" : ""}${past ? " past" : ""}${today ? " today" : ""}${live ? " live" : ""}" aria-label="${AG_DAYS[i]}, ${fmt(d.date)}">
@@ -155,118 +155,30 @@ function renderAgenda() {
     <div class="ag-week">${days}</div>
     <section class="panel ag-contents">${agContentsHtml(a)}</section>
     <section class="panel ag-links"><div class="panel-head"><h2>Links da live e canais oficiais</h2>${state.canEdit ? `<button class="btn sm ghost" type="button" data-ag="edit-links">Editar links</button>` : ""}</div>
-      <ul class="ag-linklist">${a.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${agLinkIcon(l.url)}<span><b>${esc(l.label)}</b><small>${esc(l.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""))}</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>`).join("")}</ul>
+      <ul class="ag-linklist">${a.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.label)}">${agLinkIcon(l.url)}<span><b>${esc(l.label)}</b><small>${esc(l.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""))}</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>`).join("")}</ul>
       ${!state.agenda && state.canEdit ? `<p class="hint">Estes dados vieram da planilha. Ao salvar qualquer mudança, a agenda passa a ficar guardada no site.</p>` : ""}
     </section>`;
 }
 const agTwitch = (a) => { const t = a.links.find((l) => /twitch\.tv/i.test(l.url)); return t ? `<a class="btn sm ag-watch" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">Assistir na Twitch</a>` : ""; };
+// brand logos of the official links (paths from Simple Icons, CC0); Cinefy and Incentive use their own images
+const AG_LOGOS = {
+  tw: "M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z",
+  yt: "M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z",
+  ig: "M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077",
+  tt: "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z",
+  tg: "M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z",
+  x: "M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z",
+};
 function agLinkIcon(url) {
   const u = url.toLowerCase();
-  const k = /twitch/.test(u) ? "tw" : /youtube|youtu\.be/.test(u) ? "yt" : /instagram/.test(u) ? "ig" : /tiktok/.test(u) ? "tt" : /t\.me|telegram/.test(u) ? "tg" : /x\.com|twitter/.test(u) ? "x" : "web";
-  const txt = { tw: "TW", yt: "YT", ig: "IG", tt: "TT", tg: "TG", x: "X", web: "↗" }[k];
-  return `<span class="ag-li ag-li-${k}" aria-hidden="true">${txt}</span>`;
+  const k = /twitch/.test(u) ? "tw" : /youtube|youtu\.be/.test(u) ? "yt" : /instagram/.test(u) ? "ig" : /tiktok/.test(u) ? "tt" : /t\.me|telegram/.test(u) ? "tg" : /x\.com|twitter/.test(u) ? "x" : /cinefy/.test(u) ? "cf" : /incentive/.test(u) ? "inc" : "web";
+  const inner = AG_LOGOS[k] ? `<svg viewBox="0 0 24 24"><path d="${AG_LOGOS[k]}"/></svg>`
+    : k === "cf" ? `<img src="/assets/img/cinefy.png" alt="" width="30" height="30">`
+    : k === "inc" ? `<img src="/assets/img/incentive.png" alt="" width="12" height="20">`
+    : `<svg viewBox="0 0 24 24" class="ag-li-web-ic"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>`;
+  return `<span class="ag-li ag-li-${k}" aria-hidden="true">${inner}</span>`;
 }
-// ---------- Reacts do Incentive: poster cards ----------
-state.agPosters = state.agPosters || {};
-const agBadImg = new Set();
-const agPKey = (c) => normText(c.type) + "|" + normText(c.name);
-function agPoster(c) { return c.img ? { url: c.img, alt: "", total: 0, link: "" } : state.agPosters[agPKey(c)] || null; }
-const agNum = (s) => { const m = String(s || "").match(/(\d+)(?!.*\d)/); return m ? Number(m[1]) : 0; };
-let agPosterQueue = [], agPosterBusy = 0, agPosterT;
-function agWantPosters(list) {
-  for (const c of list) {
-    const k = agPKey(c);
-    if (c.img || k in state.agPosters) continue;
-    state.agPosters[k] = undefined; agPosterQueue.push(c);
-  }
-  agPump();
-}
-function agPump() {
-  while (agPosterBusy < 4 && agPosterQueue.length) {
-    const c = agPosterQueue.shift(), k = agPKey(c); agPosterBusy++;
-    fetch("/api/artwork?" + new URLSearchParams({ poster: "1", kind: c.type, name: c.name }))
-      .then((r) => (r.ok ? r.json() : r.status === 503 ? Promise.reject(new Error("rate")) : { url: null }))
-      .then((j) => { state.agPosters[k] = j && j.url ? j : null; })
-      .catch(() => { delete state.agPosters[k]; }) // try again next time the tab is opened
-      .finally(() => { agPosterBusy--; agPump(); clearTimeout(agPosterT); agPosterT = setTimeout(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdit) agRefreshCards(); }, 150); });
-  }
-}
-// swap only the card grid, so a form being filled in is not lost
-function agRefreshCards() { const g = $("#ag-cards"); if (!g) return; const a = agData(); g.outerHTML = agCardsHtml(a, agFiltered(a)); }
-const agFiltered = (a) => {
-  const order = { watching: 0, paused: 1, todo: 2, done: 3 };
-  return a.contents.filter((c) => (state.agFilter === "all" || c.status === state.agFilter) && (!state.agType || c.type === state.agType))
-    .slice().sort((x, y) => (state.agFilter === "all" ? order[x.status] - order[y.status] : 0));
-};
-function agTypeCls(type) {
-  const t = normText(type);
-  return /anime/.test(t) ? "anime" : /drama|dorama|serie/.test(t) ? "drama" : /filme|movie/.test(t) ? "movie" : /jogo|game/.test(t) ? "game" : /reality/.test(t) ? "reality" : /outro/.test(t) ? "other" : "show";
-}
-// "45%" -> 45; anything else -> null
-const agPct = (s) => { const m = String(s || "").match(/^\s*(\d{1,3})(?:[.,]\d+)?\s*%\s*$/); return m ? Math.min(100, Number(m[1])) : null; };
-const agIsGame = (type) => agTypeCls(type) === "game";
-function agCardsHtml(a, list) {
-  const label = Object.fromEntries(AG_STATUS);
-  if (!list.length) return `<p class="hint" id="ag-cards">Nada aqui.</p>`;
-  return `<ul class="ag-cards" id="ag-cards">${list.map((c) => {
-    const p = agPoster(c), it = { cls: agTypeCls(c.type) }, n = agNum(c.progress), total = c.total || (p && p.total) || 0;
-    const pc = agPct(c.progress), showTotal = pc === null && total > 1 && /ep|cap/i.test(c.progress || "ep");
-    const pct = pc !== null ? pc : showTotal && n ? Math.min(100, Math.round((n / total) * 100)) : c.status === "done" ? 100 : 0;
-    const bad = agBadImg, src = p && p.url && !bad.has(p.url) ? p.url : p && p.alt && !bad.has(p.alt) ? p.alt : "";
-    const img = src
-      ? `<img class="ag-img${src === (p && p.alt) ? " wide" : ""}" src="${esc(src)}"${src === p.url && p.alt && !bad.has(p.alt) ? ` data-alt="${esc(p.alt)}"` : ""} alt="" loading="lazy" referrerpolicy="no-referrer">`
-      : "";
-    const ph = `<span class="ag-ph" aria-hidden="true">${agIcon(it.cls)}<b>${esc(c.name)}</b></span>`;
-    const poster = `${ph}${img}<span class="ag-badge">${esc(c.type)}</span><span class="ag-st st-${c.status}">${esc(c.status === "watching" ? (it.cls === "game" ? "Jogando" : "Vendo") : label[c.status] || "")}</span>`;
-    const head = p && p.link ? `<a class="ag-poster" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer" title="Abrir ficha de ${esc(c.name)}">${poster}</a>` : `<div class="ag-poster">${poster}</div>`;
-    const prog = c.status === "done" ? "Finalizado" : pc !== null ? `${pc}% <small>concluído</small>` : c.progress && c.progress !== "-" ? esc(c.progress) + (showTotal ? ` <small>de ${total}</small>` : "") : c.status === "todo" ? "Ainda não começou" : "—";
-    return `<li class="ag-card k-${it.cls}" data-id="${esc(c.id)}">${head}
-      <div class="ag-cbody"><b class="ag-ctitle">${esc(c.name)}</b>
-        <div class="ag-cprog"><span>${prog}</span>${pct ? `<span class="ag-bar" role="img" aria-label="${pct}% visto"><i style="width:${pct}%"></i></span>` : ""}</div>
-        ${state.canEdit ? `<div class="ag-cacts">${c.status === "watching" && pc !== null ? (pc < 100 ? `<button class="btn sm" type="button" data-ag="plus-pct" data-id="${esc(c.id)}" title="Avançar 5%">+5%</button>` : "") : c.status === "watching" && n ? `<button class="btn sm" type="button" data-ag="plus" data-id="${esc(c.id)}" title="Avançar um episódio">+1 ep.</button>` : ""}${c.status !== "done" ? `<button class="btn sm ghost ag-done-btn" type="button" data-ag="c-done" data-id="${esc(c.id)}" title="Marcar como finalizado"><span aria-hidden="true">✓</span> Finalizado</button>` : `<button class="btn sm ghost ag-done-btn" type="button" data-ag="c-reopen" data-id="${esc(c.id)}" title="Voltar para Vendo/jogando"><span aria-hidden="true">↺</span> Reabrir</button>`}<button class="btn sm ghost ag-edit-btn" type="button" data-ag="c-edit" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.name)}"><span aria-hidden="true">✎</span> Editar</button></div>` : ""}
-      </div></li>`;
-  }).join("")}</ul>`;
-}
-function agContentsHtml(a) {
-  const types = [...new Set(a.contents.map((c) => c.type))].sort(byName);
-  const count = (s) => a.contents.filter((c) => (s === "all" || c.status === s) && (!state.agType || c.type === state.agType)).length;
-  const list = agFiltered(a);
-  agWantPosters(list);
-  return `<div class="panel-head"><div><h2>Reacts do Incentive</h2><p class="hint">O que está sendo visto nas lives e onde parou</p></div><span class="spacer"></span>${state.canEdit ? `<button class="btn sm" type="button" data-ag="c-new">+ Adicionar</button>` : ""}<span class="pill">${a.contents.length}</span></div>
-    <div class="ag-filters"><div class="seg ag-seg" role="group" aria-label="Andamento">${[...AG_STATUS, ["all", "Todos"]].map(([v, l]) => `<button type="button" data-ag="filter" data-v="${v}" aria-pressed="${state.agFilter === v}">${l} <small>${count(v)}</small></button>`).join("")}</div>
-    <div class="chips ag-types">${["", ...types].map((t) => `<button class="u-chip${state.agType === t ? " on" : ""}" type="button" data-ag="type" data-v="${esc(t)}">${t ? esc(t) : "Todos os tipos"}</button>`).join("")}</div></div>
-    ${state.agCEdit ? agContentFormHtml(a) : ""}
-    ${agCardsHtml(a, list)}`;
-}
-// poster that doesn't load: try the wide image, then fall back to the placeholder
-document.addEventListener("error", (ev) => {
-  const im = ev.target; if (!im || !im.classList || !im.classList.contains("ag-img")) return;
-  agBadImg.add(im.getAttribute("src")); // don't ask for a broken image again on the next refresh
-  if (im.dataset.alt && !agBadImg.has(im.dataset.alt)) { const alt = im.dataset.alt; delete im.dataset.alt; im.src = alt; im.classList.add("wide"); return; }
-  im.remove();
-}, true);
-function agContentFormHtml(a) {
-  const c = state.agCEdit === "new" ? { id: "", type: state.agType || "Anime", name: "", status: "watching", progress: "" } : a.contents.find((x) => x.id === state.agCEdit);
-  if (!c) return "";
-  // fixed list, plus any older type already in use so editing it doesn't change it
-  const base = ["Anime", "K-drama", "Série", "Reality", "Filme", "Jogo", "Outro"];
-  const types = [...base, ...[...new Set(a.contents.map((x) => x.type))].filter((x) => !base.some((b) => normText(b) === normText(x)))];
-  return `<form class="ag-cform${agIsGame(c.type) ? " is-game" : ""}" id="ag-cform">
-    <h3>${c.id ? "Editar conteúdo" : "Novo conteúdo"}</h3>
-    <div class="ag-cgrid">
-      <label class="field">Tipo<select id="agc-type" required>${types.map((t) => `<option value="${esc(t)}"${normText(t) === normText(c.type) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
-      <label class="field ag-cname">Nome<input type="text" id="agc-name" value="${esc(c.name)}" required placeholder="Hunter x Hunter (2011)"></label>
-      <label class="field">Andamento<select id="agc-status">${AG_STATUS.map(([v, l]) => `<option value="${v}"${c.status === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
-      <label class="field ag-f-ep">Último ep./cap. visto<input type="text" id="agc-prog" value="${esc(agPct(c.progress) === null ? c.progress : "")}" placeholder="Ep. 12"></label>
-      <label class="field ag-f-pct"><span>Progresso <small>(% do jogo)</small></span><span class="ag-pct-in"><input type="number" id="agc-pct" min="0" max="100" step="1" inputmode="numeric" value="${agPct(c.progress) ?? ""}" placeholder="0"><span>%</span></span></label>
-      <label class="field ag-f-total"><span>Total de episódios <small>(opcional)</small></span><input type="number" id="agc-total" min="1" max="9999" inputmode="numeric" value="${c.total || ""}" placeholder="${(agPoster(c) || {}).total || "automático"}"></label>
-      <label class="field ag-cname"><span>Imagem <small>(link, opcional)</small></span><input type="url" id="agc-img" value="${esc(c.img || "")}" placeholder="Deixe vazio para buscar sozinho"></label>
-    </div>
-    <div class="form-foot"><span class="err" id="agc-err" role="alert"></span><div class="right">
-      ${c.id ? `<button class="btn sm ghost danger" type="button" data-ag="c-del" data-id="${esc(c.id)}">${state.agDelArm === c.id ? "Toque de novo para excluir" : "Excluir"}</button>` : ""}
-      <button class="btn sm" type="button" data-ag="c-cancel">Cancelar</button><button class="btn sm primary" type="submit">Salvar</button></div></div>
-  </form>`;
-}
+
 // ---------- week editor ----------
 function agEditHtml() {
   const e = state.agEdit;
@@ -339,293 +251,12 @@ function agReadWeek() {
 }
 const agClone = (x) => JSON.parse(JSON.stringify(x));
 
-// ---------- PDF: a one-page sheet of the week, printed with the browser ("Salvar como PDF") ----------
-function agPrintHtml(a) {
-  const fmt = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
-  const days = a.week.map((d, i) => `<div class="agp-day${d.off ? " off" : ""}">
-      <div class="agp-dh"><b>${AG_DAYS[i]}</b><span>${fmt(d.date)}</span></div>
-      <div class="agp-time">${esc(durLabel(d))}</div>
-      ${d.off ? "" : `<ul>${d.items.map((x) => { const it = agItem(x); return `<li class="k-${it.cls}">${it.label ? `<small>${esc(it.label)}</small>` : ""}<span>${esc(it.name)}${it.ep ? ` <em>Ep. ${esc(it.ep)}</em>` : ""}</span></li>`; }).join("")}</ul>`}
-    </div>`).join("");
-  const watching = a.contents.filter((c) => c.status === "watching");
-  const links = a.links.map((l) => `<span><b>${esc(l.label)}</b> ${esc(l.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""))}</span>`).join("");
-  return `<div class="agp-head"><div><h1>Calendário de lives da semana</h1><p>${fmt(a.week[0].date)} a ${fmt(a.week[6].date)} · horários de Brasília</p></div><img src="/assets/img/tohr.jpg" alt="" width="44" height="44"></div>
-    <div class="agp-week">${days}</div>
-    ${watching.length ? `<div class="agp-sec"><h2>Reacts do Incentive em andamento</h2><div class="agp-watch">${watching.map((c) => `<span><small>${esc(c.type)}</small> ${esc(c.name)}${c.progress && c.progress !== "-" ? ` <em>${esc(c.progress)}</em>` : ""}</span>`).join("")}</div></div>` : ""}
-    ${links ? `<div class="agp-sec"><h2>Links da live e canais oficiais</h2><div class="agp-links">${links}</div></div>` : ""}`;
-}
-function agPrint(a) {
-  let box = document.getElementById("ag-print");
-  if (!box) { box = document.createElement("div"); box.id = "ag-print"; box.className = "agp-sheet"; document.body.appendChild(box); }
-  box.innerHTML = agPrintHtml(a);
-  const title = document.title, fmt = (iso) => iso.slice(8, 10) + "-" + iso.slice(5, 7);
-  document.title = `Lives do Tohr ${fmt(a.week[0].date)} a ${fmt(a.week[6].date)}`; // suggested file name
-  document.body.classList.add("ag-printing");
-  const done = () => { document.body.classList.remove("ag-printing"); document.title = title; window.removeEventListener("afterprint", done); };
-  window.addEventListener("afterprint", done);
-  const img = box.querySelector("img");
-  let went = false;
-  const go = () => { if (went) return; went = true; try { window.print(); } catch (e) { toast("Não foi possível abrir a impressão."); } setTimeout(() => { if (!window.matchMedia || !matchMedia("print").matches) done(); }, 1500); };
-  if (img && !img.complete) { img.onload = img.onerror = () => setTimeout(go, 30); setTimeout(go, 800); } else setTimeout(go, 30);
-}
-// ---------- share the day or the week on X / Telegram ----------
-const AG_SHORT = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-function agLine(x) { const it = agItem(x); return (it.label && it.label !== "Publi" ? it.label + ": " : "") + it.name + (it.ep ? ` (ep. ${it.ep})` : ""); }
-const AG_TW = "twitch.tv/tohr", AG_TW_URL = "https://www.twitch.tv/tohr";
-// the day: "LIVE ON 🔴", the contents, the Twitch link
-function agShareText(a, i, net) {
-  const d = a.week[i], items = d.items.map(agLine), head = "LIVE ON 🔴";
-  const body = (n) => [head, "", ...items.slice(0, n).map((s) => "• " + s), ...(n < items.length ? [`+ ${items.length - n} ${items.length - n === 1 ? "conteúdo" : "conteúdos"}`] : [])].join("\n");
-  let n = items.length;
-  if (net === "x") while (n > 0 && body(n).length + 2 + AG_TW.length > 280) n--; // X: 280 characters
-  return net === "tg" ? body(n) : body(n) + "\n\n" + AG_TW; // Telegram puts the link itself
-}
-const agWeekCaption = (a) => { const f = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7); return `📅 Lives do Tohr da semana (${f(a.week[0].date)} a ${f(a.week[6].date)})`; };
-let agShareFor = null;
-function agShareMenu(btn, i, img) {
-  let pop = document.getElementById("ag-share-pop");
-  if (pop && !pop.hidden && agShareFor && agShareFor.btn === btn) { agShareClose(); return; }
-  if (!pop) { pop = document.createElement("div"); pop.id = "ag-share-pop"; pop.className = "ag-share-pop"; pop.setAttribute("role", "menu"); document.body.appendChild(pop); }
-  agShareFor = { btn, i, img };
-  const a = agData(), what = i === null ? "a semana (imagem)" : AG_DAYS[i].toLowerCase();
-  const icCopy = `<span class="ag-sh-ic sh-copy" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></span>`;
-  const extra = i === null
-    ? `<button type="button" role="menuitem" data-ag="share-to" data-v="copyimg">${icCopy}Copiar imagem</button>
-       <button type="button" role="menuitem" data-ag="share-to" data-v="download"><span class="ag-sh-ic sh-copy" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span>Baixar imagem</button>
-       ${agCanShareFile(img && img.file) ? `<button type="button" role="menuitem" data-ag="share-to" data-v="native"><span class="ag-sh-ic sh-copy" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></span>Mais opções…</button>` : ""}`
-    : `<button type="button" role="menuitem" data-ag="share-to" data-v="copy">${icCopy}Copiar texto</button>`;
-  pop.innerHTML = `<p>Compartilhar ${esc(what)}</p>
-    <button type="button" role="menuitem" data-ag="share-to" data-v="x"><span class="ag-sh-ic sh-x" aria-hidden="true">𝕏</span>Postar no X</button>
-    <button type="button" role="menuitem" data-ag="share-to" data-v="tg"><span class="ag-sh-ic sh-tg" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21.5 4.3 2.9 11.5c-1 .4-1 1.6.1 1.9l4.7 1.5 1.8 5.6c.3.8 1.3 1 1.9.4l2.6-2.5 4.9 3.6c.7.5 1.7.1 1.9-.8l3.2-15.4c.2-1.1-.9-2-1.9-1.5zM9.6 14.6l-.4 3.6-1.3-4.1 9.6-6.1z"/></svg></span>Enviar no Telegram</button>
-    ${extra}${i === null ? `<small class="ag-sh-note">No X e no Telegram a imagem vai copiada: é só colar (Ctrl+V) no post.</small>` : ""}`;
-  pop.hidden = false;
-  const r = btn.getBoundingClientRect(), w = pop.offsetWidth;
-  pop.style.top = Math.round(r.bottom + window.scrollY + 6) + "px";
-  pop.style.left = Math.round(Math.max(8 + window.scrollX, Math.min(r.right + window.scrollX - w, window.scrollX + document.documentElement.clientWidth - w - 8))) + "px";
-  btn.setAttribute("aria-expanded", "true");
-  const first = pop.querySelector("button"); if (first) first.focus();
-}
-function agShareClose() {
-  const pop = document.getElementById("ag-share-pop"); if (pop) pop.hidden = true;
-  if (agShareFor && agShareFor.btn) { agShareFor.btn.setAttribute("aria-expanded", "false"); }
-  agShareFor = null;
-}
-// the browser blocked the window: offer a normal link, which a click always opens
-function agBlockedPrompt(url) {
-  let box = document.getElementById("ag-blocked");
-  if (!box) { box = document.createElement("div"); box.id = "ag-blocked"; box.className = "ag-blocked"; box.setAttribute("role", "alertdialog"); document.body.appendChild(box); }
-  const where = /t\.me/.test(url) ? "Telegram" : "X";
-  box.innerHTML = `<p><b>O navegador bloqueou a janela do ${where}.</b> Clique abaixo para abrir com a mensagem pronta. Para não ver mais isto, permita pop-ups deste site no ícone de bloqueio da barra de endereço.</p>
-    <div><a class="btn sm primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Abrir no ${where}</a><button class="btn sm" type="button" data-ag="blocked-close">Fechar</button></div>`;
-  box.hidden = false;
-  const link = box.querySelector("a"); link.addEventListener("click", () => { box.hidden = true; }); link.focus();
-}
-document.addEventListener("click", (ev) => { if (ev.target.closest && ev.target.closest('[data-ag="blocked-close"]')) { const b = document.getElementById("ag-blocked"); if (b) b.hidden = true; } });
-// computer: a small window over the site, like other share buttons; phone: a new tab (the app takes over)
-function agOpenShare(url) {
-  const plain = () => { const tab = window.open(url, "_blank"); if (tab) { try { tab.opener = null; } catch (e) {} return true; } return false; };
-  if (agTouch()) { if (!plain()) location.href = url; return; }
-  const w = 600, h = 620, left = Math.round((window.screenX || 0) + Math.max(0, (window.outerWidth - w) / 2)), top = Math.round((window.screenY || 0) + Math.max(0, (window.outerHeight - h) / 3));
-  const win = window.open(url, "agshare", `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
-  if (win) { try { win.opener = null; win.focus(); } catch (e) {} return; }
-  // ("noopener" would make window.open return null even when it works, so it isn't used here)
-  if (!plain()) agBlockedPrompt(url);
-}
-async function agShareTo(net) {
-  if (!agShareFor) return;
-  const a = agData(), { i, img, btn } = agShareFor; agShareClose();
-  const openX = (text) => agOpenShare("https://x.com/intent/tweet?" + new URLSearchParams({ text }));
-  const openTg = (text) => agOpenShare("https://t.me/share/url?" + new URLSearchParams({ url: AG_TW_URL, text }));
-  if (i !== null) { // a day: text only
-    if (net === "x") openX(agShareText(a, i, "x"));
-    else if (net === "tg") openTg(agShareText(a, i, "tg"));
-    else { try { await navigator.clipboard.writeText(agShareText(a, i, "copy")); toast("Texto copiado."); } catch (e) { toast("Não consegui copiar. Selecione e copie manualmente."); } }
-  } else if (img) { // the week: the image
-    const cap = agWeekCaption(a);
-    if (net === "native") { try { await navigator.share({ files: [img.file], text: cap + "\n\n" + AG_TW }); } catch (e) {} }
-    else if (net === "download") { agDownload(img); toast("Imagem salva."); }
-    else if (net === "copyimg") toast((await agCopyImage(img)) ? "Imagem copiada. Cole onde quiser (Ctrl+V)." : "Este navegador não deixa copiar imagens. Use Baixar imagem.");
-    else await agPostImage(net, img);
-  }
-  const blocked = document.getElementById("ag-blocked");
-  if (btn && btn.focus && !(blocked && !blocked.hidden)) btn.focus();
-}
-// X / Telegram with the week image: the image goes to the clipboard and the post window opens with the caption.
-// No site can attach a file to another site's post, so the last step is the user's Ctrl+V.
-async function agPostImage(net, img) {
-  const a = agData(), cap = agWeekCaption(a);
-  // start copying and open the window in the same click, before anything waits (or the browser blocks the window)
-  const copying = agCopyImage(img);
-  if (net === "x") agOpenShare("https://x.com/intent/tweet?" + new URLSearchParams({ text: cap + "\n\n" + AG_TW }));
-  else agOpenShare("https://t.me/share/url?" + new URLSearchParams({ url: AG_TW_URL, text: cap }));
-  const copied = await copying;
-  if (!copied) agDownload(img);
-  toast(copied ? `Imagem copiada. No ${net === "x" ? "X" : "Telegram"}, cole com Ctrl+V (⌘+V no Mac) para anexar.` : `Imagem baixada. Anexe ela no ${net === "x" ? "post" : "Telegram"}.`);
-  return copied;
-}
-async function agShareWeek(btn) {
-  if (btn.disabled) return;
-  btn.disabled = true; toast("Gerando a imagem…");
-  try {
-    const img = await agMakeImage(agData()), a = agData();
-    // phone: straight to the share sheet with the image; computer: menu (X, Telegram, copy, download)
-    if (agTouch() && agCanShareFile(img.file)) {
-      try { await navigator.share({ files: [img.file], text: agWeekCaption(a) + "\n\n" + AG_TW }); return; } catch (e) { if (e && e.name === "AbortError") return; }
-    }
-    agShareMenu(btn, null, img);
-    const t0 = $("#toast"); if (t0) t0.hidden = true;
-  } catch (e) { console.warn("agenda share", e); toast("Não foi possível gerar a imagem agora. Tente de novo."); }
-  finally { btn.disabled = false; }
-}
-document.addEventListener("click", (ev) => {
-  const pop = document.getElementById("ag-share-pop"); if (!pop || pop.hidden) return;
-  if (ev.target.closest && (ev.target.closest("#ag-share-pop") || ev.target.closest('[data-ag="share"]'))) return;
-  agShareClose();
-}, true);
-document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && agShareFor) { const b = agShareFor.btn; agShareClose(); if (b) b.focus(); } });
-window.addEventListener("resize", () => { if (agShareFor) agShareClose(); });
-
-// ---------- image: the same sheet drawn into a PNG (html2canvas, loaded only when asked) ----------
-let agH2c = null;
-function agLoadH2c() {
-  if (window.html2canvas) return Promise.resolve(window.html2canvas);
-  if (!agH2c) agH2c = new Promise((ok, fail) => {
-    const s = document.createElement("script");
-    s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
-    s.onload = () => (window.html2canvas ? ok(window.html2canvas) : fail(new Error("html2canvas"))); s.onerror = () => { agH2c = null; fail(new Error("html2canvas")); };
-    document.head.appendChild(s);
-  });
-  return agH2c;
-}
-async function agMakeImage(a) {
-  const fmt = (iso) => iso.slice(8, 10) + "-" + iso.slice(5, 7), name = `Lives do Tohr ${fmt(a.week[0].date)} a ${fmt(a.week[6].date)}.png`;
-  let box;
-  try {
-    const h2c = await agLoadH2c();
-    box = document.createElement("div"); box.className = "agp-sheet agp-shot";
-    box.innerHTML = agPrintHtml(a) + `<p class="agp-foot">covers-mujin.vercel.app/#agenda</p>`;
-    document.body.appendChild(box);
-    await Promise.all([...box.querySelectorAll("img")].map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; setTimeout(r, 1500); }))));
-    if (document.fonts && document.fonts.ready) await document.fonts.ready;
-    const w = box.offsetWidth, h = box.offsetHeight;
-    // the copy sits off screen; in html2canvas' own clone, bring it back to the corner so it is drawn
-    const canvas = await h2c(box, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false, width: w, height: h, windowWidth: Math.max(1200, w), x: 0, y: 0, scrollX: 0, scrollY: 0,
-      onclone: (doc) => { const c = doc.querySelector(".agp-shot"); if (c) { c.style.left = "0px"; c.style.top = "0px"; c.style.position = "absolute"; } } });
-    const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
-    if (!blob) throw new Error("toBlob");
-    return { blob, name, file: typeof File === "function" ? new File([blob], name, { type: "image/png" }) : null };
-  } finally { if (box) box.remove(); }
-}
-const agTouch = () => !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
-const agCanShareFile = (file) => !!(file && navigator.canShare && navigator.share && (() => { try { return navigator.canShare({ files: [file] }); } catch (e) { return false; } })());
-function agDownload(img) {
-  const url = URL.createObjectURL(img.blob), el = document.createElement("a");
-  el.href = url; el.download = img.name; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
-async function agCopyImage(img) {
-  if (!navigator.clipboard || !window.ClipboardItem) return false;
-  try { await navigator.clipboard.write([new ClipboardItem({ "image/png": img.blob })]); return true; } catch (e) { return false; }
-}
-// Same, but called in the click itself with the image still being drawn (Chrome, Edge and Safari accept a promise;
-// the browser only allows writing to the clipboard right after a click, and drawing the image takes a while).
-function agCopyLater(blobPromise) {
-  if (!navigator.clipboard || !window.ClipboardItem) return Promise.resolve(false);
-  try { return navigator.clipboard.write([new ClipboardItem({ "image/png": blobPromise })]).then(() => true, () => false); }
-  catch (e) { return Promise.resolve(false); }
-}
-// ---------- "Exportar imagem" on a computer: a small window with the image, already copied, and where to post it ----------
-let agImgCur = null, agImgBack = null;
-function agImgOpen(a, opener) {
-  agImgClose();
-  agImgBack = opener || null;
-  const making = agMakeImage(a);
-  // copy in this same click (see agCopyLater); if the browser refuses, the "Copiar imagem" button is there
-  const copying = agCopyLater(making.then((img) => img.blob));
-  const m = document.createElement("div");
-  m.id = "ag-img-modal"; m.className = "sc-back";
-  m.innerHTML = `<div class="sc-box ag-img-box" role="dialog" aria-modal="true" aria-labelledby="ag-img-title">
-    <div class="a-card-head"><h2 id="ag-img-title">Imagem da semana</h2><button class="icon-btn a-card-x" type="button" data-agi="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
-    <div class="a-card-img ag-img-prev"><p class="hint a-card-msg" data-agi-msg>Gerando a imagem…</p></div>
-    <p class="ag-img-status" data-agi-status role="status"></p>
-    <div class="a-card-acts">
-      <button class="btn sm primary" type="button" data-agi="x" disabled><span aria-hidden="true">𝕏</span> Postar no X</button>
-      <button class="btn sm" type="button" data-agi="tg" disabled>Enviar no Telegram</button>
-      <button class="btn sm" type="button" data-agi="copy" disabled>Copiar imagem</button>
-      <button class="btn sm ghost" type="button" data-agi="download" disabled>Baixar imagem</button>
-    </div>
-  </div>`;
-  document.body.appendChild(m);
-  document.documentElement.classList.add("sc-open");
-  m.querySelector('[data-agi="close"]').focus();
-  const mine = {}; agImgCur = mine;
-  making.then((img) => {
-    if (agImgCur !== mine) return;
-    mine.img = img;
-    const url = URL.createObjectURL(img.blob); mine.url = url;
-    m.querySelector(".ag-img-prev").innerHTML = `<img src="${url}" alt="Calendário de lives da semana">`;
-    for (const b of m.querySelectorAll("[data-agi]")) b.disabled = false;
-    copying.then((ok) => { if (agImgCur === mine) agImgStatus(ok); });
-  }, (e) => {
-    console.warn("agenda image", e);
-    if (agImgCur !== mine) return;
-    m.querySelector("[data-agi-msg]").textContent = "Não foi possível gerar a imagem agora. Feche e tente de novo.";
-  });
-}
-function agImgStatus(copied) {
-  const s = document.querySelector("#ag-img-modal [data-agi-status]"); if (!s) return;
-  s.classList.toggle("ok", copied);
-  s.textContent = copied
-    ? "✓ Imagem copiada. Escolha onde postar e cole com Ctrl+V (⌘+V no Mac)."
-    : "Escolha onde postar: a imagem é copiada ao clicar, e aí é só colar com Ctrl+V (⌘+V no Mac).";
-}
-function agImgClose() {
-  const m = document.getElementById("ag-img-modal");
-  if (agImgCur && agImgCur.url) URL.revokeObjectURL(agImgCur.url);
-  agImgCur = null;
-  if (!m) return;
-  m.remove(); document.documentElement.classList.remove("sc-open");
-  if (agImgBack && document.body.contains(agImgBack)) agImgBack.focus();
-  agImgBack = null;
-}
-document.addEventListener("click", async (ev) => {
-  const m = document.getElementById("ag-img-modal"); if (!m) return;
-  if (ev.target === m) { agImgClose(); return; } // click outside the box
-  const b = ev.target.closest && ev.target.closest("#ag-img-modal [data-agi]"); if (!b) return;
-  const act = b.dataset.agi, img = agImgCur && agImgCur.img;
-  if (act === "close") { agImgClose(); return; }
-  if (!img) return;
-  if (act === "x" || act === "tg") agImgStatus(await agPostImage(act, img));
-  else if (act === "copy") { const ok = await agCopyImage(img); agImgStatus(ok); toast(ok ? "Imagem copiada. Cole onde quiser (Ctrl+V)." : "Este navegador não deixa copiar imagens. Use Baixar imagem."); }
-  else if (act === "download") { agDownload(img); toast("Imagem salva."); }
-});
-document.addEventListener("keydown", (ev) => {
-  const m = document.getElementById("ag-img-modal"); if (!m) return;
-  if (ev.key === "Escape") { ev.stopPropagation(); agImgClose(); return; }
-  if (ev.key === "Tab") { // keep the focus inside the window
-    const f = [...m.querySelectorAll("button:not(:disabled)")]; if (!f.length) return;
-    const i = f.indexOf(document.activeElement);
-    if (ev.shiftKey && i <= 0) { ev.preventDefault(); f[f.length - 1].focus(); }
-    else if (!ev.shiftKey && i === f.length - 1) { ev.preventDefault(); f[0].focus(); }
-  }
-}, true);
-async function agImage(a) {
-  toast("Gerando a imagem…");
-  try {
-    const img = await agMakeImage(a);
-    // on the phone, open the share sheet (WhatsApp, Instagram, Salvar imagem); elsewhere, download
-    if (agTouch() && agCanShareFile(img.file)) {
-      try { await navigator.share({ files: [img.file], title: img.name.replace(/\.png$/, "") }); return; } catch (e) { if (e && e.name === "AbortError") return; }
-    }
-    agDownload(img); toast("Imagem salva.");
-  } catch (e) {
-    console.warn("agenda image", e);
-    toast("Não foi possível gerar a imagem agora. Tente de novo.");
-  }
-}
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest && ev.target.closest("[data-ag]"); if (!b) return;
   const act = b.dataset.ag, a = agData();
   if (act !== "c-del") state.agDelArm = null;
+  if (act === "live-alert") { toggleLiveAlert(); return; }
+  if (act === "hist") { state.agHist = !state.agHist; lsSet("mujin_ag_hist", state.agHist ? "1" : ""); renderAgenda(); return; }
   if (act === "filter") { state.agFilter = b.dataset.v; renderAgenda(); }
   else if (act === "type") { state.agType = b.dataset.v; renderAgenda(); }
   else if (act === "edit") { state.agEdit = { week: agClone(a.week) }; renderAgenda(); window.scrollTo && window.scrollTo(0, 0); }
@@ -680,7 +311,7 @@ document.addEventListener("click", async (ev) => {
   else if (act === "share-to") agShareTo(b.dataset.v);
   else if (act === "png") {
     if (b.disabled) return;
-    if (!agTouch()) { agImgOpen(a, b); return; } // computer: small window, image already copied
+    if (!isTouch()) { agImgOpen(a, b); return; } // computer: small window, image already copied
     b.disabled = true; try { await agImage(a); } finally { b.disabled = false; }
   }
   else if (act === "c-done" || act === "c-reopen") {
@@ -718,6 +349,10 @@ document.addEventListener("submit", async (ev) => {
   if (agIsGame(type) && pctIn !== "" && !Number.isFinite(Number(pctIn))) { $("#agc-err").textContent = "Informe o progresso como um número de 0 a 100."; return; }
   const progress = agIsGame(type) ? (pct === null ? "" : pct + "%") : $("#agc-prog").value.trim();
   const item = { type, name, status: agIsGame(type) && pct === 100 && $("#agc-status").value === "watching" ? "done" : $("#agc-status").value, progress, img: img || undefined, total: !agIsGame(type) && total > 0 ? total : undefined };
+  // dates typed by hand (empty = keep the automatic ones)
+  const started = $("#agc-started").value, finished = $("#agc-finished").value;
+  if (started) item.started = started;
+  if (finished && item.status === "done") item.finished = finished;
   if (state.agCEdit === "new") {
     let id = agSlug(name), n = 2; while (a.contents.some((c) => c.id === id)) id = agSlug(name).slice(0, 55) + "-" + n++;
     a.contents.push({ id, ...item });
@@ -771,7 +406,9 @@ setInterval(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdi
 // ---------- real live status (red dot beside "tohr | Twitch") ----------
 state.twLive = null;
 function setLive(v) {
+  const was = state.twLive;
   state.twLive = v === true || v === false ? v : null;
+  if (was === false && v === true) liveStarted();
   for (const d of document.querySelectorAll(".live-dot")) d.dataset.live = v === true ? "1" : v === false ? "0" : "";
   const a = document.getElementById("live-link");
   if (a) {
@@ -783,6 +420,34 @@ function setLive(v) {
 async function checkLive() {
   try { const r = await fetch("/api/settings?live=1"); if (!r.ok) return; const j = await r.json(); if (j.live !== state.twLive) setLive(j.live); } catch (e) {}
 }
-checkLive();
-setInterval(() => { if (!document.hidden) checkLive(); }, 120000);
+// with the reminder on, keep checking in a background tab too (the browser may slow it to once a minute or so)
+setInterval(() => { if (!document.hidden || liveAlertOn()) checkLive(); }, 120000);
+
+// ---------- "Avisar quando começar": a browser notification when the live starts ----------
+// Works while the site is open (in any tab); saved in this browser only.
+const liveAlertOn = () => lsGet("mujin_live_alert", "") === "1" && "Notification" in window && Notification.permission === "granted";
+function agAlertBtn() {
+  if (!("Notification" in window)) return "";
+  const on = liveAlertOn();
+  return `<button class="btn sm ghost ag-alert${on ? " on" : ""}" type="button" data-ag="live-alert" aria-pressed="${on}" title="${on ? "Desligar o aviso" : "Receber uma notificação quando a live começar (com o site aberto)"}">`
+    + `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>${on ? "" : '<path d="M3 3l18 18" class="ag-alert-off"/>'}</svg>${on ? "Aviso ligado" : "Avisar quando começar"}</button>`;
+}
+async function toggleLiveAlert() {
+  if (liveAlertOn()) { lsSet("mujin_live_alert", ""); toast("Aviso desligado."); renderAgenda(); return; }
+  let perm = Notification.permission;
+  if (perm === "default") { try { perm = await Notification.requestPermission(); } catch (e) { perm = "denied"; } }
+  if (perm !== "granted") { toast("O navegador bloqueou as notificações deste site. Libere no ícone ao lado do endereço e tente de novo."); return; }
+  lsSet("mujin_live_alert", "1"); renderAgenda();
+  toast("Pronto! Com o site aberto (pode ser em outra aba), você recebe um aviso quando a live começar.");
+  checkLive();
+}
+function liveStarted() {
+  if (!liveAlertOn()) return;
+  const url = (agData().links.find((l) => /twitch\.tv/i.test(l.url)) || {}).url || AG_TW_URL;
+  try {
+    const n = new Notification("O tohr está ao vivo! 🔴", { body: "A live começou. Clique para assistir na Twitch.", icon: "/assets/img/tohr.jpg", tag: "tohr-live" });
+    n.onclick = () => { window.open(url, "_blank"); n.close(); };
+  } catch (e) { /* some phones only allow notifications from a service worker */ }
+  toast("O tohr está ao vivo! 🔴");
+}
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkLive(); });

@@ -120,6 +120,7 @@ document.addEventListener("click", async (ev) => {
   const b = ev.target.closest && ev.target.closest('[data-act^="card-"]'); if (!b) return;
   const name = b.dataset.name, act = b.dataset.act;
   if (act === "card-toggle") {
+    if (!isTouch() && state.cardFor !== name) { const tg = shareTarget({ dataset: { share: "artist", name } }); if (tg) openShareCard(tg, b); return; }
     state.cardFor = state.cardFor === name ? null : name; renderArtist(); hydrateArt();
     const focus = state.cardFor ? $("#a-card") : $('.a-card-btn'); if (focus && focus.scrollIntoView) focus.scrollIntoView({ behavior: "smooth", block: "nearest" });
     return;
@@ -156,6 +157,8 @@ toTop.addEventListener("click", () => {
 });
 
 // ---------------------------------------------------------------- share cards for episodes, songs and lives (a small window)
+// years with episodes watched in a live, newest first (the "Retrospectiva" card)
+const retroYears = () => [...new Set(allEpisodes().map((e) => (e.liveDate || "").slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))].sort().reverse();
 function shareTarget(b) {
   const k = b.dataset.share;
   if (k === "episode") {
@@ -170,6 +173,10 @@ function shareTarget(b) {
     const d = b.dataset.date, n = allEpisodes().filter((e) => e.liveDate === d).length;
     return { title: `Live de ${fmtDate(d)}`, img: "/api/og?" + new URLSearchParams({ type: "live", date: d, v: String(n) }), link: location.origin + "/live/" + d, base: "live " + d };
   }
+  if (k === "year") {
+    const y = String(b.dataset.year || ""), n = allEpisodes().filter((e) => (e.liveDate || "").startsWith(y + "-")).length;
+    return { title: "Retrospectiva " + y, img: "/api/og?" + new URLSearchParams({ type: "year", year: y, v: String(n) }), link: location.origin + "/retrospectiva/" + y, base: "retrospectiva " + y, year: y };
+  }
   if (k === "artist") {
     const a = aggregateArtists().find((x) => x.name === b.dataset.name) || { name: b.dataset.name, main: 0, feat: 0 };
     return { title: a.name, img: cardUrl(a), link: cardLink(a.name), base: a.name };
@@ -180,20 +187,48 @@ let shareCur = null, shareBack = null;
 function openShareCard(target, opener) {
   closeShareCard();
   shareCur = target; shareBack = opener || null;
+  // computer: the card is fetched and copied in this same click (see copyImage), ready to paste on X or Telegram
+  const desk = !isTouch(), mine = target;
+  let copying = null;
+  if (desk) {
+    target.making = fetchCard(target.img, target.base);
+    copying = copyImage(target.making);
+    target.making.catch(() => {});
+  }
+  const acts = desk
+    ? `<button class="btn sm primary" type="button" data-sc="x" disabled><span aria-hidden="true">𝕏</span> Postar no X</button>
+       <button class="btn sm" type="button" data-sc="tg" disabled>Enviar no Telegram</button>
+       <button class="btn sm" type="button" data-sc="copy" disabled>Copiar imagem</button>
+       <button class="btn sm" type="button" data-sc="download">Baixar imagem</button>
+       <button class="btn sm ghost" type="button" data-sc="link">Copiar link</button>`
+    : `<button class="btn sm primary" type="button" data-sc="download">Baixar imagem</button><button class="btn sm" type="button" data-sc="share">Compartilhar</button><button class="btn sm ghost" type="button" data-sc="link">Copiar link</button>`;
   const m = document.createElement("div");
   m.id = "share-modal"; m.className = "sc-back";
   m.innerHTML = `<div class="sc-box" role="dialog" aria-modal="true" aria-labelledby="sc-title">
     <div class="a-card-head"><h2 id="sc-title">Card: ${esc(target.title)}</h2><button class="icon-btn a-card-x" type="button" data-sc="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
-    <div class="a-card-img"><img src="${esc(target.img)}" alt="Card de ${esc(target.title)}" width="1200" height="630" data-card-img><p class="hint a-card-msg" data-card-msg>Gerando o card…</p></div>
-    <div class="a-card-acts"><button class="btn sm primary" type="button" data-sc="download">Baixar imagem</button><button class="btn sm" type="button" data-sc="share">Compartilhar</button><button class="btn sm ghost" type="button" data-sc="link">Copiar link</button></div>
+    <div class="a-card-img"><img ${desk ? "" : `src="${esc(target.img)}" `}alt="Card de ${esc(target.title)}" width="1200" height="630" data-card-img><p class="hint a-card-msg" data-card-msg>Gerando o card…</p></div>
+    ${desk ? `<p class="copy-status" data-sc-status role="status"></p>` : ""}
+    ${target.year && retroYears().length > 1 ? `<div class="seg sc-years" role="group" aria-label="Ano">${retroYears().map((y) => `<button type="button" data-sc="year" data-year="${y}" aria-pressed="${y === target.year}">${y}</button>`).join("")}</div>` : ""}
+    <div class="a-card-acts">${acts}</div>
     <p class="hint">O link ${esc(target.link.replace(/^https?:\/\//, ""))} mostra este card como prévia no WhatsApp, Discord e X.</p>
   </div>`;
   document.body.appendChild(m);
   document.documentElement.classList.add("sc-open");
   m.querySelector('[data-sc="close"]').focus();
+  if (desk) target.making.then((file) => {
+    if (shareCur !== mine) return;
+    mine.file = file; mine.url = URL.createObjectURL(file);
+    m.querySelector("[data-card-img]").src = mine.url; // the preview is the same file that was copied
+    for (const b of m.querySelectorAll("[data-sc]")) b.disabled = false;
+    copying.then((ok) => { if (shareCur === mine) copyStatus(m.querySelector("[data-sc-status]"), ok); });
+  }, () => {
+    if (shareCur !== mine) return;
+    const msg = m.querySelector("[data-card-msg]"); if (msg) msg.textContent = "Não foi possível gerar o card agora. Tente de novo em instantes.";
+  });
 }
 function closeShareCard() {
   const m = $("#share-modal"); if (!m) return;
+  if (shareCur && shareCur.url) URL.revokeObjectURL(shareCur.url);
   m.remove(); document.documentElement.classList.remove("sc-open");
   if (shareBack && document.body.contains(shareBack)) shareBack.focus();
   shareCur = null; shareBack = null;
@@ -206,9 +241,13 @@ document.addEventListener("click", async (ev) => {
   const b = ev.target.closest && ev.target.closest("#share-modal [data-sc]"); if (!b || !shareCur) return;
   const act = b.dataset.sc, tg = shareCur;
   if (act === "close") { closeShareCard(); return; }
+  if (act === "year") { const back = shareBack; openShareCard(shareTarget({ dataset: { share: "year", year: b.dataset.year } }), back); return; }
   if (act === "link") { toast((await copyText(tg.link)) ? "Link copiado. Ao colar, aparece o card como prévia." : "Não foi possível copiar o link."); return; }
+  const status = m.querySelector("[data-sc-status]"), title = tg.title + " · Covers no Mujin";
+  if ((act === "x" || act === "tg") && tg.file) { copyStatus(status, await postWithImage(act, tg.file, tg.file.name, { xText: title + "\n\n" + tg.link, tgText: title, tgUrl: tg.link })); return; }
+  if (act === "copy" && tg.file) { const ok = await copyImage(tg.file); copyStatus(status, ok); toast(ok ? "Imagem copiada. Cole onde quiser (Ctrl+V)." : "Este navegador não deixa copiar imagens. Use Baixar imagem."); return; }
   b.disabled = true;
-  try { await deliverCard(act, await fetchCard(tg.img, tg.base), tg.title + " · Covers no Mujin", tg.link); }
+  try { await deliverCard(act, tg.file || await (tg.making || fetchCard(tg.img, tg.base)), title, tg.link); }
   catch (e) { if (e && e.name !== "AbortError") toast("Não foi possível gerar o card agora."); }
   b.disabled = false;
 });

@@ -3,8 +3,6 @@
 // episode form, similar song titles, group photo. Rules live in rules.js.
 // ======================================================================
 const R = globalThis.MujinRules;
-const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 { const t = Number(lsGet("mujin_song_sim", "")); if (t >= 0.7 && t <= 0.98) R.config.songSimilarity = t; }
 // one badge for one or several generations ("3ª/4ª" for someone in groups of two generations)
 const genShort = (g) => { const list = (Array.isArray(g) ? g : [g]).map(R.cleanGen).filter(Boolean); return list.length ? `<span class="gen-b" title="${list.map(R.genLabel).join(" e ")}">${list.map((n) => n + "ª").join("/")}</span>` : ""; };
