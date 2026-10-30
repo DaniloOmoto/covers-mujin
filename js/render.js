@@ -102,6 +102,7 @@ function rankRowHtml(r, max) {
     ${artists ? `<td class="c-main num">${r.x.main}</td><td class="c-feat num">${r.x.feat || "–"}</td>` : ""}
     <td class="c-count"><span class="count-cell"><span class="mini-bar" aria-hidden="true"><i class="${r.intl ? "intl" : ""}" style="width:${(r.v / max) * 100}%"></i></span><b>${r.v}</b></span></td>
     <td class="c-move">${moveHtml(r) || '<span class="mv same">–</span>'}</td>
+    <td class="c-exp"><svg class="exp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></td>
   </tr>`;
 }
 function pagerHtml(page, pages, total, from, to) {
@@ -202,7 +203,7 @@ function renderRanking(artists) {
   const start = scrolling ? 0 : (state.page - 1) * PER_PAGE;
   const shown = scrolling ? rows.slice(0, Math.max(PER_PAGE, state.scrollCount || PER_PAGE)) : rows.slice(start, start + PER_PAGE);
   const max = rows.reduce((m, r) => Math.max(m, r.v), 1);
-  const cols = artistsKind ? 7 : 5;
+  const cols = artistsKind ? 8 : 6;
   const modeSeg = `<div class="seg list-mode" role="group" aria-label="Exibir lista"><button type="button" data-act="list-mode" data-v="pages" aria-pressed="${!scrolling}">Páginas</button><button type="button" data-act="list-mode" data-v="scroll" aria-pressed="${scrolling}">Rolagem</button></div>`;
   const dups = state.canEdit ? (artistsKind ? dupCandidates().length : titlePairs().length) : 0;
   let html = dups ? `<p class="notice dup-note">${dups === 1 ? "1 par de" : dups + " pares de"} ${artistsKind ? "nomes de artistas" : "títulos de músicas"} parece${dups === 1 ? "" : "m"} ser ${artistsKind ? "do mesmo artista" : "a mesma música"} e pode${dups === 1 ? "" : "m"} estar dividindo covers. <a href="#planilha" data-act="go-dups">Revisar</a></p>` : "";
@@ -215,7 +216,7 @@ function renderRanking(artists) {
   </div>`;
   html += `<div class="table-card"><div class="table-scroll"><table class="rank-table">
     <thead><tr><th class="c-pos">Nº</th><th class="c-name">${artistsKind ? "Artista" : "Música"}</th><th class="c-origin">Origem</th>
-    ${artistsKind ? `<th class="c-main">Principal</th><th class="c-feat">Feat</th>` : ""}<th class="c-count">Covers</th><th class="c-move">+/−</th></tr></thead><tbody>`;
+    ${artistsKind ? `<th class="c-main">Principal</th><th class="c-feat">Feat</th>` : ""}<th class="c-count">Covers</th><th class="c-move">+/−</th><th class="c-exp"><span class="sr-only">Detalhes</span></th></tr></thead><tbody>`;
   for (const r of shown) {
     html += rankRowHtml(r, max);
     if (state.openKey === r.key) html += `<tr class="detail-row"><td colspan="${cols}">${detailHtml(r, all)}</td></tr>`;

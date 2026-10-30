@@ -121,3 +121,10 @@ tr.top .pos { background: var(--primary); color: var(--primary-ink); font-weight
 .sp-ic { display: none; width: 13px; height: 13px; margin-left: 5px; vertical-align: -2px; fill: #1db954; }
 .sp-link:hover .sp-ic, .sp-link:focus-visible .sp-ic { display: inline-block; }
 @media (hover: none) { .sp-ic { display: inline-block; opacity: .8; } }
+
+/* ranking: arrow showing that a row opens its details */
+.rank-table .c-exp { width: 34px; padding-left: 0; text-align: center; }
+.exp-ic { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; transform: rotate(-90deg); transition: transform .15s; }
+.rank-row:hover .exp-ic { stroke: var(--ink); }
+.rank-row.open .exp-ic { transform: none; stroke: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .exp-ic { transition: none; } }
