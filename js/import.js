@@ -8,14 +8,15 @@ function readFile(file) {
     return;
   }
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     try {
+      const XLSX = await loadXLSX();
       const wb = isCsv ? XLSX.read(reader.result, { type: "string", raw: true }) : XLSX.read(new Uint8Array(reader.result), { type: "array" });
       const res = parseWorkbook(XLSX, wb);
       if (!res.episodes.length) throw new Error("empty");
       state.importData = { file: file.name, ...res, mode: "merge", done: 0, total: 0 };
     } catch (e) {
-      state.importData = { file: file.name, error: "Não encontrei episódios nesse arquivo. Confira se ele tem as colunas Episódio, Artistas Original e Música." };
+      state.importData = { file: file.name, error: e && e.message === "xlsx" ? "Não consegui carregar a ferramenta de planilha. Confira a conexão e tente de novo." : "Não encontrei episódios nesse arquivo. Confira se ele tem as colunas Episódio, Artistas Original e Música." };
     }
     renderImportPreview();
   };

@@ -6,6 +6,19 @@ const songKey = (s) => normText(s).replace(/[^\p{L}\p{N}]+/gu, "");
 const fmtDate = (iso) => { if (!iso) return "—"; const [y, m, d] = iso.split("-"); return d + "/" + m + "/" + y; };
 const nf = new Intl.NumberFormat("pt-BR");
 const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+// The spreadsheet library (SheetJS, ~900 KB) is only needed to import or export: load it on first use.
+let xlsxLoading = null;
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!xlsxLoading) xlsxLoading = new Promise((ok, fail) => {
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    s.onload = () => (window.XLSX ? ok(window.XLSX) : fail(new Error("xlsx")));
+    s.onerror = () => { xlsxLoading = null; fail(new Error("xlsx")); };
+    document.head.appendChild(s);
+  });
+  return xlsxLoading;
+}
 // localStorage that never throws (private windows, blocked storage)
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };

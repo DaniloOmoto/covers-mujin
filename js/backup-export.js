@@ -51,6 +51,8 @@ async function restoreBackup(id) {
 
 // ---------- export ----------
 async function exportXlsx() {
+  let XLSX;
+  try { XLSX = await loadXLSX(); } catch (e) { toast("Não consegui carregar a ferramenta de planilha. Confira a conexão e tente de novo."); return; }
   const msg = $("#x-msg");
   const eps = allEpisodes().sort((a, b) => (a.seq || 0) - (b.seq || 0));
   if (!eps.length) { msg.textContent = "Não há episódios para exportar."; return; }
