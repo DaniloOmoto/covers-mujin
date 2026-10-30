@@ -252,6 +252,7 @@ function renderEpisodes(eps) {
   const favOn = state.eFav && typeof isFav === "function";
   if (favOn) list = list.filter((e) => isFav(e.id));
   if (typeof renderFavToggle === "function") renderFavToggle();
+  if (typeof renderCompactToggle === "function") renderCompactToggle();
   const chip = (unitOn ? `<div class="notice e-unit">Mostrando só os episódios de <b>${esc(state.eUnitName || "")}</b> (${plural(list.length, "episódio", "episódios")}). <button class="btn sm" type="button" data-act="e-unit-clear">Mostrar todos</button></div>` : "")
     + (liveOn ? `<div class="notice e-unit">Episódios da live de <b>${fmtDate(liveOn)}</b> (${plural(list.length, "episódio", "episódios")}). ${typeof openShareCard === "function" ? `<button class="btn sm primary" type="button" data-share="live" data-date="${esc(liveOn)}">▣ Card desta live</button>` : ""} <button class="btn sm" type="button" data-act="e-live-clear">Mostrar todos</button></div>` : "");
   if (q) list = list.filter((e) => normText([epLabel(e), e.num, e.guest, ...(e.covers || []).flatMap((c) => [c.artist, c.song])].join(" ")).includes(q));
@@ -273,13 +274,14 @@ function renderEpisodes(eps) {
     const liveHtml = e.liveDate
       ? `<button type="button" class="linkish" data-act="e-live-filter" data-date="${esc(e.liveDate)}" title="Filtrar episódios e ver o card da live de ${fmtDate(e.liveDate)}">Live ${fmtDate(e.liveDate)}</button>`
       : `<span>Live —</span>`;
-    return `<article class="ep-card" id="epc-${esc(e.id)}">
+    const closed = typeof epClosed === "function" && epClosed(e.id) && state.confirmDel !== e.id;
+    return `<article class="ep-card${closed ? " ep-closed" : ""}" id="epc-${esc(e.id)}">
       <div class="ep-head">
         <div class="ep-who">${e.guest ? avatarHtml({ type: "guest", name: e.guest, label: e.guest }) : ""}<div class="ep-title"><span class="epn">${esc(epLabel(e))}</span><h3>${typeof guestLinksHtml === "function" ? guestLinksHtml(e) : esc(e.guest || "Sem convidado")}</h3>
           <div class="ep-meta">${liveHtml}<span>Vídeo ${fmtDate(e.videoDate)}</span><span>${plural(n, "música", "músicas")}</span>${e.vodUrl ? `<a class="ep-watch" href="${esc(e.vodUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Assistir ao react do ${esc(epLabel(e))}">▶ React</a>` : ""}${e.num != null ? `<a class="ep-watch" href="https://www.youtube.com/results?search_query=${encodeURIComponent("리무진서비스 EP." + e.num)}" target="_blank" rel="noopener noreferrer" aria-label="Procurar o ${esc(epLabel(e))} no YouTube">▶ YouTube</a>` : ""}${typeof openShareCard === "function" && n ? `<button class="ep-watch ep-card-btn" type="button" data-share="episode" data-id="${esc(e.id)}" aria-label="Card do ${esc(epLabel(e))} para compartilhar">▣ Card</button>` : ""}</div></div></div>
-        ${typeof favStarHtml === "function" ? favStarHtml(e) : ""}<div class="ep-actions needs-edit"><button class="btn sm" type="button" data-act="edit" data-id="${esc(e.id)}">Editar</button><button class="btn sm ghost" type="button" data-act="del" data-id="${esc(e.id)}">Excluir</button></div>
+        ${typeof favStarHtml === "function" ? favStarHtml(e) : ""}${typeof epToggleHtml === "function" ? epToggleHtml(e) : ""}<div class="ep-actions needs-edit"><button class="btn sm" type="button" data-act="edit" data-id="${esc(e.id)}">Editar</button><button class="btn sm ghost" type="button" data-act="del" data-id="${esc(e.id)}">Excluir</button></div>
       </div>${del}
-      <ul class="ep-covers">${perfs.map((p) => `<li><span class="song">${esc(p.song || "(sem título)")} ${p.main.intl ? '<span class="chip">INTL</span>' : ""}</span><span class="who">${artistLink(p.main.artist)}${p.feats.length ? ` <span class="ft-word">feat.</span> ${p.feats.map((f) => artistLink(f.artist)).join(", ")}` : ""}</span></li>`).join("")}</ul>
+      <ul class="ep-covers">${perfs.map((p) => `<li><span class="song">${p.song ? spotifyLink(p.song, p.main.artist) : "(sem título)"} ${p.main.intl ? '<span class="chip">INTL</span>' : ""}</span><span class="who">${artistLink(p.main.artist)}${p.feats.length ? ` <span class="ft-word">feat.</span> ${p.feats.map((f) => artistLink(f.artist)).join(", ")}` : ""}</span></li>`).join("")}</ul>
     </article>`;
   }).join("");
 }

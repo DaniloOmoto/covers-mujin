@@ -76,6 +76,7 @@ Não há etapa de build: o `index.html` carrega os arquivos de `css/` e `js/` di
 | `spreadsheet.js` | Leitura da planilha (SheetJS) |
 | `core.js` | Utilitários (`$`, `esc`, `toast`...), `state`, acesso às APIs, login, dados derivados (contagens) |
 | `share.js` | Ajudantes de compartilhar: copiar imagem, janelinha do X/Telegram, baixar arquivo |
+| `panels.js` | Minimizar/expandir quadros e cards de episódio (Compacto) |
 | `favorites.js` | Episódios favoritos (estrela e filtro Favoritos) |
 | `render.js` | `render()`, ranking (filtros, períodos, paginação) e lista de episódios |
 | `form.js` | Formulário de episódio |
@@ -213,6 +214,12 @@ No Ranking, ao lado de "Card da live", o botão **Retrospectiva 2026** abre um c
 ## Busca em todo o site
 
 O botão **Buscar** no topo (ou **Ctrl+K**, **⌘K** no Mac, ou a tecla **/**) abre uma busca que encontra **artistas, músicas, convidados e episódios** de qualquer aba. Use ↑ ↓ e Enter, ou clique. O artista abre a página dele; a música abre o ranking de músicas com a linha dela aberta; o convidado abre a página do convidado; o episódio rola até o card dele.
+
+## Minimizar quadros, modo compacto e Spotify
+
+- Todo quadro com título (Links da live, Reacts, Linha do tempo, Quem cantou, Conexões…) tem uma **seta** para minimizar ou expandir; clicar no título de um quadro minimizado também abre. A escolha fica salva neste navegador.
+- Na aba Episódios, cada card tem a mesma seta para esconder as músicas, e o botão **Compacto** esconde as de todos (dá para abrir um por um).
+- O **nome de cada música** no card do episódio abre a busca dela no **Spotify** (título + artista original).
 
 ## Episódios favoritos
 

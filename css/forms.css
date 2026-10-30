@@ -192,3 +192,14 @@ button.pm:hover { border-color: var(--ink); color: var(--ink); }
 body:not(.can-edit) .needs-edit { display: none !important; }
 body.can-edit .ro-only { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* collapsible boxes (js/panels.js) */
+.pn-toggle { flex: none; display: inline-grid; place-items: center; margin-left: auto; }
+.panel-head > .pn-toggle { order: 99; }
+.pn-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.pn-toggle:hover { background: var(--hover); color: var(--ink); }
+.panel.pn-closed > .pn-toggle svg, .panel.pn-closed .pn-toggle svg { transform: rotate(-90deg); }
+.panel.pn-closed > :not(.panel-head) { display: none !important; }
+.panel.pn-closed > .panel-head { cursor: pointer; }
+.panel.pn-closed > .panel-head .hint, .panel.pn-closed > .panel-head p { display: none; }
+@media (prefers-reduced-motion: reduce) { .pn-toggle svg { transition: none; } }

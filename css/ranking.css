@@ -106,3 +106,18 @@ tr.top .pos { background: var(--primary); color: var(--primary-ink); font-weight
 .btn.e-fav small:empty { display: none; }
 .btn.e-fav[aria-pressed="true"] { border-color: #e0a100; background: color-mix(in srgb, #e0a100 14%, transparent); color: var(--ink); }
 .btn.e-fav[aria-pressed="true"] svg { fill: #e0a100; stroke: #e0a100; }
+
+/* episode cards: minimize the song list (js/panels.js) */
+.ep-fav + .ep-toggle { margin-left: 0; }
+.ep-card.ep-closed { align-self: start; }
+.ep-card.ep-closed .ep-covers { display: none; }
+.ep-card.ep-closed .ep-toggle svg { transform: rotate(-90deg); }
+.btn.e-compact[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+@media (max-width: 600px) { .btn.e-fav, .btn.e-compact { flex: 1 1 auto; justify-content: center; } }
+
+/* song title -> Spotify search (js/share.js) */
+.sp-link { color: inherit; text-decoration: none; }
+.sp-link:hover, .sp-link:focus-visible { color: #1db954; text-decoration: underline; text-underline-offset: 2px; }
+.sp-ic { display: none; width: 13px; height: 13px; margin-left: 5px; vertical-align: -2px; fill: #1db954; }
+.sp-link:hover .sp-ic, .sp-link:focus-visible .sp-ic { display: inline-block; }
+@media (hover: none) { .sp-ic { display: inline-block; opacity: .8; } }
