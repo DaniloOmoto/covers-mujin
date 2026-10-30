@@ -34,8 +34,9 @@ vercel.json         backup diário e endereços de compartilhamento
 | `api/backup.js` | Lista, cria e restaura backups (com senha) |
 | `api/cron-backup.js` | Backup diário automático, chamado pela Vercel |
 | `api/config.js` | Configuração pública do site (DSN do Sentry) |
-| `api/meta.js` | Prévia dos links compartilhados (`/artista/…`, `/episodio/…`, `/musica/…`, `/live/…`) |
+| `api/meta.js` | Prévia dos links compartilhados (`/artista/…`, `/episodio/…`, `/musica/…`, `/live/…`, `/retrospectiva/…`) |
 | `api/og.js` | Imagem dos cards para compartilhar |
+| `api/_year.js` | Números da retrospectiva do ano (usado pelo card e pela prévia do link) |
 | `tests/` | Testes automáticos (`npm test`) |
 | `vercel.json` | Agenda o backup diário (09:00 UTC = 06:00 em Brasília) e os endereços de compartilhamento |
 
@@ -204,6 +205,10 @@ Se um título novo parecer um erro de digitação de uma música já cadastrada 
 Se a música ainda não foi cantada no programa, a lista também mostra o **título oficial** da faixa (♫), buscado no Deezer (e no iTunes, se precisar) só entre as músicas daquele artista. Isso evita erros de digitação. A busca começa sozinha quando você para de digitar e fica guardada por alguns dias.
 
 Para mudar a ordem das músicas, use **↑** e **↓** na linha (ou Alt+↑ / Alt+↓ com o cursor na linha). Os feats vão junto com a música.
+
+## Retrospectiva do ano
+
+No Ranking, ao lado de "Card da live", o botão **Retrospectiva 2026** abre um card para compartilhar com o que foi assistido **nas lives daquele ano** (pela data da live, não do vídeo): episódios, músicas e artistas diferentes, o **artista mais cantado**, o **convidado com mais músicas** e a **música mais repetida** (só aparece quando alguma música foi cantada mais de uma vez). Na janelinha dá para trocar o ano. O link `covers-mujin.vercel.app/retrospectiva/2026` mostra o card como prévia e, ao abrir, já mostra a janelinha. O cálculo fica em `api/_year.js` (com testes em `tests/year.test.mjs`).
 
 ## Busca em todo o site
 

@@ -19,6 +19,10 @@
       "destination": "/api/meta?type=song&key=:key"
     },
     {
+      "source": "/retrospectiva/:year",
+      "destination": "/api/meta?type=year&year=:year"
+    },
+    {
       "source": "/live/:date",
       "destination": "/api/meta?type=live&date=:date"
     }

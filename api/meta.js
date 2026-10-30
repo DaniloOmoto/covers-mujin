@@ -2,6 +2,7 @@
 // GET /api/meta?type=episode&id=ep-238
 // GET /api/meta?type=song&key=iu|endingscene
 // GET /api/meta?type=live&date=2026-10-27
+// GET /api/meta?type=year&year=2026
 //
 // Lê o index.html do próprio site (fetch interno, cacheado no CDN),
 // injeta meta tags de Open Graph e devolve o HTML. O SPA carrega normalmente
@@ -10,6 +11,7 @@
 // Não usa @vercel/og: o card fica sem imagem, mas o título e a descrição
 // aparecem no Discord/Twitter/WhatsApp.
 import { redis, send, EP_KEY } from "./_lib.js";
+import { yearStats } from "./_year.js";
 
 const norm = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const artistKey = (s) => norm(s).replace(/\s+/g, " ");
@@ -121,6 +123,15 @@ export default async function handler(req, res) {
         title = "Live de " + date.slice(8, 10) + "/" + date.slice(5, 7) + "/" + date.slice(0, 4) + " · Covers no Mujin";
         description = plural(eps.length, "episódio", "episódios") + " e " + plural(songs, "música", "músicas") + ": " + eps.map((e) => (e.num != null ? "Ep. " + e.num + " " : "") + (e.guest || "")).join(", ") + ".";
       }
+    } else if (type === "year") {
+      const s = yearStats(String(q.year || ""), episodes);
+      if (s) {
+        path = "/retrospectiva/" + s.year;
+        title = "Retrospectiva " + s.year + " · Covers no Mujin";
+        description = plural(s.episodes, "episódio", "episódios") + " e " + plural(s.songs, "música", "músicas") + " nas lives de " + s.year + "."
+          + (s.topArtist ? " Artista mais cantado: " + s.topArtist.name + " (" + plural(s.topArtist.n, "cover", "covers") + ")." : "")
+          + (s.topGuest ? " Convidado com mais músicas: " + s.topGuest.name + "." : "");
+      }
     } else if (type === "song") {
       const key = safeDecode(String(q.key || ""));
       const [ak, sk] = key.split("|");
@@ -156,6 +167,8 @@ export default async function handler(req, res) {
         ? proto + "://" + host + "/api/og?type=live&date=" + encodeURIComponent(q.date)
       : type === "song" && q.key
         ? proto + "://" + host + "/api/og?type=song&key=" + encodeURIComponent(q.key)
+      : type === "year" && /^\d{4}$/.test(String(q.year || ""))
+        ? proto + "://" + host + "/api/og?type=year&year=" + q.year
         : "";
   let html;
   try { html = await getShell(req); }

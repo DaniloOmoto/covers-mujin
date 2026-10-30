@@ -167,10 +167,11 @@ function routeFromLocation() {
   // Turn them into the hash routes the app uses everywhere, so the address goes back to "/" and
   // relative files, tabs and reloads keep working.
   const p = location.pathname.replace(/\/+$/, "");
-  const m = p.match(/^\/(artista|episodio|musica|live)\/(.+)$/);
+  const m = p.match(/^\/(artista|episodio|musica|live|retrospectiva)\/(.+)$/);
   if (m) {
     let v = m[2]; try { v = decodeURIComponent(v); } catch (e) {}
-    const hash = m[1] === "musica" || m[1] === "live" ? "ranking" : m[1] + "/" + encodeURIComponent(v);
+    const hash = m[1] === "musica" || m[1] === "live" || m[1] === "retrospectiva" ? "ranking" : m[1] + "/" + encodeURIComponent(v);
+    if (m[1] === "retrospectiva" && /^\d{4}$/.test(v)) setTimeout(() => openShareCard(shareTarget({ dataset: { share: "year", year: v } })), 0);
     if (m[1] === "musica") state.kind = "songs";
     try { history.replaceState(null, "", "/#" + hash); } catch (e) {}
   }

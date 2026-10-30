@@ -130,3 +130,4 @@ html.sc-open { overflow: hidden; }
 .gs-item small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gs-item[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
 .gs-empty { margin: 0; padding: 18px 12px; color: var(--muted); font-size: 13px; text-align: center; }
+.sc-years { align-self: flex-start; }

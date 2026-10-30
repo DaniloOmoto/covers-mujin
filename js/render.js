@@ -207,7 +207,7 @@ function renderRanking(artists) {
   const dups = state.canEdit ? (artistsKind ? dupCandidates().length : titlePairs().length) : 0;
   let html = dups ? `<p class="notice dup-note">${dups === 1 ? "1 par de" : dups + " pares de"} ${artistsKind ? "nomes de artistas" : "títulos de músicas"} parece${dups === 1 ? "" : "m"} ser ${artistsKind ? "do mesmo artista" : "a mesma música"} e pode${dups === 1 ? "" : "m"} estar dividindo covers. <a href="#planilha" data-act="go-dups">Revisar</a></p>` : "";
   html += `<div class="table-tools">
-    <p class="mv-note">${live && rows[0] && rows[0].move !== undefined ? `+/− mostra a variação de posição desde a entrada ${esc(live.label)}.` : ""}${live && live.date && typeof openShareCard === "function" ? ` <button class="linkish mv-card" type="button" data-share="live" data-date="${esc(live.date)}">Card da live</button>` : ""}</p>
+    <p class="mv-note">${live && rows[0] && rows[0].move !== undefined ? `+/− mostra a variação de posição desde a entrada ${esc(live.label)}.` : ""}${live && live.date && typeof openShareCard === "function" ? ` <button class="linkish mv-card" type="button" data-share="live" data-date="${esc(live.date)}">Card da live</button>` : ""}${typeof retroYears === "function" && retroYears().length ? ` <button class="linkish mv-card" type="button" data-share="year" data-year="${retroYears()[0]}">Retrospectiva ${retroYears()[0]}</button>` : ""}</p>
     <div class="tt-right">
       <label class="tt-sort">Ordenar <select id="r-sort" aria-label="Ordenar ranking">${sortOpts.map(([v, l]) => `<option value="${v}"${state.rSort === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
       <span class="tt-label">Exibir</span>${modeSeg}
