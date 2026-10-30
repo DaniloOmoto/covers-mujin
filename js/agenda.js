@@ -256,6 +256,12 @@ document.addEventListener("click", async (ev) => {
   const act = b.dataset.ag, a = agData();
   if (act !== "c-del") state.agDelArm = null;
   if (act === "live-alert") { toggleLiveAlert(); return; }
+  if (act === "hist-img") {
+    if (b.disabled) return;
+    if (!isTouch()) { agImgOpen(a, b, "hist"); return; } // computer: small window, image already copied
+    b.disabled = true; try { await agImage(a, "hist"); } finally { b.disabled = false; }
+    return;
+  }
   if (act === "hist") { state.agHist = !state.agHist; lsSet("mujin_ag_hist", state.agHist ? "1" : ""); renderAgenda(); return; }
   if (act === "filter") { state.agFilter = b.dataset.v; renderAgenda(); }
   else if (act === "type") { state.agType = b.dataset.v; renderAgenda(); }

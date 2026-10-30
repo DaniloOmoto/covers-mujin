@@ -159,7 +159,9 @@ function agWhenHtml(c, cls) {
   return txt ? `<small class="ag-when"${tip ? ` title="${esc(tip)}"` : ""}>${esc(txt)}</small>` : "";
 }
 const AG_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-function agHistoryHtml(a) {
+// episodes counted in the history for one content (all months)
+const agSeenTotal = (c) => Object.values(c.seen || {}).reduce((s, n) => s + n, 0);
+function agHistoryHtml(a, shot) {
   const now = agNow().date, [y0, m0] = now.split("-").map(Number);
   const months = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(y0, m0 - 1 - (11 - i), 1)).toISOString().slice(0, 7));
   const cols = months.map((m) => {
@@ -176,16 +178,28 @@ function agHistoryHtml(a) {
       }).join("")}</div>`
     : `<p class="hint">Ainda não há episódios contados. A partir de agora, cada avanço (+1 ep. ou o episódio editado) entra no mês em que foi visto.</p>`;
   const done = a.contents.filter((c) => c.status === "done" && c.finished).sort((x, y) => y.finished.localeCompare(x.finished));
-  const going = a.contents.filter((c) => (c.status === "watching" || c.status === "paused") && (c.started || c.last)).sort((x, y) => (y.last || y.started).localeCompare(x.last || x.started));
-  const row = (c, right) => `<li><span class="agh-type">${esc(c.type)}</span><b>${esc(c.name)}</b><span class="agh-when">${right}</span></li>`;
+  const going = a.contents.filter((c) => (c.status === "watching" || c.status === "paused") && (c.started || c.last || agSeenTotal(c)))
+    .sort((x, y) => (y.last || y.started || "").localeCompare(x.last || x.started || "") || agSeenTotal(y) - agSeenTotal(x));
+  // the count on the right: episodes seen in the history (or the % of a game)
+  const count = (c) => { const t = agSeenTotal(c), pc = agPct(c.progress); return t ? `<span class="agh-n">${t}<small>${t === 1 ? "ep." : "eps."}</small></span>` : pc !== null && agIsGame(c.type) ? `<span class="agh-n">${pc}<small>%</small></span>` : ""; };
+  const row = (c, right) => `<li><span class="agh-type">${esc(c.type)}</span><b>${esc(c.name)}</b>${count(c)}<span class="agh-when">${right}</span></li>`;
+  const where = (c) => agPct(c.progress) === null && agNum(c.progress) ? "no " + esc(c.progress) : "";
   const span = (c) => c.started ? `${agShortDate(c.started)} → ${agShortDate(c.finished)} · ${plural(Math.max(1, agDaysBetween(c.started, c.finished) + 1), "dia", "dias")}` : `terminou em ${agShortDate(c.finished)}`;
   return `<section class="agh" aria-label="Histórico dos Reacts">
-    <div class="agh-head"><b>Episódios vistos por mês</b><span class="hint">${total ? plural(total, "episódio", "episódios") + " nos últimos 12 meses" : ""}</span></div>
+    <div class="agh-head"><b>Episódios vistos por mês</b><span class="hint">${total ? plural(total, "episódio", "episódios") + " nos últimos 12 meses" : ""}</span>${shot ? "" : `<button class="btn sm ghost agh-export" type="button" data-ag="hist-img"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Exportar imagem</button>`}</div>
     ${chart}
     <div class="agh-lists">
-      <div><h3>Em andamento</h3>${going.length ? `<ul>${going.map((c) => row(c, [c.started && "desde " + agShortDate(c.started), c.last && (agIsGame(c.type) ? "jogado " : "visto ") + agAgo(c.last)].filter(Boolean).join(" · "))).join("")}</ul>` : `<p class="hint">Nada com data ainda.</p>`}</div>
+      <div><h3>Em andamento</h3>${going.length ? `<ul>${going.map((c) => row(c, [where(c), c.started && "desde " + agShortDate(c.started), c.last && (agIsGame(c.type) ? "jogado " : "visto ") + agAgo(c.last)].filter(Boolean).join(" · "))).join("")}</ul>` : `<p class="hint">Nada com data ainda.</p>`}</div>
       <div><h3>Finalizados</h3>${done.length ? `<ul>${done.slice(0, 30).map((c) => row(c, span(c))).join("")}</ul>` : `<p class="hint">Nenhum finalizado com data ainda.</p>`}</div>
     </div>
-    <p class="hint">As datas começam a ser registradas agora. Conteúdos antigos ganham data quando o andamento muda, ou pelo formulário (Editar).</p>
+    ${shot ? "" : `<p class="hint">As datas começam a ser registradas agora. Conteúdos antigos ganham data quando o andamento muda, ou pelo formulário (Editar).</p>`}
   </section>`;
 }
+// the history as an image, in the dark look of the other cards (colors set on .agh-shot, see agenda.css)
+function agMakeHistImage(a) {
+  const now = agNow().date, f = now.slice(8, 10) + "-" + now.slice(5, 7) + "-" + now.slice(0, 4);
+  const html = `<div class="agh-shot-head"><div><p>Central do Tohr</p><h1>Histórico dos Reacts do Incentive</h1></div><img src="/assets/img/tohr.jpg" alt="" width="52" height="52"></div>
+    ${agHistoryHtml(a, true)}<p class="agh-shot-foot"><span>Atualizado em ${fmtDate(now)}</span><span>covers-mujin.vercel.app/#agenda</span></p>`;
+  return agShot("agh-shot", html, `Historico dos Reacts ${f}.png`, "#121418");
+}
+const agHistCaption = () => "📺 Histórico dos Reacts do Incentive nas lives do Tohr";

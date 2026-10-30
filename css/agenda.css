@@ -281,8 +281,29 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
 .agh-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .agh-lists h3 { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 6px; }
 .agh-lists ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.agh-lists li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.agh-lists li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; align-items: baseline; }
 .agh-lists li b { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agh-type { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--muted); align-self: center; }
-.agh-when { grid-column: 2; font-size: 12px; color: var(--muted); }
+.agh-when { grid-column: 2 / 4; font-size: 12px; color: var(--muted); }
+.agh-n { font-family: var(--f-mono); font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.agh-n small { font-family: var(--f-sans); font-size: 11.5px; font-weight: 400; color: var(--muted); margin-left: 3px; }
+.agh-head .agh-export { margin-left: auto; }
+
+/* the history as an image ("Exportar imagem"): drawn off screen, dark like the other share cards */
+.agh-shot {
+  --bg: #121418; --surface: #121418; --zebra: #181b20; --hover: #1d2127; --ink: #eceef1; --muted: #949baa; --line: #262a31; --line-strong: #323843;
+  --accent: #8a9bff; --accent-soft: #1e2546;
+  position: fixed; left: -12000px; top: 0; width: 1120px; padding: 40px 44px 30px; background: #121418; color: var(--ink); font-family: var(--f-sans);
+  background-image: radial-gradient(circle at 92% 0%, rgba(138, 155, 255, .22), rgba(18, 20, 24, 0) 45%);
+}
+.agh-shot .agh { border: 0; padding: 0; background: none; gap: 18px; }
+.agh-shot .agh-chart { height: 190px; }
+.agh-shot .agh-head b { font-size: 16px; }
+.agh-shot .agh-lists li { font-size: 14px; }
+.agh-shot-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+.agh-shot-head p { margin: 0 0 4px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.agh-shot-head h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.01em; }
+.agh-shot-head img { border-radius: 50%; border: 3px solid var(--accent); }
+.agh-shot-foot { display: flex; justify-content: space-between; margin: 22px 0 0; font-size: 13px; color: var(--muted); }
+:root[data-iu] .agh-shot { --accent: #b79bff; --accent-soft: #2a1f47; }
 
