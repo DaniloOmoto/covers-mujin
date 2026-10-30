@@ -445,17 +445,23 @@ async function agShareTo(net) {
     if (net === "native") { try { await navigator.share({ files: [img.file], text: cap + "\n\n" + AG_TW }); } catch (e) {} }
     else if (net === "download") { agDownload(img); toast("Imagem salva."); }
     else if (net === "copyimg") toast((await agCopyImage(img)) ? "Imagem copiada. Cole onde quiser (Ctrl+V)." : "Este navegador não deixa copiar imagens. Use Baixar imagem.");
-    else {
-      // start copying and open the window in the same click, before anything waits (or the browser blocks the window)
-      const copying = agCopyImage(img);
-      if (net === "x") openX(cap + "\n\n" + AG_TW); else openTg(cap);
-      const copied = await copying;
-      if (!copied) agDownload(img);
-      toast(copied ? `Imagem copiada. No ${net === "x" ? "X" : "Telegram"}, cole com Ctrl+V (⌘+V no Mac) para anexar.` : `Imagem baixada. Anexe ela no ${net === "x" ? "post" : "Telegram"}.`);
-    }
+    else await agPostImage(net, img);
   }
   const blocked = document.getElementById("ag-blocked");
   if (btn && btn.focus && !(blocked && !blocked.hidden)) btn.focus();
+}
+// X / Telegram with the week image: the image goes to the clipboard and the post window opens with the caption.
+// No site can attach a file to another site's post, so the last step is the user's Ctrl+V.
+async function agPostImage(net, img) {
+  const a = agData(), cap = agWeekCaption(a);
+  // start copying and open the window in the same click, before anything waits (or the browser blocks the window)
+  const copying = agCopyImage(img);
+  if (net === "x") agOpenShare("https://x.com/intent/tweet?" + new URLSearchParams({ text: cap + "\n\n" + AG_TW }));
+  else agOpenShare("https://t.me/share/url?" + new URLSearchParams({ url: AG_TW_URL, text: cap }));
+  const copied = await copying;
+  if (!copied) agDownload(img);
+  toast(copied ? `Imagem copiada. No ${net === "x" ? "X" : "Telegram"}, cole com Ctrl+V (⌘+V no Mac) para anexar.` : `Imagem baixada. Anexe ela no ${net === "x" ? "post" : "Telegram"}.`);
+  return copied;
 }
 async function agShareWeek(btn) {
   if (btn.disabled) return;
@@ -520,6 +526,88 @@ async function agCopyImage(img) {
   if (!navigator.clipboard || !window.ClipboardItem) return false;
   try { await navigator.clipboard.write([new ClipboardItem({ "image/png": img.blob })]); return true; } catch (e) { return false; }
 }
+// Same, but called in the click itself with the image still being drawn (Chrome, Edge and Safari accept a promise;
+// the browser only allows writing to the clipboard right after a click, and drawing the image takes a while).
+function agCopyLater(blobPromise) {
+  if (!navigator.clipboard || !window.ClipboardItem) return Promise.resolve(false);
+  try { return navigator.clipboard.write([new ClipboardItem({ "image/png": blobPromise })]).then(() => true, () => false); }
+  catch (e) { return Promise.resolve(false); }
+}
+// ---------- "Exportar imagem" on a computer: a small window with the image, already copied, and where to post it ----------
+let agImgCur = null, agImgBack = null;
+function agImgOpen(a, opener) {
+  agImgClose();
+  agImgBack = opener || null;
+  const making = agMakeImage(a);
+  // copy in this same click (see agCopyLater); if the browser refuses, the "Copiar imagem" button is there
+  const copying = agCopyLater(making.then((img) => img.blob));
+  const m = document.createElement("div");
+  m.id = "ag-img-modal"; m.className = "sc-back";
+  m.innerHTML = `<div class="sc-box ag-img-box" role="dialog" aria-modal="true" aria-labelledby="ag-img-title">
+    <div class="a-card-head"><h2 id="ag-img-title">Imagem da semana</h2><button class="icon-btn a-card-x" type="button" data-agi="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
+    <div class="a-card-img ag-img-prev"><p class="hint a-card-msg" data-agi-msg>Gerando a imagem…</p></div>
+    <p class="ag-img-status" data-agi-status role="status"></p>
+    <div class="a-card-acts">
+      <button class="btn sm primary" type="button" data-agi="x" disabled><span aria-hidden="true">𝕏</span> Postar no X</button>
+      <button class="btn sm" type="button" data-agi="tg" disabled>Enviar no Telegram</button>
+      <button class="btn sm" type="button" data-agi="copy" disabled>Copiar imagem</button>
+      <button class="btn sm ghost" type="button" data-agi="download" disabled>Baixar imagem</button>
+    </div>
+  </div>`;
+  document.body.appendChild(m);
+  document.documentElement.classList.add("sc-open");
+  m.querySelector('[data-agi="close"]').focus();
+  const mine = {}; agImgCur = mine;
+  making.then((img) => {
+    if (agImgCur !== mine) return;
+    mine.img = img;
+    const url = URL.createObjectURL(img.blob); mine.url = url;
+    m.querySelector(".ag-img-prev").innerHTML = `<img src="${url}" alt="Calendário de lives da semana">`;
+    for (const b of m.querySelectorAll("[data-agi]")) b.disabled = false;
+    copying.then((ok) => { if (agImgCur === mine) agImgStatus(ok); });
+  }, (e) => {
+    console.warn("agenda image", e);
+    if (agImgCur !== mine) return;
+    m.querySelector("[data-agi-msg]").textContent = "Não foi possível gerar a imagem agora. Feche e tente de novo.";
+  });
+}
+function agImgStatus(copied) {
+  const s = document.querySelector("#ag-img-modal [data-agi-status]"); if (!s) return;
+  s.classList.toggle("ok", copied);
+  s.textContent = copied
+    ? "✓ Imagem copiada. Escolha onde postar e cole com Ctrl+V (⌘+V no Mac)."
+    : "Escolha onde postar: a imagem é copiada ao clicar, e aí é só colar com Ctrl+V (⌘+V no Mac).";
+}
+function agImgClose() {
+  const m = document.getElementById("ag-img-modal");
+  if (agImgCur && agImgCur.url) URL.revokeObjectURL(agImgCur.url);
+  agImgCur = null;
+  if (!m) return;
+  m.remove(); document.documentElement.classList.remove("sc-open");
+  if (agImgBack && document.body.contains(agImgBack)) agImgBack.focus();
+  agImgBack = null;
+}
+document.addEventListener("click", async (ev) => {
+  const m = document.getElementById("ag-img-modal"); if (!m) return;
+  if (ev.target === m) { agImgClose(); return; } // click outside the box
+  const b = ev.target.closest && ev.target.closest("#ag-img-modal [data-agi]"); if (!b) return;
+  const act = b.dataset.agi, img = agImgCur && agImgCur.img;
+  if (act === "close") { agImgClose(); return; }
+  if (!img) return;
+  if (act === "x" || act === "tg") agImgStatus(await agPostImage(act, img));
+  else if (act === "copy") { const ok = await agCopyImage(img); agImgStatus(ok); toast(ok ? "Imagem copiada. Cole onde quiser (Ctrl+V)." : "Este navegador não deixa copiar imagens. Use Baixar imagem."); }
+  else if (act === "download") { agDownload(img); toast("Imagem salva."); }
+});
+document.addEventListener("keydown", (ev) => {
+  const m = document.getElementById("ag-img-modal"); if (!m) return;
+  if (ev.key === "Escape") { ev.stopPropagation(); agImgClose(); return; }
+  if (ev.key === "Tab") { // keep the focus inside the window
+    const f = [...m.querySelectorAll("button:not(:disabled)")]; if (!f.length) return;
+    const i = f.indexOf(document.activeElement);
+    if (ev.shiftKey && i <= 0) { ev.preventDefault(); f[f.length - 1].focus(); }
+    else if (!ev.shiftKey && i === f.length - 1) { ev.preventDefault(); f[0].focus(); }
+  }
+}, true);
 async function agImage(a) {
   toast("Gerando a imagem…");
   try {
@@ -590,7 +678,11 @@ document.addEventListener("click", async (ev) => {
   else if (act === "pdf") agPrint(a);
   else if (act === "share") { if (b.dataset.v === "day") agShareMenu(b, Number(b.dataset.i)); else agShareWeek(b); }
   else if (act === "share-to") agShareTo(b.dataset.v);
-  else if (act === "png") { if (b.disabled) return; b.disabled = true; try { await agImage(a); } finally { b.disabled = false; } }
+  else if (act === "png") {
+    if (b.disabled) return;
+    if (!agTouch()) { agImgOpen(a, b); return; } // computer: small window, image already copied
+    b.disabled = true; try { await agImage(a); } finally { b.disabled = false; }
+  }
   else if (act === "c-done" || act === "c-reopen") {
     const next = agClone(a), c = next.contents.find((x) => x.id === b.dataset.id); if (!c) return;
     c.status = act === "c-done" ? "done" : "watching";

@@ -246,3 +246,9 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
   body.ag-printing > *:not(#ag-print) { display: none !important; }
   body.ag-printing #ag-print { display: block; }
 }
+
+/* "Exportar imagem" on a computer: small window with the image (already copied) */
+.a-card-img.ag-img-prev { aspect-ratio: auto; min-height: 180px; background: var(--zebra); }
+.a-card-img.ag-img-prev img { height: auto; }
+.ag-img-status { margin: 0; font-size: 13px; color: var(--muted); }
+.ag-img-status.ok { color: var(--ink); font-weight: 600; }
