@@ -145,7 +145,7 @@ button.pm:hover { border-color: var(--ink); color: var(--ink); }
 .list-mode button { padding: 3px 9px; font-size: 12px; }
 
 /* ---------- planilha ---------- */
-.panels { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; align-items: start; }
+.panels { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; align-items: stretch; } /* boxes side by side have the same height */
 .panels .wide { grid-column: 1 / -1; }
 @media (max-width: 760px) { .panels { grid-template-columns: 1fr; } }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; box-shadow: var(--shadow); }
@@ -203,3 +203,4 @@ body.can-edit .ro-only { display: none !important; }
 .panel.pn-closed > .panel-head { cursor: pointer; }
 .panel.pn-closed > .panel-head .hint, .panel.pn-closed > .panel-head p { display: none; }
 @media (prefers-reduced-motion: reduce) { .pn-toggle svg { transition: none; } }
+.panel.pn-closed { align-self: start; }
