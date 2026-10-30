@@ -75,6 +75,7 @@ Não há etapa de build: o `index.html` carrega os arquivos de `css/` e `js/` di
 | `spreadsheet.js` | Leitura da planilha (SheetJS) |
 | `core.js` | Utilitários (`$`, `esc`, `toast`...), `state`, acesso às APIs, login, dados derivados (contagens) |
 | `share.js` | Ajudantes de compartilhar: copiar imagem, janelinha do X/Telegram, baixar arquivo |
+| `favorites.js` | Episódios favoritos (estrela e filtro Favoritos) |
 | `render.js` | `render()`, ranking (filtros, períodos, paginação) e lista de episódios |
 | `form.js` | Formulário de episódio |
 | `import.js` | Importar planilha |
@@ -202,6 +203,10 @@ Se um título novo parecer um erro de digitação de uma música já cadastrada 
 Se a música ainda não foi cantada no programa, a lista também mostra o **título oficial** da faixa (♫), buscado no Deezer (e no iTunes, se precisar) só entre as músicas daquele artista. Isso evita erros de digitação. A busca começa sozinha quando você para de digitar e fica guardada por alguns dias.
 
 Para mudar a ordem das músicas, use **↑** e **↓** na linha (ou Alt+↑ / Alt+↓ com o cursor na linha). Os feats vão junto com a música.
+
+## Episódios favoritos
+
+Cada episódio tem uma **estrela** no canto: toque para favoritar. O botão **Favoritos**, ao lado da busca na aba Episódios, mostra só os favoritos (com a quantidade) e combina com a busca e a ordenação. Os favoritos ficam salvos **só neste navegador** (não precisam de senha e cada pessoa tem os seus).
 
 ## Guia de maratona e convidados
 

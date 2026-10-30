@@ -6,6 +6,9 @@ const songKey = (s) => normText(s).replace(/[^\p{L}\p{N}]+/gu, "");
 const fmtDate = (iso) => { if (!iso) return "—"; const [y, m, d] = iso.split("-"); return d + "/" + m + "/" + y; };
 const nf = new Intl.NumberFormat("pt-BR");
 const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+// localStorage that never throws (private windows, blocked storage)
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 let toastT;
 function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2800); }
 
