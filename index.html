@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ranking dos covers no Mujin</title>
-<meta name="description" content="Ranking dos artistas e músicas com mais covers no Lee Mujin Service.">
+<title>Central do Tohr</title>
+<meta name="description" content="Central do Tohr: agenda das lives, reacts do Incentive e o ranking dos covers no Lee Mujin Service.">
 <link rel="icon" type="image/jpeg" sizes="96x96" href="/tohr.jpg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script>try{var t=localStorage.getItem("mujin_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
@@ -1199,7 +1199,8 @@ html.sc-open { overflow: hidden; }
 .ag-ed-times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ag-ed [hidden] { display: none !important; }
 body[data-area="live"] .stats, body[data-area="live"] #store-notice { display: none !important; }
-.nav-group { margin-top: 14px; }
+.nav-group, .tab + .nav-group-covers { margin-top: 14px; }
+.logo-tohr { border-radius: 50%; object-fit: cover; }
 .ag-ed-items { display: flex; flex-direction: column; gap: 6px; }
 .ag-ed-lbl { font-size: 12px; color: var(--muted); }
 .ag-ed-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -1264,10 +1265,14 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
 .ag-pct-in:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .ag-cgrid .ag-pct-in input { border: 0; height: 32px; box-shadow: none !important; background: none; }
 .ag-pct-in span { font-family: var(--f-mono); color: var(--muted); font-size: 13px; }
+.ag-cacts { flex-wrap: wrap; }
+.btn.ghost.ag-done-btn { color: var(--ok); padding: 3px 7px; }
+.btn.ghost.ag-done-btn:hover { background: var(--ok-soft); }
+.ag-banner .live-dot { margin: 0; }
 .btn.ghost.ag-edit-btn { color: var(--ink); padding: 3px 8px; }
 .ag-edit-btn span { font-size: 13px; color: var(--muted); }
 .ag-linklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 10px; }
-@media (max-width: 860px) { #t-agenda { margin-left: 6px; position: relative; } #t-agenda::before { content: ""; position: absolute; left: -6px; top: 7px; bottom: 7px; width: 1px; background: var(--line-strong); } }
+@media (max-width: 860px) { #t-agenda + .nav-group-covers + #t-ranking { margin-left: 6px; position: relative; } #t-agenda + .nav-group-covers + #t-ranking::before { content: ""; position: absolute; left: -6px; top: 7px; bottom: 7px; width: 1px; background: var(--line-strong); } }
 @media (max-width: 560px) {
   .ag-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
   .ag-seg { display: flex; }
@@ -1353,16 +1358,16 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><img class="logo logo-img" src="/logo.png" alt="" width="32" height="32"><div><b>Ranking dos covers</b><small>Lee Mujin Service</small></div></div>
+    <div class="brand"><img class="logo logo-img logo-tohr" src="/tohr.jpg" alt="" width="32" height="32"><div><b>Central do Tohr</b><small>Agenda e covers no Mujin</small></div></div>
     <nav class="nav" role="tablist" aria-label="Seções">
-      <p class="nav-label">Visão geral</p>
+      <p class="nav-label">Live do Tohr</p>
+      <button class="tab" role="tab" id="t-agenda" data-view="agenda" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17.5h3"/></svg>Agenda</button>
+      <p class="nav-label nav-group-covers">Lee Mujin Service</p>
       <button class="tab" role="tab" id="t-ranking" data-view="ranking" aria-selected="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Ranking</button>
       <button class="tab" role="tab" id="t-episodios" data-view="episodios" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8M10 9.5v5l4.5-2.5z"/></svg>Episódios <span class="num" id="t-ep-count"></span></button>
       <button class="tab" role="tab" id="t-grupos" data-view="grupos" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M15.5 14.2A5 5 0 0 1 21.5 19"/></svg>Grupos</button>
       <button class="tab" role="tab" id="t-conexoes" data-view="conexoes" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8.3 7.1 15.7 7.4M7 8.4l1.4 7.2M16.5 10.1l-5.6 6.2"/></svg>Conexões</button>
       <button class="tab" role="tab" id="t-planilha" data-view="planilha" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Planilha</button>
-      <p class="nav-label nav-group">Live do Tohr</p>
-      <button class="tab" role="tab" id="t-agenda" data-view="agenda" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17.5h3"/></svg>Agenda</button>
     </nav>
     <a class="reacts side-reacts" href="https://cinefy.gg/tohr" target="_blank" rel="noopener noreferrer" aria-label="Assista os reacts em: tohr | Cinefy (abre em outra aba)">
       <img class="cf-ic" src="/cinefy.png" alt="" width="28" height="28"><span>Assista os reacts em:<b>tohr | Cinefy</b></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
@@ -3293,7 +3298,7 @@ function renderArtist() {
   const asGroup = [...state.groups.values()].find((g) => [g.name, ...(g.aliases || [])].some((n) => gsq(n) === gsq(a.name)));
   const gx = asGroup ? gGen(asGroup) : null;
   $("#crumb").textContent = a.name;
-  document.title = a.name + " · Ranking dos covers no Mujin";
+  document.title = a.name + " · Central do Tohr";
   const byDate = MujinRules.sortEpisodes(d.hits, "date");
   const first = byDate[0], last = byDate[byDate.length - 1];
   const epWhen = (ep) => `${esc(epLabel(ep))}<small>${ep.guest ? esc(ep.guest) + " · " : ""}${fmtDate(ep.videoDate || ep.liveDate)}</small>`;
@@ -5597,7 +5602,7 @@ function renderGuest() {
   const key = state.guestKey || "", d = guestData(key);
   if (!d) { $("#crumb").textContent = "Convidado"; body.innerHTML = `<div class="empty"><h3>Convidado não encontrado</h3><p>Ele não aparece em nenhum episódio com esses dados.</p><a class="btn" href="#episodios">Ver os episódios</a></div>`; return; }
   const { u } = d;
-  $("#crumb").textContent = u.name; document.title = u.name + " · Ranking dos covers no Mujin";
+  $("#crumb").textContent = u.name; document.title = u.name + " · Central do Tohr";
   const fav = [...d.artists.entries()].sort((a, b) => b[1] - a[1]);
   const intl = d.songs.filter((s) => s.intl).length;
   const sim = guestSimilar(key), com = guestCommunity(key);
@@ -5850,13 +5855,14 @@ function renderAgenda() {
   const fmt = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
   const current = now.date >= first && now.date <= last;
   let banner;
-  if (state.twLive === true && !(st && st.live)) banner = `<div class="ag-banner live"><span class="ag-live-dot" aria-hidden="true"></span><b>Ao vivo agora</b><span>fora do horário da agenda</span>${agTwitch(a)}</div>`;
-  else if (state.twLive === false && st && st.live) banner = `<div class="ag-banner"><b>Horário da live</b><span>${AG_DAYS[a.week.indexOf(st.day)]} · até ${hLabel(st.until)} · o canal ainda está offline</span>${agTwitch(a)}</div>`;
-  else if (st && st.live) banner = `<div class="ag-banner live"><span class="ag-live-dot" aria-hidden="true"></span><b>Ao vivo agora</b><span>${AG_DAYS[a.week.indexOf(st.day)]} · até ${hLabel(st.until)}</span>${agTwitch(a)}</div>`;
+  // "ao vivo" follows the real channel status (the same red dot as the sidebar), not the schedule
+  const isLive = state.twLive === true;
+  if (isLive) banner = `<div class="ag-banner live"><span class="ag-live-dot" aria-hidden="true"></span><b>Ao vivo agora</b><span>${st && st.live ? `${AG_DAYS[a.week.indexOf(st.day)]} · até ${hLabel(st.until)}` : "fora do horário da agenda"}</span>${agTwitch(a)}</div>`;
+  else if (st && st.live) banner = `<div class="ag-banner"><span class="live-dot" data-live="${state.twLive === false ? "0" : ""}" aria-hidden="true"></span><b>Horário da live</b><span>${AG_DAYS[a.week.indexOf(st.day)]} · até ${hLabel(st.until)}${state.twLive === false ? " · o canal ainda está offline" : ""}</span>${agTwitch(a)}</div>`;
   else if (st) banner = `<div class="ag-banner"><b>Próxima live</b><span>${AG_DAYS[a.week.indexOf(st.day)]}, ${fmt(st.day.date)} às ${hLabel(st.day.start)} · ${inLabel(st.in)}</span>${agTwitch(a)}</div>`;
   else banner = `<div class="ag-banner off"><b>${current ? "Sem mais lives nesta semana" : now.date > last ? "A agenda desta semana já passou" : "Agenda da próxima semana"}</b><span>${now.date > last ? "A agenda nova ainda não foi publicada." : ""}</span>${agTwitch(a)}</div>`;
   const days = a.week.map((d, i) => {
-    const past = d.date < now.date, today = d.date === now.date, live = st && st.live && st.day === d;
+    const past = d.date < now.date, today = d.date === now.date, live = isLive && (st && st.live ? st.day === d : today);
     return `<article class="ag-day${d.off ? " off" : ""}${past ? " past" : ""}${today ? " today" : ""}${live ? " live" : ""}" aria-label="${AG_DAYS[i]}, ${fmt(d.date)}">
       <header><span class="ag-wd">${AG_DAYS[i]}${today ? ' <em>hoje</em>' : ""}</span><span class="ag-date">${fmt(d.date)}</span>${d.off ? "" : `<button class="icon-btn ag-day-share" type="button" data-ag="share" data-v="day" data-i="${i}" aria-label="Compartilhar ${AG_DAYS[i]}" title="Compartilhar o dia"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button>`}</header>
       <p class="ag-time">${live ? '<span class="ag-live-dot" aria-hidden="true"></span>' : ""}${esc(durLabel(d))}</p>
@@ -5942,7 +5948,7 @@ function agCardsHtml(a, list) {
     return `<li class="ag-card k-${it.cls}" data-id="${esc(c.id)}">${head}
       <div class="ag-cbody"><b class="ag-ctitle">${esc(c.name)}</b>
         <div class="ag-cprog"><span>${prog}</span>${pct ? `<span class="ag-bar" role="img" aria-label="${pct}% visto"><i style="width:${pct}%"></i></span>` : ""}</div>
-        ${state.canEdit ? `<div class="ag-cacts">${c.status === "watching" && pc !== null ? (pc < 100 ? `<button class="btn sm" type="button" data-ag="plus-pct" data-id="${esc(c.id)}" title="Avançar 5%">+5%</button>` : "") : c.status === "watching" && n ? `<button class="btn sm" type="button" data-ag="plus" data-id="${esc(c.id)}" title="Avançar um episódio">+1 ep.</button>` : ""}<button class="btn sm ghost ag-edit-btn" type="button" data-ag="c-edit" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.name)}"><span aria-hidden="true">✎</span> Editar</button></div>` : ""}
+        ${state.canEdit ? `<div class="ag-cacts">${c.status === "watching" && pc !== null ? (pc < 100 ? `<button class="btn sm" type="button" data-ag="plus-pct" data-id="${esc(c.id)}" title="Avançar 5%">+5%</button>` : "") : c.status === "watching" && n ? `<button class="btn sm" type="button" data-ag="plus" data-id="${esc(c.id)}" title="Avançar um episódio">+1 ep.</button>` : ""}${c.status !== "done" ? `<button class="btn sm ghost ag-done-btn" type="button" data-ag="c-done" data-id="${esc(c.id)}" title="Marcar como finalizado"><span aria-hidden="true">✓</span> Finalizado</button>` : `<button class="btn sm ghost ag-done-btn" type="button" data-ag="c-reopen" data-id="${esc(c.id)}" title="Voltar para Vendo/jogando"><span aria-hidden="true">↺</span> Reabrir</button>`}<button class="btn sm ghost ag-edit-btn" type="button" data-ag="c-edit" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.name)}"><span aria-hidden="true">✎</span> Editar</button></div>` : ""}
       </div></li>`;
   }).join("")}</ul>`;
 }
@@ -6310,6 +6316,11 @@ document.addEventListener("click", async (ev) => {
   else if (act === "share") { if (b.dataset.v === "day") agShareMenu(b, Number(b.dataset.i)); else agShareWeek(b); }
   else if (act === "share-to") agShareTo(b.dataset.v);
   else if (act === "png") { if (b.disabled) return; b.disabled = true; try { await agImage(a); } finally { b.disabled = false; } }
+  else if (act === "c-done" || act === "c-reopen") {
+    const next = agClone(a), c = next.contents.find((x) => x.id === b.dataset.id); if (!c) return;
+    c.status = act === "c-done" ? "done" : "watching";
+    await saveAgenda(next, act === "c-done" ? `${c.name}: finalizado!` : `${c.name} voltou para Vendo/jogando.`);
+  }
   else if (act === "plus-pct") {
     const next = agClone(a), c = next.contents.find((x) => x.id === b.dataset.id); if (!c) return;
     const v = Math.min(100, (agPct(c.progress) || 0) + 5); c.progress = v + "%";
@@ -6430,7 +6441,7 @@ function switchView(v) {
   // the live calendar is its own area: no covers numbers or covers database notice there
   document.body.dataset.area = v === "agenda" ? "live" : "covers";
   const root = $("#crumb-root"); if (root) root.textContent = v === "agenda" ? "Live do Tohr" : "Lee Mujin Service";
-  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Agenda da live · Tohr" : APP_TITLE; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} }
+  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Agenda · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
   if (v === "artista") { renderArtist(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
   if (v === "conexoes") { renderConnections(); hydrateArt(); }
@@ -6600,6 +6611,7 @@ function routeFromHash() {
   if (h.startsWith("convidado/")) { try { state.guestKey = decodeURIComponent(h.slice(10)); } catch (e) { state.guestKey = h.slice(10); } switchView("convidado"); return; }
   if (h.startsWith("artista/")) { try { state.artistName = decodeURIComponent(h.slice(8)); } catch (e) { state.artistName = h.slice(8); } state.picker = null; switchView("artista"); return; }
   if (["ranking", "episodios", "grupos", "conexoes", "agenda", "planilha"].includes(h)) switchView(h);
+  else if (!h) switchView("agenda"); // the site opens on the live calendar
 }
 window.addEventListener("hashchange", routeFromHash);
 window.addEventListener("popstate", routeFromLocation);
