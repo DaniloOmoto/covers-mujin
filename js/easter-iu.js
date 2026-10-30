@@ -1,8 +1,9 @@
 // ---------- hidden things about IU (아이유, Lee Ji-eun) ----------
 // Spoilers for whoever maintains the site (the README lists them too):
-//  • type "dlwlrma" anywhere (her Instagram name; it is 이지금 typed on an English keyboard) -> purple hearts
-//  • type "uaena" (her fandom, 유애나) -> the site turns lilac until the page is reloaded; type it again to undo
-//  • on IU's artist page, click her photo three times -> the "3단 고음" of 좋은 날 (Good Day, 2010)
+//  • type "iu" or "dlwlrma" anywhere (her Instagram name; it is 이지금 typed on an English keyboard) -> purple hearts
+//  • type "uaena" (her fandom, 유애나) or "lilac" (her 2021 song) -> the site turns lilac until the page is reloaded; type it again to undo
+//  • on IU's artist page, click her photo three times -> the "3단 고음" of 좋은 날 (Good Day, 2010): notes float up and
+//    the excerpt in assets/audio plays (three clicks again stop it)
 //  • on 16/05 (her birthday, 1993) and 18/09 (debut with 미아 "Lost Child", 2008) a small note shows in the top bar
 //  • the search understands 아이유, 이지은, Lee Ji-eun and dlwlrma as IU
 //  • a message in the browser console
@@ -37,13 +38,64 @@ document.addEventListener("keydown", (ev) => {
     iuTyped = "";
     iuFloat(["💜", "🤍", "💜", "✨"], window.innerWidth / 2, window.innerHeight * 0.7, 22);
     toast("💜 dlwlrma! É 이지금 digitado no teclado em inglês. Achou um segredo da IU.");
-  } else if (iuTyped.endsWith("uaena")) {
+  } else if (iuTyped.endsWith("iu")) {
     iuTyped = "";
-    const on = document.documentElement.toggleAttribute("data-iu");
-    if (on) iuFloat(["💜"], window.innerWidth / 2, window.innerHeight * 0.7, 10);
-    toast(on ? "Modo UAENA ligado 💜 (digite uaena de novo para desligar)" : "Modo UAENA desligado.");
+    iuFloat(["💜", "🤍", "💜", "✨"], window.innerWidth / 2, window.innerHeight * 0.7, 16);
+    toast("💜 IU! Tente também dlwlrma ou uaena.");
+  } else if (iuTyped.endsWith("uaena") || iuTyped.endsWith("lilac")) {
+    const word = iuTyped.endsWith("lilac") ? "lilac" : "uaena";
+    iuTyped = "";
+    const on = iuMode(!document.documentElement.hasAttribute("data-iu"));
+    if (on) iuFloat(word === "lilac" ? ["🌸", "💜", "🌸"] : ["💜"], window.innerWidth / 2, window.innerHeight * 0.7, word === "lilac" ? 16 : 10);
+    toast(!on ? "Modo UAENA desligado." : word === "lilac" ? "🌸 LILAC (2021)! O site ficou lilás 💜 (digite lilac de novo para desligar)" : "Modo UAENA ligado 💜 (digite uaena de novo para desligar)");
   }
 });
+
+// lilac mode: the colors come from css (:root[data-iu]); a badge in the top bar shows it is on and turns it off
+function iuMode(on) {
+  document.documentElement.toggleAttribute("data-iu", on);
+  let b = document.querySelector(".iu-mode");
+  if (on && !b) {
+    b = document.createElement("button"); b.type = "button"; b.className = "iu-mode"; b.textContent = "💜 Modo UAENA";
+    b.title = "Clique para desligar"; b.addEventListener("click", () => { iuMode(false); toast("Modo UAENA desligado."); });
+    const crumbs = $(".crumbs"); if (crumbs) crumbs.insertBefore(b, $("#gs-open"));
+  } else if (!on && b) b.remove();
+  return on;
+}
+
+// the high note itself: a 28-second excerpt of 좋은 날 (assets/audio), loaded only when asked.
+// Three clicks again while it plays stop it. If the file can't play, the browser makes three rising notes instead.
+let iuAudio = null;
+function iuPlayHighNote() {
+  if (iuAudio && !iuAudio.paused) { iuAudio.pause(); iuAudio.currentTime = 0; toast("Pausado."); return false; }
+  try { if (typeof audio !== "undefined" && !audio.paused) { audio.pause(); if (typeof setPlaying === "function") setPlaying(null); } } catch (e) {} // a song preview of the site
+  if (!iuAudio) { iuAudio = new Audio("/assets/audio/iu-good-day-high-note.mp3"); iuAudio.preload = "auto"; iuAudio.volume = 0.8; }
+  iuAudio.currentTime = 0;
+  const p = iuAudio.play();
+  if (p && p.catch) p.catch(() => iuHighNote());
+  return true;
+}
+// three rising sung-like notes, made by the browser (used when the recording can't play). Starts on a click, so browsers allow the sound.
+function iuHighNote() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  let ctx; try { ctx = new AC(); } catch (e) { return; }
+  const t0 = ctx.currentTime + 0.05, out = ctx.createGain(), tone = ctx.createBiquadFilter();
+  tone.type = "lowpass"; tone.frequency.value = 2600; out.gain.value = 0.9;
+  tone.connect(out); out.connect(ctx.destination);
+  // each step a whole tone higher, the last one held longer, with vibrato
+  [[587.33, 0, 0.42], [659.25, 0.38, 0.42], [739.99, 0.76, 1.1]].forEach(([f, at, len]) => {
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), lfo = ctx.createOscillator(), depth = ctx.createGain();
+    o.type = "triangle"; o2.type = "sine"; o.frequency.value = f; o2.frequency.value = f * 2;
+    lfo.frequency.value = 5.6; depth.gain.value = f * 0.012; lfo.connect(depth); depth.connect(o.frequency); depth.connect(o2.frequency);
+    const g2 = ctx.createGain(); g2.gain.value = 0.18; o2.connect(g2); g2.connect(g);
+    o.connect(g); g.connect(tone);
+    const s = t0 + at, e = s + len;
+    g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.16, s + 0.06);
+    g.gain.setValueAtTime(0.16, e - 0.12); g.gain.exponentialRampToValueAtTime(0.0001, e);
+    for (const x of [o, o2, lfo]) { x.start(s); x.stop(e + 0.05); }
+  });
+  setTimeout(() => { try { ctx.close(); } catch (e) {} }, 2600);
+}
 
 // IU's page: three quick clicks on her photo
 let iuClicks = [];
@@ -54,11 +106,12 @@ document.addEventListener("click", (ev) => {
   iuClicks = [...iuClicks.filter((t) => now - t < 1200), now];
   if (iuClicks.length < 3) return;
   iuClicks = [];
+  if (!iuPlayHighNote()) return; // it was playing: stopped
   const r = av.getBoundingClientRect();
   // three notes, each one higher: the famous three-step high note
   ["♪", "♫", "♬"].forEach((c, i) => setTimeout(() => iuFloat([c], r.left + r.width / 2 + (i - 1) * 40, r.top - i * 30, 3), i * 380));
   av.classList.add("iu-sing"); setTimeout(() => av.classList.remove("iu-sing"), 1300);
-  toast("🎤 3단 고음! As três notas altas seguidas de 좋은 날 (Good Day, 2010).");
+  toast("🎤 3단 고음! As três notas altas seguidas de 좋은 날 (Good Day, 2010). Três cliques de novo para parar.");
 });
 
 // birthday and debut anniversary (Brasília date)
