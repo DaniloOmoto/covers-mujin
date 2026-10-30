@@ -410,32 +410,11 @@ function agShareClose() {
   if (agShareFor && agShareFor.btn) { agShareFor.btn.setAttribute("aria-expanded", "false"); }
   agShareFor = null;
 }
-// the browser blocked the window: offer a normal link, which a click always opens
-function agBlockedPrompt(url) {
-  let box = document.getElementById("ag-blocked");
-  if (!box) { box = document.createElement("div"); box.id = "ag-blocked"; box.className = "ag-blocked"; box.setAttribute("role", "alertdialog"); document.body.appendChild(box); }
-  const where = /t\.me/.test(url) ? "Telegram" : "X";
-  box.innerHTML = `<p><b>O navegador bloqueou a janela do ${where}.</b> Clique abaixo para abrir com a mensagem pronta. Para não ver mais isto, permita pop-ups deste site no ícone de bloqueio da barra de endereço.</p>
-    <div><a class="btn sm primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Abrir no ${where}</a><button class="btn sm" type="button" data-ag="blocked-close">Fechar</button></div>`;
-  box.hidden = false;
-  const link = box.querySelector("a"); link.addEventListener("click", () => { box.hidden = true; }); link.focus();
-}
-document.addEventListener("click", (ev) => { if (ev.target.closest && ev.target.closest('[data-ag="blocked-close"]')) { const b = document.getElementById("ag-blocked"); if (b) b.hidden = true; } });
-// computer: a small window over the site, like other share buttons; phone: a new tab (the app takes over)
-function agOpenShare(url) {
-  const plain = () => { const tab = window.open(url, "_blank"); if (tab) { try { tab.opener = null; } catch (e) {} return true; } return false; };
-  if (agTouch()) { if (!plain()) location.href = url; return; }
-  const w = 600, h = 620, left = Math.round((window.screenX || 0) + Math.max(0, (window.outerWidth - w) / 2)), top = Math.round((window.screenY || 0) + Math.max(0, (window.outerHeight - h) / 3));
-  const win = window.open(url, "agshare", `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
-  if (win) { try { win.opener = null; win.focus(); } catch (e) {} return; }
-  // ("noopener" would make window.open return null even when it works, so it isn't used here)
-  if (!plain()) agBlockedPrompt(url);
-}
 async function agShareTo(net) {
   if (!agShareFor) return;
   const a = agData(), { i, img, btn } = agShareFor; agShareClose();
-  const openX = (text) => agOpenShare("https://x.com/intent/tweet?" + new URLSearchParams({ text }));
-  const openTg = (text) => agOpenShare("https://t.me/share/url?" + new URLSearchParams({ url: AG_TW_URL, text }));
+  const openX = (text) => openShareWindow("https://x.com/intent/tweet?" + new URLSearchParams({ text }));
+  const openTg = (text) => openShareWindow("https://t.me/share/url?" + new URLSearchParams({ url: AG_TW_URL, text }));
   if (i !== null) { // a day: text only
     if (net === "x") openX(agShareText(a, i, "x"));
     else if (net === "tg") openTg(agShareText(a, i, "tg"));
@@ -444,24 +423,15 @@ async function agShareTo(net) {
     const cap = agWeekCaption(a);
     if (net === "native") { try { await navigator.share({ files: [img.file], text: cap + "\n\n" + AG_TW }); } catch (e) {} }
     else if (net === "download") { agDownload(img); toast("Imagem salva."); }
-    else if (net === "copyimg") toast((await agCopyImage(img)) ? "Imagem copiada. Cole onde quiser (Ctrl+V)." : "Este navegador não deixa copiar imagens. Use Baixar imagem.");
+    else if (net === "copyimg") toast((await copyImage(img.blob)) ? "Imagem copiada. Cole onde quiser (Ctrl+V)." : "Este navegador não deixa copiar imagens. Use Baixar imagem.");
     else await agPostImage(net, img);
   }
-  const blocked = document.getElementById("ag-blocked");
-  if (btn && btn.focus && !(blocked && !blocked.hidden)) btn.focus();
+  if (btn && btn.focus && !shareBlocked()) btn.focus();
 }
-// X / Telegram with the week image: the image goes to the clipboard and the post window opens with the caption.
-// No site can attach a file to another site's post, so the last step is the user's Ctrl+V.
-async function agPostImage(net, img) {
-  const a = agData(), cap = agWeekCaption(a);
-  // start copying and open the window in the same click, before anything waits (or the browser blocks the window)
-  const copying = agCopyImage(img);
-  if (net === "x") agOpenShare("https://x.com/intent/tweet?" + new URLSearchParams({ text: cap + "\n\n" + AG_TW }));
-  else agOpenShare("https://t.me/share/url?" + new URLSearchParams({ url: AG_TW_URL, text: cap }));
-  const copied = await copying;
-  if (!copied) agDownload(img);
-  toast(copied ? `Imagem copiada. No ${net === "x" ? "X" : "Telegram"}, cole com Ctrl+V (⌘+V no Mac) para anexar.` : `Imagem baixada. Anexe ela no ${net === "x" ? "post" : "Telegram"}.`);
-  return copied;
+// X / Telegram with the week image (see postWithImage)
+function agPostImage(net, img) {
+  const cap = agWeekCaption(agData());
+  return postWithImage(net, img.blob, img.name, { xText: cap + "\n\n" + AG_TW, tgText: cap, tgUrl: AG_TW_URL });
 }
 async function agShareWeek(btn) {
   if (btn.disabled) return;
@@ -469,7 +439,7 @@ async function agShareWeek(btn) {
   try {
     const img = await agMakeImage(agData()), a = agData();
     // phone: straight to the share sheet with the image; computer: menu (X, Telegram, copy, download)
-    if (agTouch() && agCanShareFile(img.file)) {
+    if (isTouch() && agCanShareFile(img.file)) {
       try { await navigator.share({ files: [img.file], text: agWeekCaption(a) + "\n\n" + AG_TW }); return; } catch (e) { if (e && e.name === "AbortError") return; }
     }
     agShareMenu(btn, null, img);
@@ -516,37 +486,22 @@ async function agMakeImage(a) {
     return { blob, name, file: typeof File === "function" ? new File([blob], name, { type: "image/png" }) : null };
   } finally { if (box) box.remove(); }
 }
-const agTouch = () => !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
 const agCanShareFile = (file) => !!(file && navigator.canShare && navigator.share && (() => { try { return navigator.canShare({ files: [file] }); } catch (e) { return false; } })());
-function agDownload(img) {
-  const url = URL.createObjectURL(img.blob), el = document.createElement("a");
-  el.href = url; el.download = img.name; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
-async function agCopyImage(img) {
-  if (!navigator.clipboard || !window.ClipboardItem) return false;
-  try { await navigator.clipboard.write([new ClipboardItem({ "image/png": img.blob })]); return true; } catch (e) { return false; }
-}
-// Same, but called in the click itself with the image still being drawn (Chrome, Edge and Safari accept a promise;
-// the browser only allows writing to the clipboard right after a click, and drawing the image takes a while).
-function agCopyLater(blobPromise) {
-  if (!navigator.clipboard || !window.ClipboardItem) return Promise.resolve(false);
-  try { return navigator.clipboard.write([new ClipboardItem({ "image/png": blobPromise })]).then(() => true, () => false); }
-  catch (e) { return Promise.resolve(false); }
-}
+const agDownload = (img) => downloadBlob(img.blob, img.name);
 // ---------- "Exportar imagem" on a computer: a small window with the image, already copied, and where to post it ----------
 let agImgCur = null, agImgBack = null;
 function agImgOpen(a, opener) {
   agImgClose();
   agImgBack = opener || null;
   const making = agMakeImage(a);
-  // copy in this same click (see agCopyLater); if the browser refuses, the "Copiar imagem" button is there
-  const copying = agCopyLater(making.then((img) => img.blob));
+  // copy in this same click (see copyImage); if the browser refuses, the "Copiar imagem" button is there
+  const copying = copyImage(making.then((img) => img.blob));
   const m = document.createElement("div");
   m.id = "ag-img-modal"; m.className = "sc-back";
   m.innerHTML = `<div class="sc-box ag-img-box" role="dialog" aria-modal="true" aria-labelledby="ag-img-title">
     <div class="a-card-head"><h2 id="ag-img-title">Imagem da semana</h2><button class="icon-btn a-card-x" type="button" data-agi="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
     <div class="a-card-img ag-img-prev"><p class="hint a-card-msg" data-agi-msg>Gerando a imagem…</p></div>
-    <p class="ag-img-status" data-agi-status role="status"></p>
+    <p class="copy-status" data-agi-status role="status"></p>
     <div class="a-card-acts">
       <button class="btn sm primary" type="button" data-agi="x" disabled><span aria-hidden="true">𝕏</span> Postar no X</button>
       <button class="btn sm" type="button" data-agi="tg" disabled>Enviar no Telegram</button>
@@ -571,13 +526,7 @@ function agImgOpen(a, opener) {
     m.querySelector("[data-agi-msg]").textContent = "Não foi possível gerar a imagem agora. Feche e tente de novo.";
   });
 }
-function agImgStatus(copied) {
-  const s = document.querySelector("#ag-img-modal [data-agi-status]"); if (!s) return;
-  s.classList.toggle("ok", copied);
-  s.textContent = copied
-    ? "✓ Imagem copiada. Escolha onde postar e cole com Ctrl+V (⌘+V no Mac)."
-    : "Escolha onde postar: a imagem é copiada ao clicar, e aí é só colar com Ctrl+V (⌘+V no Mac).";
-}
+const agImgStatus = (copied) => copyStatus(document.querySelector("#ag-img-modal [data-agi-status]"), copied);
 function agImgClose() {
   const m = document.getElementById("ag-img-modal");
   if (agImgCur && agImgCur.url) URL.revokeObjectURL(agImgCur.url);
@@ -595,7 +544,7 @@ document.addEventListener("click", async (ev) => {
   if (act === "close") { agImgClose(); return; }
   if (!img) return;
   if (act === "x" || act === "tg") agImgStatus(await agPostImage(act, img));
-  else if (act === "copy") { const ok = await agCopyImage(img); agImgStatus(ok); toast(ok ? "Imagem copiada. Cole onde quiser (Ctrl+V)." : "Este navegador não deixa copiar imagens. Use Baixar imagem."); }
+  else if (act === "copy") { const ok = await copyImage(img.blob); agImgStatus(ok); toast(ok ? "Imagem copiada. Cole onde quiser (Ctrl+V)." : "Este navegador não deixa copiar imagens. Use Baixar imagem."); }
   else if (act === "download") { agDownload(img); toast("Imagem salva."); }
 });
 document.addEventListener("keydown", (ev) => {
@@ -613,7 +562,7 @@ async function agImage(a) {
   try {
     const img = await agMakeImage(a);
     // on the phone, open the share sheet (WhatsApp, Instagram, Salvar imagem); elsewhere, download
-    if (agTouch() && agCanShareFile(img.file)) {
+    if (isTouch() && agCanShareFile(img.file)) {
       try { await navigator.share({ files: [img.file], title: img.name.replace(/\.png$/, "") }); return; } catch (e) { if (e && e.name === "AbortError") return; }
     }
     agDownload(img); toast("Imagem salva.");
@@ -680,7 +629,7 @@ document.addEventListener("click", async (ev) => {
   else if (act === "share-to") agShareTo(b.dataset.v);
   else if (act === "png") {
     if (b.disabled) return;
-    if (!agTouch()) { agImgOpen(a, b); return; } // computer: small window, image already copied
+    if (!isTouch()) { agImgOpen(a, b); return; } // computer: small window, image already copied
     b.disabled = true; try { await agImage(a); } finally { b.disabled = false; }
   }
   else if (act === "c-done" || act === "c-reopen") {
