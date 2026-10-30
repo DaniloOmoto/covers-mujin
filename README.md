@@ -6,7 +6,9 @@ Site com a agenda das lives do tohr, os reacts do Incentive e o ranking dos cove
 
 | Arquivo | Para que serve |
 | --- | --- |
-| `index.html` | O app inteiro (ranking, página do artista, episódios, grupos, conexões, agenda da live, importar e exportar planilha) |
+| `index.html` | A estrutura da página (HTML) e a lista de estilos e scripts, na ordem em que carregam |
+| `css/` | Os estilos do site, um arquivo por área (veja "Estrutura do front-end") |
+| `js/` | O código do app, um arquivo por área (ranking, página do artista, episódios, grupos, conexões, agenda da live, importar e exportar planilha) |
 | `seed.json` | Os 83 episódios já contados, para carregar no primeiro acesso |
 | `seed-groups.json` | Lista sugerida de 48 grupos de K-pop e seus integrantes |
 | `api/groups.js` | Lê e grava os grupos e integrantes no Redis |
@@ -32,6 +34,51 @@ Qualquer pessoa com o link pode **ver** o ranking. Para **cadastrar, editar, imp
 4. **Defina a senha:** em **Settings → Environment Variables**, crie `APP_PASSWORD` com a senha que você quiser.
 5. **Faça um novo deploy** (Deployments → ⋯ → Redeploy), para as variáveis valerem.
 6. Abra o site, clique em **Entrar para editar**, digite a senha e use **Carregar os episódios já contados**.
+
+## Estrutura do front-end
+
+Não há etapa de build: o `index.html` carrega os arquivos de `css/` e `js/` direto.
+
+**Estilos (`css/`)**, nesta ordem (a ordem importa para a cascata):
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `base.css` | Cores e temas, layout (barra lateral e coluna principal), controles |
+| `ranking.css` | Tabela do ranking, avatares, cartões de episódio |
+| `forms.css` | Formulário de episódio, grupos, planilha |
+| `artist.css` | Página do artista |
+| `conexoes.css` | Conexões, gerações, gráficos, mapa da comunidade, explorador |
+| `extras.css` | Card do artista, logo, "voltar ao topo", compartilhar, página do convidado, revisão de dados |
+| `agenda.css` | Agenda da live, Reacts do Incentive, folha da semana (PDF e imagem) |
+
+**Scripts (`js/`)**: são scripts comuns (não módulos), que compartilham as mesmas variáveis globais (`state`, `$`, `esc`, `toast`...). Por isso a **ordem no `index.html` importa**: um arquivo só pode *executar na hora* código de arquivos carregados antes dele. Funções chamadas depois (num clique, num `fetch`) podem estar em qualquer arquivo. O `main.js` vem por último e é ele que inicia o app.
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `monitoring.js` | Sentry e Vercel Web Analytics |
+| `spreadsheet.js` | Leitura da planilha (SheetJS) |
+| `core.js` | Utilitários (`$`, `esc`, `toast`...), `state`, acesso às APIs, login, dados derivados (contagens) |
+| `render.js` | `render()`, ranking (filtros, períodos, paginação) e lista de episódios |
+| `form.js` | Formulário de episódio |
+| `import.js` | Importar planilha |
+| `artwork.js` | Fotos e capas (Deezer / iTunes) e prévias de áudio |
+| `backup-export.js` | Backups, exportar planilha, tema claro/escuro |
+| `groups.js` | Grupos de K-pop, busca de integrantes no Wikidata, grupos automáticos |
+| `artist.js` | Página do artista e nomes duplicados |
+| `conexoes.js` | Linha do tempo do artista e aba Conexões |
+| `episode-songs.js` | Músicas do artista no formulário, títulos parecidos, foto do grupo |
+| `conexoes-events.js` | Cliques e mudanças da aba Conexões e das gerações |
+| `graph.js` | Gráfico de conexões (d3) |
+| `community-map.js` | Mapa da comunidade |
+| `explorer.js` | Explorador musical |
+| `episode-tools.js` | Títulos oficiais, reordenar músicas, filtro de autocovers |
+| `marathon.js` | Guia de maratona e grupo x grupo |
+| `ui-extras.js` | Menu dos convidados, juntar músicas, card do artista, "voltar ao topo", compartilhar |
+| `guest.js` | Novo episódio (rascunho), página do convidado, revisão de dados |
+| `agenda.js` | Agenda da live, Reacts do Incentive, PDF, imagem e compartilhamento |
+| `main.js` | Navegação entre abas, rotas, eventos gerais e início do app |
+
+Para adicionar um arquivo novo, crie em `js/` e inclua um `<script src="/js/...">` no `index.html` antes do `main.js`.
 
 ## Grupos de K-pop
 
