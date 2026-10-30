@@ -22,7 +22,7 @@ vercel.json         backup diário e endereços de compartilhamento
 | `js/rules.js` | Regras usadas pelo site e pelos testes: ordem dos episódios, títulos parecidos, semelhanças entre convidados, gerações |
 | `data/seed.json` | Os 83 episódios já contados, para carregar no primeiro acesso |
 | `data/seed-groups.json` | Lista sugerida de 48 grupos de K-pop e seus integrantes |
-| `assets/img/` | `tohr.jpg` (ícone da aba e logo), `cinefy.png`, `twitch.png`, `apple-touch-icon.png` |
+| `assets/img/` | `tohr.jpg` (ícone da aba e logo), `cinefy.png`, `twitch.png`, `incentive.png`, `apple-touch-icon.png` |
 | `api/_lib.js` | Conexão com o Redis, senha e validação |
 | `api/_backup.js` | Grava os backups no Vercel Blob e mantém os 30 mais recentes |
 | `api/_sentry.js` | Envio de erros do servidor ao Sentry (opcional) |
