@@ -1,7 +1,7 @@
 // ---------- hidden things about IU (아이유, Lee Ji-eun) ----------
 // Spoilers for whoever maintains the site (the README lists them too):
-//  • type "dlwlrma" anywhere (her Instagram name; it is 이지금 typed on an English keyboard) -> purple hearts
-//  • type "uaena" (her fandom, 유애나) -> the site turns lilac until the page is reloaded; type it again to undo
+//  • type "iu" or "dlwlrma" anywhere (her Instagram name; it is 이지금 typed on an English keyboard) -> purple hearts
+//  • type "uaena" (her fandom, 유애나) or "lilac" (her 2021 song) -> the site turns lilac until the page is reloaded; type it again to undo
 //  • on IU's artist page, click her photo three times -> the "3단 고음" of 좋은 날 (Good Day, 2010)
 //  • on 16/05 (her birthday, 1993) and 18/09 (debut with 미아 "Lost Child", 2008) a small note shows in the top bar
 //  • the search understands 아이유, 이지은, Lee Ji-eun and dlwlrma as IU
@@ -37,13 +37,30 @@ document.addEventListener("keydown", (ev) => {
     iuTyped = "";
     iuFloat(["💜", "🤍", "💜", "✨"], window.innerWidth / 2, window.innerHeight * 0.7, 22);
     toast("💜 dlwlrma! É 이지금 digitado no teclado em inglês. Achou um segredo da IU.");
-  } else if (iuTyped.endsWith("uaena")) {
+  } else if (iuTyped.endsWith("iu")) {
     iuTyped = "";
-    const on = document.documentElement.toggleAttribute("data-iu");
-    if (on) iuFloat(["💜"], window.innerWidth / 2, window.innerHeight * 0.7, 10);
-    toast(on ? "Modo UAENA ligado 💜 (digite uaena de novo para desligar)" : "Modo UAENA desligado.");
+    iuFloat(["💜", "🤍", "💜", "✨"], window.innerWidth / 2, window.innerHeight * 0.7, 16);
+    toast("💜 IU! Tente também dlwlrma ou uaena.");
+  } else if (iuTyped.endsWith("uaena") || iuTyped.endsWith("lilac")) {
+    const word = iuTyped.endsWith("lilac") ? "lilac" : "uaena";
+    iuTyped = "";
+    const on = iuMode(!document.documentElement.hasAttribute("data-iu"));
+    if (on) iuFloat(word === "lilac" ? ["🌸", "💜", "🌸"] : ["💜"], window.innerWidth / 2, window.innerHeight * 0.7, word === "lilac" ? 16 : 10);
+    toast(!on ? "Modo UAENA desligado." : word === "lilac" ? "🌸 LILAC (2021)! O site ficou lilás 💜 (digite lilac de novo para desligar)" : "Modo UAENA ligado 💜 (digite uaena de novo para desligar)");
   }
 });
+
+// lilac mode: the colors come from css (:root[data-iu]); a badge in the top bar shows it is on and turns it off
+function iuMode(on) {
+  document.documentElement.toggleAttribute("data-iu", on);
+  let b = document.querySelector(".iu-mode");
+  if (on && !b) {
+    b = document.createElement("button"); b.type = "button"; b.className = "iu-mode"; b.textContent = "💜 Modo UAENA";
+    b.title = "Clique para desligar"; b.addEventListener("click", () => { iuMode(false); toast("Modo UAENA desligado."); });
+    const crumbs = $(".crumbs"); if (crumbs) crumbs.insertBefore(b, $("#gs-open"));
+  } else if (!on && b) b.remove();
+  return on;
+}
 
 // IU's page: three quick clicks on her photo
 let iuClicks = [];
