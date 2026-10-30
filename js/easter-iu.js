@@ -2,7 +2,8 @@
 // Spoilers for whoever maintains the site (the README lists them too):
 //  • type "iu" or "dlwlrma" anywhere (her Instagram name; it is 이지금 typed on an English keyboard) -> purple hearts
 //  • type "uaena" (her fandom, 유애나) or "lilac" (her 2021 song) -> the site turns lilac until the page is reloaded; type it again to undo
-//  • on IU's artist page, click her photo three times -> the "3단 고음" of 좋은 날 (Good Day, 2010)
+//  • on IU's artist page, click her photo three times -> the "3단 고음" of 좋은 날 (Good Day, 2010): notes float up and
+//    the browser plays three rising notes (a nod to it, not the recording)
 //  • on 16/05 (her birthday, 1993) and 18/09 (debut with 미아 "Lost Child", 2008) a small note shows in the top bar
 //  • the search understands 아이유, 이지은, Lee Ji-eun and dlwlrma as IU
 //  • a message in the browser console
@@ -62,6 +63,29 @@ function iuMode(on) {
   return on;
 }
 
+// three rising sung-like notes, made by the browser (not the recording: that is copyrighted, and the song previews
+// are fixed 30-second excerpts that don't include the high note). Starts on a click, so browsers allow the sound.
+function iuHighNote() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  let ctx; try { ctx = new AC(); } catch (e) { return; }
+  const t0 = ctx.currentTime + 0.05, out = ctx.createGain(), tone = ctx.createBiquadFilter();
+  tone.type = "lowpass"; tone.frequency.value = 2600; out.gain.value = 0.9;
+  tone.connect(out); out.connect(ctx.destination);
+  // each step a whole tone higher, the last one held longer, with vibrato
+  [[587.33, 0, 0.42], [659.25, 0.38, 0.42], [739.99, 0.76, 1.1]].forEach(([f, at, len]) => {
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), lfo = ctx.createOscillator(), depth = ctx.createGain();
+    o.type = "triangle"; o2.type = "sine"; o.frequency.value = f; o2.frequency.value = f * 2;
+    lfo.frequency.value = 5.6; depth.gain.value = f * 0.012; lfo.connect(depth); depth.connect(o.frequency); depth.connect(o2.frequency);
+    const g2 = ctx.createGain(); g2.gain.value = 0.18; o2.connect(g2); g2.connect(g);
+    o.connect(g); g.connect(tone);
+    const s = t0 + at, e = s + len;
+    g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.16, s + 0.06);
+    g.gain.setValueAtTime(0.16, e - 0.12); g.gain.exponentialRampToValueAtTime(0.0001, e);
+    for (const x of [o, o2, lfo]) { x.start(s); x.stop(e + 0.05); }
+  });
+  setTimeout(() => { try { ctx.close(); } catch (e) {} }, 2600);
+}
+
 // IU's page: three quick clicks on her photo
 let iuClicks = [];
 document.addEventListener("click", (ev) => {
@@ -75,6 +99,7 @@ document.addEventListener("click", (ev) => {
   // three notes, each one higher: the famous three-step high note
   ["♪", "♫", "♬"].forEach((c, i) => setTimeout(() => iuFloat([c], r.left + r.width / 2 + (i - 1) * 40, r.top - i * 30, 3), i * 380));
   av.classList.add("iu-sing"); setTimeout(() => av.classList.remove("iu-sing"), 1300);
+  iuHighNote();
   toast("🎤 3단 고음! As três notas altas seguidas de 좋은 날 (Good Day, 2010).");
 });
 
