@@ -100,6 +100,7 @@ Não há etapa de build: o `index.html` carrega os arquivos de `css/` e `js/` di
 | `agenda.js` | Agenda da live: calendário da semana, editor, status da live, eventos da aba |
 | `agenda-reacts.js` | Reacts do Incentive (cards com pôster e andamento) |
 | `agenda-export.js` | PDF, imagem da semana e compartilhar (X, Telegram) |
+| `easter-iu.js` | Segredos da IU (veja "Segredos da IU") |
 | `search.js` | Busca global (Ctrl+K) |
 | `main.js` | Navegação entre abas, rotas, eventos gerais e início do app |
 
@@ -210,6 +211,17 @@ Para mudar a ordem das músicas, use **↑** e **↓** na linha (ou Alt+↑ / Al
 ## Retrospectiva do ano
 
 No Ranking, ao lado de "Card da live", o botão **Retrospectiva 2026** abre um card para compartilhar com o que foi assistido **nas lives daquele ano** (pela data da live, não do vídeo): episódios, músicas e artistas diferentes, o **artista mais cantado**, o **convidado com mais músicas** e a **música mais repetida** (só aparece quando alguma música foi cantada mais de uma vez). Na janelinha dá para trocar o ano. O link `covers-mujin.vercel.app/retrospectiva/2026` mostra o card como prévia e, ao abrir, já mostra a janelinha. O cálculo fica em `api/_year.js` (com testes em `tests/year.test.mjs`).
+
+## Segredos da IU (spoiler)
+
+Há easter eggs sobre a IU escondidos no site (código em `js/easter-iu.js`):
+
+- Digitar **dlwlrma** em qualquer lugar da página (fora dos campos de texto): corações roxos. É o nome do Instagram dela, 이지금 digitado no teclado em inglês.
+- Digitar **uaena** (o fandom, 유애나): o site fica lilás até recarregar a página; digitar de novo desliga.
+- Na página da IU, **três cliques rápidos na foto**: o 3단 고음 (as três notas altas seguidas) de 좋은 날 (Good Day, 2010).
+- Em **16/05** (aniversário, 1993) e **18/09** (estreia com 미아, 2008), um aviso aparece no topo.
+- A busca entende **아이유**, **이지은**, **Lee Ji-eun** e **dlwlrma** como IU.
+- Uma mensagem no console do navegador dá a primeira dica.
 
 ## Busca em todo o site
 
