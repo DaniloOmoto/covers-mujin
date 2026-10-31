@@ -235,6 +235,8 @@ Há easter eggs sobre a IU escondidos no site (código em `js/easter-iu.js`):
 - **blueming** (2019): flores azuis sobem dos cantos de baixo.
 - **Hotel del Luna** (2019): entre meia-noite e 6h (Brasília) a página dela mostra uma lua; digitar **luna** mostra/esconde a lua a qualquer hora.
 - **celebrity** (2021): as fotos na tela brilham por alguns segundos.
+- **mymister** ou **my mister** (나의 아저씨, 2018, uma história de inverno): a tela escurece e cai uma neve lenta por alguns segundos.
+- **wlgt**, **wlgyt** ou **tangerines** (When Life Gives You Tangerines / 폭싹 속았수다, 2025, que se passa em Jeju): chove tangerina.
 - **Segurar o mouse na foto dela**: quantos dias faltam para o aniversário.
 - Buscar **uaena**, **아이유**, **이지은** ou **dlwlrma** (não "iu") mostra um resultado a mais, **💜 Tudo da IU no Mujin**: todas as músicas dela cantadas no programa, por quem e em que episódio.
 - No modo lilás, as músicas da IU no ranking ganham um 💜 ao lado do título.

@@ -187,3 +187,9 @@ html.sc-open { overflow: hidden; }
 .iu-all-list p a { color: var(--accent); text-decoration: none; }
 .iu-all-list p a:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .iu-moon, .iu-celeb .av { animation: none; } }
+.iu-rain { position: fixed; z-index: 90; top: -48px; pointer-events: none; animation: iu-fall linear forwards; will-change: transform; }
+@keyframes iu-fall { from { transform: translateY(0) rotate(0); } to { transform: translateY(calc(100vh + 96px)) rotate(var(--spin, 180deg)); } }
+.iu-rain.iu-snow { color: #f1f5ff; text-shadow: 0 0 4px rgba(190, 210, 255, .8); opacity: .9; }
+.iu-night { position: fixed; inset: 0; z-index: 89; pointer-events: none; background: radial-gradient(ellipse at 50% 0%, rgba(30, 40, 70, .28), rgba(8, 10, 20, .42)); animation: iu-night-in 1.4s ease-out; transition: opacity 1.5s ease; }
+.iu-night.out { opacity: 0; }
+@keyframes iu-night-in { from { opacity: 0; } to { opacity: 1; } }
