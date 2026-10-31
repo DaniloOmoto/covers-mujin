@@ -1,4 +1,5 @@
 // ---------- hidden things about IU (아이유, Lee Ji-eun) ----------
+// No messages on screen when one is found: the effect itself (hearts, colors, crown, notes) is the answer.
 // Spoilers for whoever maintains the site (the README lists them too):
 //  • type "iu" or "dlwlrma" anywhere (her Instagram name; it is 이지금 typed on an English keyboard) -> purple hearts
 //  • type "uaena" (her fandom, 유애나) or "lilac" (her 2021 song) -> the site turns lilac, saved in this browser until it is turned off (type it again, or click the badge)
@@ -37,17 +38,14 @@ document.addEventListener("keydown", (ev) => {
   if (iuTyped.endsWith("dlwlrma")) {
     iuTyped = "";
     iuFloat(["💜", "🤍", "💜", "✨"], window.innerWidth / 2, window.innerHeight * 0.7, 22);
-    toast("💜 dlwlrma! É 이지금 digitado no teclado em inglês. Achou um segredo da IU.");
   } else if (iuTyped.endsWith("iu")) {
     iuTyped = "";
     iuFloat(["💜", "🤍", "💜", "✨"], window.innerWidth / 2, window.innerHeight * 0.7, 16);
-    toast("💜 IU! Tente também dlwlrma ou uaena.");
   } else if (iuTyped.endsWith("uaena") || iuTyped.endsWith("lilac")) {
     const word = iuTyped.endsWith("lilac") ? "lilac" : "uaena";
     iuTyped = "";
     const on = iuMode(!document.documentElement.hasAttribute("data-iu"));
     if (on) iuFloat(word === "lilac" ? ["🌸", "💜", "🌸"] : ["💜"], window.innerWidth / 2, window.innerHeight * 0.7, word === "lilac" ? 16 : 10);
-    toast(!on ? "Modo UAENA desligado." : word === "lilac" ? "🌸 LILAC (2021)! O site ficou lilás 💜 (digite lilac de novo para desligar)" : "Modo UAENA ligado 💜 (digite uaena de novo para desligar)");
   }
 });
 
@@ -58,7 +56,7 @@ function iuMode(on) {
   let b = document.querySelector(".iu-mode");
   if (on && !b) {
     b = document.createElement("button"); b.type = "button"; b.className = "iu-mode"; b.textContent = "💜 Modo UAENA";
-    b.title = "Clique para desligar"; b.addEventListener("click", () => { iuMode(false); toast("Modo UAENA desligado."); });
+    b.title = "Clique para desligar"; b.addEventListener("click", () => iuMode(false));
     const crumbs = $(".crumbs"); if (crumbs) crumbs.insertBefore(b, $("#gs-open"));
   } else if (!on && b) b.remove();
   return on;
@@ -68,7 +66,7 @@ function iuMode(on) {
 // Three clicks again while it plays stop it. If the file can't play, the browser makes three rising notes instead.
 let iuAudio = null;
 function iuPlayHighNote() {
-  if (iuAudio && !iuAudio.paused) { iuAudio.pause(); iuAudio.currentTime = 0; toast("Pausado."); return false; }
+  if (iuAudio && !iuAudio.paused) { iuAudio.pause(); iuAudio.currentTime = 0; return false; }
   try { if (typeof audio !== "undefined" && !audio.paused) { audio.pause(); if (typeof setPlaying === "function") setPlaying(null); } } catch (e) {} // a song preview of the site
   if (!iuAudio) { iuAudio = new Audio("/assets/audio/iu-good-day-high-note.mp3"); iuAudio.preload = "auto"; iuAudio.volume = 0.8; }
   iuAudio.currentTime = 0;
@@ -112,7 +110,6 @@ document.addEventListener("click", (ev) => {
   // three notes, each one higher: the famous three-step high note
   ["♪", "♫", "♬"].forEach((c, i) => setTimeout(() => iuFloat([c], r.left + r.width / 2 + (i - 1) * 40, r.top - i * 30, 3), i * 380));
   av.classList.add("iu-sing"); setTimeout(() => av.classList.remove("iu-sing"), 1300);
-  toast("🎤 3단 고음! As três notas altas seguidas de 좋은 날 (Good Day, 2010). Três cliques de novo para parar.");
 });
 
 // birthday and debut anniversary (Brasília date)
