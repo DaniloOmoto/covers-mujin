@@ -230,6 +230,15 @@ Há easter eggs sobre a IU escondidos no site (código em `js/easter-iu.js`):
 - Na página da IU, **três cliques rápidos na foto**: o 3단 고음 (as três notas altas seguidas) de 좋은 날 (Good Day, 2010). A foto sobe, notinhas flutuam e toca o trecho do 3단 고음 (`assets/audio/iu-good-day-high-note.mp3`, 28 s, carregado só nessa hora); três cliques de novo param. Se o arquivo não tocar, o navegador gera três notas subindo no lugar. O áudio é um trecho de música com direitos autorais: para tirar, apague o arquivo e o site volta a usar as notas geradas.
 - Em **16/05** (aniversário, 1993) e **18/09** (estreia com 미아, 2008), um aviso aparece no topo.
 - A busca entende **아이유**, **이지은**, **Lee Ji-eun** e **dlwlrma** como IU.
+- Na página dela, **↑ ↑ ↑** (três degraus para cima) faz o mesmo que os três cliques na foto.
+- **palette** (2017): a cor de destaque passa por uma paleta e para numa delas; digitar de novo volta ao normal.
+- **blueming** (2019): flores azuis sobem dos cantos de baixo.
+- **Hotel del Luna** (2019): entre meia-noite e 6h (Brasília) a página dela mostra uma lua; digitar **luna** mostra/esconde a lua a qualquer hora.
+- **celebrity** (2021): as fotos na tela brilham por alguns segundos.
+- **Segurar o mouse na foto dela**: quantos dias faltam para o aniversário.
+- Buscar **uaena**, **아이유**, **이지은** ou **dlwlrma** (não "iu") mostra um resultado a mais, **💜 Tudo da IU no Mujin**: todas as músicas dela cantadas no programa, por quem e em que episódio.
+- No modo lilás, as músicas da IU no ranking ganham um 💜 ao lado do título.
+- Nenhum segredo mostra aviso na tela: o próprio efeito é a resposta.
 - Uma mensagem no console do navegador dá a primeira dica.
 
 ## Busca em todo o site
