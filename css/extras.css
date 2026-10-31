@@ -187,3 +187,5 @@ html.sc-open { overflow: hidden; }
 .iu-all-list p a { color: var(--accent); text-decoration: none; }
 .iu-all-list p a:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .iu-moon, .iu-celeb .av { animation: none; } }
+.iu-rain { position: fixed; z-index: 90; top: -48px; pointer-events: none; animation: iu-fall linear forwards; will-change: transform; }
+@keyframes iu-fall { from { transform: translateY(0) rotate(0); } to { transform: translateY(calc(100vh + 96px)) rotate(var(--spin, 180deg)); } }

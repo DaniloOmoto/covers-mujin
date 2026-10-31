@@ -11,6 +11,7 @@
 //  • type "blueming" (2019) -> blue flowers rise from the bottom corners
 //  • "Hotel del Luna" (2019): between midnight and 6 am her page shows a moon; type "luna" to see it any time (again: hide)
 //  • type "celebrity" (2021) -> the photos on screen shine for a few seconds
+//  • type "wlgt", "wlgyt" or "tangerines" (When Life Gives You Tangerines, 폭싹 속았수다, 2025, set on Jeju) -> it rains tangerines
 //  • hold the mouse on her photo -> days left until her birthday
 //  • the search understands 아이유, 이지은, Lee Ji-eun and dlwlrma as IU, and those names (not "iu") add a hidden result:
 //    every IU song sung on the show, by whom and in which episode
@@ -37,6 +38,23 @@ function iuFloat(chars, x, y, n, cls) {
   }
 }
 
+// things falling from the top of the screen (tangerines)
+function iuRain(chars, n) {
+  if (iuCalm()) return;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("span");
+    s.className = "iu-rain"; s.setAttribute("aria-hidden", "true");
+    s.textContent = chars[Math.floor(Math.random() * chars.length)];
+    s.style.left = Math.round(Math.random() * (window.innerWidth - 40)) + "px";
+    s.style.fontSize = 18 + Math.round(Math.random() * 18) + "px";
+    s.style.animationDuration = (2.2 + Math.random() * 1.6).toFixed(2) + "s";
+    s.style.animationDelay = Math.round(Math.random() * 1400) + "ms";
+    s.style.setProperty("--spin", (Math.random() < 0.5 ? -1 : 1) * (90 + Math.round(Math.random() * 270)) + "deg");
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 5400);
+  }
+}
+
 // words typed outside of the text fields
 let iuTyped = "";
 document.addEventListener("keydown", (ev) => {
@@ -54,6 +72,8 @@ document.addEventListener("keydown", (ev) => {
     iuFloat(["✿", "💙", "❀", "✿"], window.innerWidth - 60, window.innerHeight - 40, 14, "iu-blue");
   } else if (iuTyped.endsWith("luna")) {
     iuTyped = ""; iuMoon(!document.querySelector(".iu-moon"));
+  } else if (iuTyped.endsWith("wlgt") || iuTyped.endsWith("wlgyt") || iuTyped.endsWith("tangerines")) {
+    iuTyped = ""; iuRain(["🍊", "🍊", "🍊", "🌿"], 34);
   } else if (iuTyped.endsWith("celebrity")) {
     iuTyped = "";
     document.documentElement.classList.add("iu-celeb");
