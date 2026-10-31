@@ -17,7 +17,7 @@ function gsBuild() {
   gsIndex = items; gsIndexFor = ver;
   return items;
 }
-const GS_KINDS = [["artist", "Artistas"], ["song", "Músicas"], ["guest", "Convidados"], ["episode", "Episódios"]];
+const GS_KINDS = [["secret", "Para UAENA"], ["artist", "Artistas"], ["song", "Músicas"], ["guest", "Convidados"], ["episode", "Episódios"]];
 // best matches first: whole name, then start of the name, then start of a word, then anywhere; bigger counts break ties
 function gsFind(q) {
   const t = normText(typeof iuAlias === "function" ? iuAlias(q) : q).trim(); if (!t) return [];
@@ -36,6 +36,8 @@ function gsFind(q) {
       .sort((a, b) => a.s - b.s || b.it.n - a.it.n || (b.it.seq || 0) - (a.it.seq || 0) || byName(a.it.label, b.it.label));
     out.push(...hits.slice(0, kind === "episode" ? 6 : 5).map((h) => h.it));
   }
+  const secret = typeof iuSecretItem === "function" && iuSecretItem(q); // see easter-iu.js
+  if (secret) out.unshift(secret);
   return out;
 }
 const GS_ICON = {
@@ -43,6 +45,7 @@ const GS_ICON = {
   song: '<path d="M4 6h10M4 12h10M4 18h6M17 16V4l4 2"/><circle cx="15" cy="17" r="2.5"/>',
   guest: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   episode: '<rect x="3" y="5" width="18" height="13" rx="2"/><path d="m10 9 5 2.5-5 2.5z"/>',
+  secret: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
 };
 function gsOpen() {
   if ($("#gsearch")) { $("#gs-in").focus(); return; }
@@ -89,6 +92,7 @@ function gsMove(i) {
 }
 function gsGo(it) {
   gsClose();
+  if (it.kind === "secret") { it.open(); return; }
   // same address as now: no "hashchange", so route by hand
   const go = (h) => { if (location.hash === "#" + h) routeFromHash(); else location.hash = h; };
   if (it.kind === "artist") go("artista/" + encodeURIComponent(it.label));

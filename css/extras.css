@@ -168,3 +168,22 @@ html.sc-open { overflow: hidden; }
   :root[data-iu] .a-hero .av[data-type="artist"][data-name="IU" i]::after { animation: iu-crown 2.4s ease-in-out infinite; }
   @keyframes iu-crown { 0%, 100% { transform: rotate(-22deg) translateY(0); } 50% { transform: rotate(-16deg) translateY(-3px); } }
 }
+/* more IU easter eggs (js/easter-iu.js) */
+.iu-float.iu-blue { color: #3b82f6; text-shadow: 0 0 6px rgba(59, 130, 246, .45); }
+.iu-moon { position: fixed; z-index: 85; top: 14px; right: 24px; font-size: 44px; line-height: 1; pointer-events: none; filter: drop-shadow(0 0 14px rgba(255, 236, 170, .75)); animation: iu-moon-in 1.2s ease-out; }
+@keyframes iu-moon-in { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+.iu-celeb .av { animation: iu-shine 1s ease-in-out 3; }
+@keyframes iu-shine { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); filter: none; } 50% { box-shadow: 0 0 0 3px rgba(255, 215, 0, .85), 0 0 18px rgba(255, 215, 0, .65); filter: brightness(1.15); } }
+.iu-bday { position: fixed; z-index: 85; transform: translateX(-50%); padding: 3px 10px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line-strong); box-shadow: 0 6px 18px rgba(0, 0, 0, .15); color: var(--ink); font-size: 12px; white-space: nowrap; pointer-events: none; }
+/* lilac mode: a heart beside IU's songs (song avatars carry the original artist) */
+:root[data-iu] .av[data-type="song"][data-artist="IU" i] + .who-text b::after { content: " 💜"; }
+.iu-all-box { width: min(620px, 100%); }
+.iu-all-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.iu-all-list li { padding: 9px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+.iu-all-list li > div { display: flex; align-items: baseline; gap: 8px; }
+.iu-all-list li small { color: var(--muted); font-size: 12px; }
+.iu-all-n { margin-left: auto; font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.iu-all-list p { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.iu-all-list p a { color: var(--accent); text-decoration: none; }
+.iu-all-list p a:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .iu-moon, .iu-celeb .av { animation: none; } }
