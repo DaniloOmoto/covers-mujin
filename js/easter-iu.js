@@ -11,6 +11,7 @@
 //  • type "blueming" (2019) -> blue flowers rise from the bottom corners
 //  • "Hotel del Luna" (2019): between midnight and 6 am her page shows a moon; type "luna" to see it any time (again: hide)
 //  • type "celebrity" (2021) -> the photos on screen shine for a few seconds
+//  • type "mymister" or "my mister" (나의 아저씨, 2018, a quiet winter story) -> the screen dims and slow snow falls
 //  • type "wlgt", "wlgyt" or "tangerines" (When Life Gives You Tangerines, 폭싹 속았수다, 2025, set on Jeju) -> it rains tangerines
 //  • hold the mouse on her photo -> days left until her birthday
 //  • the search understands 아이유, 이지은, Lee Ji-eun and dlwlrma as IU, and those names (not "iu") add a hidden result:
@@ -38,21 +39,32 @@ function iuFloat(chars, x, y, n, cls) {
   }
 }
 
-// things falling from the top of the screen (tangerines)
-function iuRain(chars, n) {
+// things falling from the top of the screen (tangerines, snow). opt: { cls, size: [min, max], secs: [min, max], spread }
+function iuRain(chars, n, opt = {}) {
   if (iuCalm()) return;
+  const [s0, s1] = opt.size || [18, 36], [d0, d1] = opt.secs || [2.2, 3.8], spread = opt.spread || 1400;
   for (let i = 0; i < n; i++) {
     const s = document.createElement("span");
-    s.className = "iu-rain"; s.setAttribute("aria-hidden", "true");
+    s.className = "iu-rain" + (opt.cls ? " " + opt.cls : ""); s.setAttribute("aria-hidden", "true");
     s.textContent = chars[Math.floor(Math.random() * chars.length)];
     s.style.left = Math.round(Math.random() * (window.innerWidth - 40)) + "px";
-    s.style.fontSize = 18 + Math.round(Math.random() * 18) + "px";
-    s.style.animationDuration = (2.2 + Math.random() * 1.6).toFixed(2) + "s";
-    s.style.animationDelay = Math.round(Math.random() * 1400) + "ms";
+    s.style.fontSize = s0 + Math.round(Math.random() * (s1 - s0)) + "px";
+    const secs = d0 + Math.random() * (d1 - d0), delay = Math.random() * spread;
+    s.style.animationDuration = secs.toFixed(2) + "s";
+    s.style.animationDelay = Math.round(delay) + "ms";
     s.style.setProperty("--spin", (Math.random() < 0.5 ? -1 : 1) * (90 + Math.round(Math.random() * 270)) + "deg");
     document.body.appendChild(s);
-    setTimeout(() => s.remove(), 5400);
+    setTimeout(() => s.remove(), secs * 1000 + delay + 200);
   }
+}
+// My Mister: the screen dims like a winter night and slow snow falls, then it all fades away
+function iuWinterNight() {
+  if (document.querySelector(".iu-night")) return;
+  const veil = document.createElement("div"); veil.className = "iu-night"; veil.setAttribute("aria-hidden", "true");
+  document.body.appendChild(veil);
+  setTimeout(() => veil.classList.add("out"), 7000);
+  setTimeout(() => veil.remove(), 8600);
+  iuRain(["❄", "❅", "•", "•"], 46, { cls: "iu-snow", size: [8, 20], secs: [5.5, 8.5], spread: 3200 });
 }
 
 // words typed outside of the text fields
@@ -60,6 +72,7 @@ let iuTyped = "";
 document.addEventListener("keydown", (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.key.length !== 1) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "") || (ev.target && ev.target.isContentEditable)) return;
+  if (ev.key === " " && iuTyped.endsWith("my")) ev.preventDefault(); // "my mister": the space would scroll the page
   iuTyped = (iuTyped + ev.key.toLowerCase()).slice(-12);
   if (iuTyped.endsWith("dlwlrma")) {
     iuTyped = "";
@@ -72,6 +85,8 @@ document.addEventListener("keydown", (ev) => {
     iuFloat(["✿", "💙", "❀", "✿"], window.innerWidth - 60, window.innerHeight - 40, 14, "iu-blue");
   } else if (iuTyped.endsWith("luna")) {
     iuTyped = ""; iuMoon(!document.querySelector(".iu-moon"));
+  } else if (iuTyped.endsWith("mymister") || iuTyped.endsWith("my mister")) {
+    iuTyped = ""; iuWinterNight();
   } else if (iuTyped.endsWith("wlgt") || iuTyped.endsWith("wlgyt") || iuTyped.endsWith("tangerines")) {
     iuTyped = ""; iuRain(["🍊", "🍊", "🍊", "🌿"], 34);
   } else if (iuTyped.endsWith("celebrity")) {
