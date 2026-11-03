@@ -1,7 +1,10 @@
 // ---------------------------------------------------------------- "Enquetes" (Live do Tohr)
+// Folders are cards that hold polls (e.g. "Premiação MAMA 2026", with one poll per category); polls can also stand alone.
 // Anyone votes once per poll (an id kept in this browser; the server also limits votes per network, see api/polls.js).
-// With the password: create, edit, close/reopen and delete. Results show after voting or when the poll ends.
-state.polls = null; // { list, loading, error, editing: id | "new" | null, delArm: id }
+// With the password: create/edit/delete folders and polls, close and reopen. Addresses: #enquetes, #enquetes/<pasta>,
+// #enquete/<id> (a shared poll).
+state.polls = null; // { list, folders, loading, error, dir, q, editing, fEditing, delArm, pick, more, focus }
+const POLL_MAX = 30, POLL_SHOW = 6;
 const POLL_VOTER_KEY = "mujin_voter", POLL_VOTES_KEY = "mujin_votes";
 function pollVoter() {
   let v = lsGet(POLL_VOTER_KEY, "");
@@ -14,78 +17,205 @@ function pollVoter() {
 }
 const myVotes = () => { try { return JSON.parse(lsGet(POLL_VOTES_KEY, "{}")) || {}; } catch (e) { return {}; } };
 const setMyVote = (id, opt) => { const m = myVotes(); m[id] = opt; lsSet(POLL_VOTES_KEY, JSON.stringify(m)); };
+const pollState = () => (state.polls = state.polls || { list: [], folders: [] });
 
 async function loadPolls() {
-  state.polls = { ...(state.polls || { list: [] }), loading: true, error: "" }; renderPolls();
+  const P = pollState(); P.loading = true; P.error = ""; renderPolls();
   try {
     const j = await api("/api/polls");
-    state.polls = { ...state.polls, list: j.polls || [], loading: false };
-  } catch (e) { state.polls = { ...state.polls, loading: false, error: "Não foi possível carregar as enquetes agora." }; }
-  renderPolls();
+    P.list = j.polls || []; P.folders = j.folders || [];
+  } catch (e) { P.error = "Não foi possível carregar as enquetes agora."; }
+  P.loading = false; renderPolls();
 }
 const pollPut = (p) => { const L = state.polls.list, i = L.findIndex((x) => x.id === p.id); if (i >= 0) L[i] = p; else L.unshift(p); };
+const folderPut = (f) => { const L = state.polls.folders, i = L.findIndex((x) => x.id === f.id); if (i >= 0) L[i] = f; else L.unshift(f); };
 const pollWhen = (iso) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const pollDay = (iso) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit" }).format(new Date(iso));
 // <input type="datetime-local"> works in the browser's time: convert both ways
 const toLocalInput = (iso) => { if (!iso) return ""; const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
+const pollGo = (dir) => { location.hash = dir ? "enquetes/" + encodeURIComponent(dir) : "enquetes"; };
 
+const pollIco = {
+  link: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+  edit: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>',
+  lock: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  open: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>',
+  del: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  trophy: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
+  folder: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>',
+  arrow: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+};
+// "encerra em 2 dias", "encerra em 3 h", "encerrou 02/11 20:00"
+function pollLeft(p) {
+  if (!p.closesAt) return "";
+  const ms = Date.parse(p.closesAt) - Date.now();
+  if (ms <= 0) return "encerrou " + pollWhen(p.closesAt);
+  const h = ms / 36e5;
+  return "encerra " + (h < 1 ? `em ${Math.max(1, Math.round(ms / 6e4))} min` : h < 48 ? `em ${Math.round(h)} h` : `em ${Math.round(h / 24)} dias`);
+}
+
+// ---------------------------------------------------------------- forms
 function pollFormHtml(p) {
-  const opts = p ? p.options.map((o) => o.text).join("\n") : "";
+  const P = state.polls, opts = p ? p.options.map((o) => o.text).join("\n") : "", folder = p ? p.folder || "" : P.dir || "";
   return `<form class="poll-form" data-poll-form="${p ? esc(p.id) : ""}">
-    <label class="field"><span>Pergunta</span><input type="text" name="q" maxlength="200" required value="${p ? esc(p.question) : ""}" placeholder="Ex.: Qual anime vemos depois?"></label>
-    <label class="field"><span>Opções <small>(uma por linha, de 2 a 10)</small></span><textarea name="o" rows="5" required placeholder="Naruto&#10;Frieren&#10;One Piece">${esc(opts)}</textarea></label>
+    <label class="field"><span>${folder ? "Categoria ou pergunta" : "Pergunta"}</span><input type="text" name="q" maxlength="200" required value="${p ? esc(p.question) : ""}" placeholder="${folder ? "Ex.: Música do ano" : "Ex.: Qual anime vemos depois?"}"></label>
+    <label class="field"><span>Opções <small>(uma por linha, de 2 a ${POLL_MAX})</small> <small class="poll-count" data-poll-count>${p ? p.options.length : 0}/${POLL_MAX}</small></span><textarea name="o" rows="${Math.min(14, Math.max(5, p ? p.options.length + 1 : 5))}" required placeholder="${folder ? "IU — Shh..&#10;NewJeans — Supernatural&#10;aespa — Supernova" : "Naruto&#10;Frieren&#10;One Piece"}">${esc(opts)}</textarea></label>
     ${p ? `<p class="hint">Mudar o texto de uma opção mantém os votos dela; apagar a linha apaga a opção.</p>` : ""}
-    <label class="field"><span>Encerra em <small>(opcional)</small></span><input type="datetime-local" name="c" value="${p ? esc(toLocalInput(p.closesAt)) : ""}"></label>
-    <div class="poll-form-act"><button class="btn sm primary" type="submit">${p ? "Salvar" : "Criar enquete"}</button><button class="btn sm ghost" type="button" data-poll="cancel">Cancelar</button></div>
+    <div class="poll-form-row">
+      <label class="field"><span>Pasta</span><select name="f"><option value="">Sem pasta (avulsa)</option>${P.folders.map((f) => `<option value="${esc(f.id)}"${f.id === folder ? " selected" : ""}>${esc(f.name)}</option>`).join("")}</select></label>
+      <label class="field"><span>Encerra em <small>(opcional)</small></span><input type="datetime-local" name="c" value="${p ? esc(toLocalInput(p.closesAt)) : ""}"></label>
+    </div>
+    <div class="poll-form-act"><button class="btn sm primary" type="submit">${p ? "Salvar" : folder ? "Criar categoria" : "Criar enquete"}</button><button class="btn sm ghost" type="button" data-poll="cancel">Cancelar</button></div>
+  </form>`;
+}
+function folderFormHtml(f) {
+  return `<form class="poll-form" data-folder-form="${f ? esc(f.id) : ""}">
+    <label class="field"><span>Nome da pasta</span><input type="text" name="n" maxlength="80" required value="${f ? esc(f.name) : ""}" placeholder="Ex.: Premiação MAMA 2026"></label>
+    <label class="field"><span>Descrição <small>(opcional)</small></span><textarea name="d" rows="3" maxlength="400" placeholder="Ex.: Vote nos seus favoritos em cada categoria!">${f ? esc(f.desc || "") : ""}</textarea></label>
+    <div class="poll-form-act"><button class="btn sm primary" type="submit">${f ? "Salvar pasta" : "Criar pasta"}</button><button class="btn sm ghost" type="button" data-poll="fcancel">Cancelar</button></div>
   </form>`;
 }
 
-function pollCardHtml(p, mine) {
-  const P = state.polls, voted = mine[p.id];
-  if (P.editing === p.id) return `<article class="panel poll-card">${pollFormHtml(p)}</article>`;
-  const status = !p.open ? `<span class="poll-st closed">Encerrada</span>` : p.closesAt ? `<span class="poll-st">Até ${esc(pollWhen(p.closesAt))}</span>` : `<span class="poll-st open">Aberta</span>`;
-  const max = Math.max(0, ...p.options.map((o) => o.votes));
-  const body = p.open && !voted
-    ? `<div class="poll-opts">${p.options.map((o) => `<button class="poll-opt" type="button" data-poll="vote" data-id="${esc(p.id)}" data-o="${esc(o.id)}">${esc(o.text)}</button>`).join("")}</div>
-       ${state.canEdit ? `<details class="poll-peek"><summary>Ver parcial (${plural(p.total, "voto", "votos")})</summary>${pollResHtml(p, voted, max)}</details>` : ""}`
-    : pollResHtml(p, voted, max);
-  const tools = state.canEdit ? `<div class="poll-tools">
-      <button class="btn sm ghost" type="button" data-poll="edit" data-id="${esc(p.id)}">Editar</button>
-      <button class="btn sm ghost" type="button" data-poll="toggle" data-id="${esc(p.id)}">${p.closed ? "Reabrir" : "Encerrar"}</button>
-      <button class="btn sm ghost danger" type="button" data-poll="del" data-id="${esc(p.id)}">${P.delArm === p.id ? "Confirmar exclusão" : "Excluir"}</button></div>` : "";
-  return `<article class="panel poll-card${p.open ? "" : " is-closed"}" id="poll-${esc(p.id)}">
-    <div class="poll-head"><h2>${esc(p.question)}</h2>${status}</div>
+// ---------------------------------------------------------------- a poll
+function pollCardHtml(p, mine, inFolder) {
+  const P = state.polls, voted = mine[p.id], pick = P.pick[p.id], more = P.more.has(p.id);
+  if (P.editing === p.id) return `<article class="panel poll-card is-editing" id="poll-${esc(p.id)}">${pollFormHtml(p)}</article>`;
+  const left = pollLeft(p), f = !inFolder && p.folder && P.folders.find((x) => x.id === p.folder);
+  const status = !p.open ? `<span class="poll-st closed">Encerrada</span>`
+    : `<span class="poll-st open"><i class="poll-dot"></i>${left ? esc(left.replace(/^encerra em /, "mais ")) : "Aberta"}</span>`;
+  const voting = p.open && !voted;
+  let body;
+  if (voting) {
+    const opts = more ? p.options : p.options.slice(0, POLL_SHOW);
+    body = `<div class="poll-opts" role="radiogroup" aria-label="${esc(p.question)}">${opts.map((o) => `<button class="poll-opt${pick === o.id ? " on" : ""}" type="button" role="radio" aria-checked="${pick === o.id}" data-poll="pick" data-id="${esc(p.id)}" data-o="${esc(o.id)}"><i class="poll-radio"></i><span>${esc(o.text)}</span></button>`).join("")}</div>
+      ${pollMoreBtn(p, more)}
+      <div class="poll-vote-row"><button class="btn sm primary" type="button" data-poll="vote" data-id="${esc(p.id)}"${pick ? "" : " disabled"}>Votar</button><span class="hint">${pick ? "Confira e confirme: não dá para mudar depois." : "Escolha uma opção."}</span></div>
+      ${state.canEdit && p.total ? `<details class="poll-peek"><summary>Ver parcial</summary>${pollResHtml(p, voted, true)}</details>` : ""}`;
+  } else body = pollResHtml(p, voted, more) + pollMoreBtn(p, more);
+  const meta = [plural(p.total, "voto", "votos"), voted ? "você votou" : "", p.open && left ? left : "", inFolder ? "" : "criada " + pollDay(p.createdAt)].filter(Boolean);
+  const tools = `<div class="poll-tools">
+      <button class="icon-btn" type="button" data-poll="link" data-id="${esc(p.id)}" title="Copiar link" aria-label="Copiar link">${pollIco.link}</button>
+      ${state.canEdit ? `<button class="icon-btn" type="button" data-poll="edit" data-id="${esc(p.id)}" title="Editar" aria-label="Editar">${pollIco.edit}</button>
+      <button class="icon-btn" type="button" data-poll="toggle" data-id="${esc(p.id)}" title="${p.closed ? "Reabrir" : "Encerrar agora"}" aria-label="${p.closed ? "Reabrir" : "Encerrar agora"}">${p.closed ? pollIco.open : pollIco.lock}</button>
+      ${P.delArm === p.id ? `<button class="btn sm danger-solid" type="button" data-poll="del" data-id="${esc(p.id)}">Excluir mesmo?</button>` : `<button class="icon-btn danger" type="button" data-poll="del" data-id="${esc(p.id)}" title="Excluir" aria-label="Excluir">${pollIco.del}</button>`}` : ""}</div>`;
+  return `<article class="panel poll-card${p.open ? "" : " is-closed"}${voting ? " is-voting" : ""}" id="poll-${esc(p.id)}">
+    <div class="poll-head"><div class="poll-title">${f ? `<button class="poll-folder" type="button" data-poll="dir" data-v="${esc(f.id)}" title="Abrir a pasta">${esc(f.name)}</button>` : ""}<h2>${esc(p.question)}</h2></div>${status}</div>
     ${body}
-    <p class="poll-foot hint">${plural(p.total, "voto", "votos")}${voted ? " · você já votou" : p.open ? " · um voto por pessoa" : ""}</p>
-    ${tools}</article>`;
+    <div class="poll-foot"><span class="hint">${meta.map(esc).join(" · ")}</span>${tools}</div></article>`;
 }
-function pollResHtml(p, voted, max) {
-  return `<ol class="poll-res">${p.options.map((o) => {
-    const pct = p.total ? Math.round((o.votes / p.total) * 100) : 0;
-    return `<li class="${o.id === voted ? "mine" : ""}${o.votes && o.votes === max ? " top" : ""}"><div class="poll-bar" style="--w:${pct}%"></div>
-      <span class="poll-txt">${esc(o.text)}${o.id === voted ? ` <small>seu voto</small>` : ""}</span><span class="poll-num"><b>${pct}%</b> <small>${o.votes}</small></span></li>`;
+function pollMoreBtn(p, more) {
+  return p.options.length > POLL_SHOW ? `<button class="poll-more" type="button" data-poll="more" data-id="${esc(p.id)}" aria-expanded="${more}">${more ? "Mostrar menos" : `Mostrar todas as ${p.options.length} opções`}</button>` : "";
+}
+// results: most voted first (ties keep the poll's order); the winner of an ended poll gets a trophy
+function pollResHtml(p, voted, all) {
+  const max = Math.max(0, ...p.options.map((o) => o.votes));
+  let list = p.options.map((o, i) => ({ ...o, i })).sort((a, b) => b.votes - a.votes || a.i - b.i);
+  if (!all) { const cut = list.slice(0, POLL_SHOW); if (voted && !cut.some((o) => o.id === voted)) { const m = list.find((o) => o.id === voted); if (m) cut[cut.length - 1] = m; } list = cut; }
+  return `<ol class="poll-res">${list.map((o) => {
+    const pct = p.total ? Math.round((o.votes / p.total) * 100) : 0, top = o.votes && o.votes === max;
+    return `<li class="${o.id === voted ? "mine" : ""}${top ? " top" : ""}${o.votes ? "" : " zero"}"><div class="poll-bar" style="--w:${pct}%"></div>
+      <span class="poll-txt">${top && !p.open ? `<span class="poll-win" title="Mais votada">${pollIco.trophy}</span>` : ""}${esc(o.text)}${o.id === voted ? ` <small>seu voto</small>` : ""}</span><span class="poll-num"><b>${pct}%</b> <small>${plural(o.votes, "voto", "votos")}</small></span></li>`;
   }).join("")}</ol>`;
 }
+const pollGrid = (list, mine, inFolder) => {
+  const open = list.filter((p) => p.open).sort((a, b) => !!mine[a.id] - !!mine[b.id]), closed = list.filter((p) => !p.open); // waiting for your vote first
+  return `${open.length ? `<div class="poll-grid">${open.map((p) => pollCardHtml(p, mine, inFolder)).join("")}</div>` : ""}
+    ${closed.length ? `<h2 class="poll-sec">Encerradas <small>${closed.length}</small></h2><div class="poll-grid">${closed.map((p) => pollCardHtml(p, mine, inFolder)).join("")}</div>` : ""}`;
+};
 
+// ---------------------------------------------------------------- folders
+function folderStats(f, mine) {
+  const polls = state.polls.list.filter((p) => p.folder === f.id), open = polls.filter((p) => p.open);
+  const voted = open.filter((p) => mine[p.id]).length;
+  return { polls, open: open.length, voted, waiting: open.length - voted, votes: polls.reduce((n, p) => n + p.total, 0) };
+}
+function folderCardHtml(f, mine) {
+  const s = folderStats(f, mine), pct = s.open ? Math.round((s.voted / s.open) * 100) : 0;
+  return `<button class="panel poll-folder-card${s.open ? "" : " is-closed"}" type="button" data-poll="dir" data-v="${esc(f.id)}">
+    <span class="pf-top"><span class="pf-ic">${pollIco.trophy}</span>${s.waiting ? `<span class="poll-st open"><i class="poll-dot"></i>${s.waiting} esperando seu voto</span>` : s.open ? `<span class="poll-st done">Você votou em tudo</span>` : `<span class="poll-st closed">${s.polls.length ? "Encerrada" : "Vazia"}</span>`}</span>
+    <b class="pf-name">${esc(f.name)}</b>
+    ${f.desc ? `<span class="pf-desc">${esc(f.desc)}</span>` : ""}
+    <span class="pf-meta">${plural(s.polls.length, "categoria", "categorias")}${s.open && s.open < s.polls.length ? ` · ${s.open} abertas` : ""} · ${plural(s.votes, "voto", "votos")}</span>
+    ${s.open ? `<span class="pf-prog" aria-label="Você votou em ${s.voted} de ${s.open}"><i style="--w:${pct}%"></i></span><span class="pf-meta">Você votou em ${s.voted} de ${s.open}</span>` : ""}
+    <span class="pf-go">Abrir ${pollIco.arrow}</span></button>`;
+}
+function folderViewHtml(f, mine) {
+  const P = state.polls, s = folderStats(f, mine), pct = s.open ? Math.round((s.voted / s.open) * 100) : 0;
+  const head = P.fEditing === f.id ? `<div class="panel poll-fhead is-editing">${folderFormHtml(f)}</div>`
+    : `<div class="panel poll-fhead">
+      <div class="pfh-main"><span class="pf-ic big">${pollIco.trophy}</span><div class="pfh-txt"><h2>${esc(f.name)}</h2>${f.desc ? `<p class="pf-desc">${esc(f.desc)}</p>` : ""}
+        <p class="pf-meta">${plural(s.polls.length, "categoria", "categorias")} · ${plural(s.votes, "voto", "votos")}${s.open ? ` · você votou em ${s.voted} de ${s.open}` : ""}</p>
+        ${s.open ? `<span class="pf-prog"><i style="--w:${pct}%"></i></span>` : ""}</div></div>
+      <div class="pfh-tools">
+        <button class="btn sm ghost" type="button" data-poll="flink" data-v="${esc(f.id)}">${pollIco.link} Copiar link</button>
+        ${state.canEdit ? `<button class="btn sm ghost" type="button" data-poll="fedit" data-v="${esc(f.id)}">${pollIco.edit} Editar pasta</button>
+        ${s.polls.length ? `<button class="btn sm ghost" type="button" data-poll="fclose" data-v="${esc(f.id)}">${s.open ? pollIco.lock + " Encerrar todas" : pollIco.open + " Reabrir todas"}</button>` : ""}
+        ${P.delArm === "f:" + f.id ? `<button class="btn sm danger-solid" type="button" data-poll="fdel" data-v="${esc(f.id)}">Excluir a pasta${s.polls.length ? ` e ${plural(s.polls.length, "categoria", "categorias")}` : ""}?</button>` : `<button class="btn sm ghost danger" type="button" data-poll="fdel" data-v="${esc(f.id)}">${pollIco.del} Excluir</button>`}` : ""}
+      </div></div>`;
+  return `<a class="poll-back" href="#enquetes" data-poll="up">← Todas as enquetes</a>${head}
+    ${state.canEdit ? (P.editing === "new" ? `<article class="panel poll-card is-editing poll-new-card"><h2 class="poll-form-title">Nova categoria</h2>${pollFormHtml(null)}</article>` : `<div class="poll-new"><button class="btn sm primary" type="button" data-poll="new">+ Nova categoria</button></div>`) : ""}
+    ${s.polls.length ? pollGrid(s.polls, mine, true) : pollEmpty(state.canEdit ? "Crie a primeira categoria em “+ Nova categoria”." : "As categorias aparecem aqui assim que forem abertas.", "Nenhuma categoria ainda.")}`;
+}
+const pollEmpty = (sub, title) => `<div class="poll-empty">${pollIco.trophy.replace('class="i"', 'class="i big"')}<p><b>${esc(title)}</b><br><span class="hint">${esc(sub)}</span></p></div>`;
+
+// ---------------------------------------------------------------- the page
 function renderPolls() {
   const el = $("#poll-body"); if (!el) return;
-  const P = state.polls || { list: [] }, mine = myVotes();
-  const open = P.list.filter((p) => p.open), closed = P.list.filter((p) => !p.open);
-  el.innerHTML = `${state.canEdit ? (P.editing === "new" ? `<article class="panel poll-card">${pollFormHtml(null)}</article>` : `<div class="poll-new"><button class="btn sm primary" type="button" data-poll="new">+ Nova enquete</button></div>`) : ""}
-    ${P.error ? `<p class="err">${esc(P.error)}</p>` : ""}
-    ${!P.list.length ? `<p class="hint">${P.loading ? "Carregando…" : "Nenhuma enquete por enquanto."}</p>` : ""}
-    ${open.length ? `<div class="poll-grid">${open.map((p) => pollCardHtml(p, mine)).join("")}</div>` : ""}
-    ${closed.length ? `<h2 class="poll-sec">Encerradas</h2><div class="poll-grid">${closed.map((p) => pollCardHtml(p, mine)).join("")}</div>` : ""}`;
+  const P = pollState(), mine = myVotes();
+  P.pick = P.pick || {}; P.more = P.more || new Set(); P.folders = P.folders || [];
+  // a shared poll inside a folder: open its folder
+  if (P.focus && !P.loading) { const fp = P.list.find((p) => p.id === P.focus); if (fp && fp.folder && P.folders.some((f) => f.id === fp.folder)) { P.dir = fp.folder; try { history.replaceState(null, "", "#enquetes/" + encodeURIComponent(fp.folder)); } catch (e) {} } }
+  const dir = P.dir && P.folders.find((f) => f.id === P.dir);
+  if (P.dir && !dir && !P.loading) P.dir = null;
+  if (!$("#v-enquetes").hidden) document.title = (dir ? dir.name + " · " : "") + "Enquetes · Central do Tohr";
+  if (!P.list.length && !P.folders.length && P.loading) {
+    el.innerHTML = `<div class="poll-grid">${'<article class="panel poll-card poll-skel"><i></i><i></i><i></i><i></i></article>'.repeat(2)}</div>`; return;
+  }
+  const err = P.error ? `<p class="err">${esc(P.error)}</p>` : "";
+  if (dir) { el.innerHTML = err + folderViewHtml(dir, mine); return pollFocus(); }
+  const q = normText(P.q || "");
+  const loose = P.list.filter((p) => !p.folder || !P.folders.some((f) => f.id === p.folder));
+  const waiting = P.list.filter((p) => p.open && !mine[p.id]).length;
+  const bar = `<div class="poll-bar-top"><span class="hint">${waiting ? `${plural(waiting, "enquete esperando", "enquetes esperando")} o seu voto` : P.list.length ? "Você já votou em todas as enquetes abertas." : ""}</span>
+    <span class="spacer"></span>
+    ${P.list.length > 4 ? `<input type="search" id="poll-q" placeholder="Buscar enquete ou categoria" aria-label="Buscar enquete ou categoria" value="${esc(P.q || "")}">` : ""}
+    ${state.canEdit ? `<button class="btn sm" type="button" data-poll="fnew">${pollIco.folder} Nova pasta</button><button class="btn sm primary" type="button" data-poll="new">+ Nova enquete</button>` : ""}</div>`;
+  const forms = `${state.canEdit && P.fEditing === "new" ? `<article class="panel poll-card is-editing poll-new-card"><h2 class="poll-form-title">Nova pasta</h2><p class="hint">Uma pasta vira um card com várias enquetes dentro, por exemplo uma premiação com uma enquete para cada categoria.</p>${folderFormHtml(null)}</article>` : ""}
+    ${state.canEdit && P.editing === "new" ? `<article class="panel poll-card is-editing poll-new-card"><h2 class="poll-form-title">Nova enquete</h2>${pollFormHtml(null)}</article>` : ""}`;
+  if (q) { // search everything, folders included
+    const hits = P.list.filter((p) => normText([p.question, ...p.options.map((o) => o.text), (P.folders.find((f) => f.id === p.folder) || {}).name || ""].join(" ")).includes(q));
+    el.innerHTML = bar + forms + err + (hits.length ? pollGrid(hits, mine, false) : pollEmpty("Tente outra palavra.", "Nada encontrado."));
+    return pollFocus();
+  }
+  const folders = P.folders.slice().sort((a, b) => (folderStats(b, mine).open > 0) - (folderStats(a, mine).open > 0)); // with open polls first
+  el.innerHTML = `${bar}${forms}${err}
+    ${folders.length ? `<h2 class="poll-sec">Pastas <small>${folders.length}</small></h2><div class="poll-grid poll-folders">${folders.map((f) => folderCardHtml(f, mine)).join("")}</div>` : ""}
+    ${loose.length ? `${folders.length ? `<h2 class="poll-sec">Enquetes avulsas <small>${loose.length}</small></h2>` : ""}${pollGrid(loose, mine, false)}` : ""}
+    ${!folders.length && !loose.length && !P.loading ? pollEmpty(state.canEdit ? "Crie uma pasta (ex.: uma premiação com várias categorias) ou uma enquete avulsa." : "Quando o Tohr abrir uma votação, ela aparece aqui.", "Nenhuma enquete por enquanto.") : ""}`;
+  pollFocus();
+}
+function pollFocus() {
+  const P = state.polls; if (!P.focus || P.loading) return;
+  const c = document.getElementById("poll-" + P.focus); P.focus = null;
+  if (c) { c.scrollIntoView({ behavior: "smooth", block: "center" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 2200); }
 }
 
+// ---------------------------------------------------------------- actions
 async function pollVote(id, opt, btn) {
-  for (const b of document.querySelectorAll(`[data-poll="vote"][data-id="${CSS.escape(id)}"]`)) b.disabled = true;
-  if (btn) btn.classList.add("busy");
+  if (!opt) return;
+  for (const b of document.querySelectorAll(`#poll-${CSS.escape(id)} button`)) b.disabled = true;
+  if (btn) { btn.classList.add("busy"); btn.textContent = "Enviando…"; }
   let r, j = null;
   try { r = await fetch("/api/polls?id=" + encodeURIComponent(id), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vote: opt, voter: pollVoter() }) }); j = await r.json(); }
   catch (e) { toast("Sem conexão. Tente votar de novo."); renderPolls(); return; }
   if (j && j.poll) pollPut(j.poll);
-  if (r.ok) { setMyVote(id, opt); toast("Voto registrado!"); }
-  else {
+  delete state.polls.pick[id];
+  if (r.ok) {
+    setMyVote(id, opt);
+    const p = state.polls.list.find((x) => x.id === id), mine = myVotes();
+    const next = p && p.folder && state.polls.list.filter((x) => x.folder === p.folder && x.open && !mine[x.id]).length;
+    toast(next ? `Voto registrado! ${next === 1 ? "Falta 1 categoria" : `Faltam ${next} categorias`} nesta pasta.` : "Voto registrado! Veja como está a votação.");
+  } else {
     if (r.status === 409) setMyVote(id, myVotes()[id] || "?");
     if (r.status === 404) state.polls.list = state.polls.list.filter((p) => p.id !== id);
     toast((j && j.error) || "Não foi possível votar agora.");
@@ -96,7 +226,7 @@ async function pollSave(form) {
   const id = form.dataset.pollForm || "enq-" + Date.now().toString(36);
   const prev = state.polls.list.find((p) => p.id === id);
   const lines = form.o.value.split("\n").map((s) => s.trim()).filter(Boolean);
-  // keep each option's id when its line is still there (same position or same text), so the votes stay
+  // keep each option's id when its line is still there (same text, or same position), so the votes stay
   const options = lines.map((text, i) => {
     if (!prev) return text;
     const same = prev.options.find((o) => o.text === text) || prev.options[i];
@@ -105,35 +235,93 @@ async function pollSave(form) {
   const ids = new Set();
   for (const o of options) if (typeof o === "object") { if (ids.has(o.id)) delete o.id; else ids.add(o.id); }
   if (!form.q.value.trim() || lines.length < 2) { toast("Escreva a pergunta e pelo menos duas opções."); return; }
-  if (lines.length > 10) { toast("No máximo 10 opções."); return; }
+  if (lines.length > POLL_MAX) { toast(`No máximo ${POLL_MAX} opções.`); return; }
   const closesAt = form.c.value ? new Date(form.c.value).toISOString() : "";
   try {
-    const j = await api("/api/polls?id=" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify({ poll: { question: form.q.value, options, closesAt, closed: prev ? !!prev.closed : false } }) });
-    pollPut(j.poll); state.polls.editing = null; toast(prev ? "Enquete salva." : "Enquete criada.");
+    const j = await api("/api/polls?id=" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify({ poll: { question: form.q.value, folder: form.f.value, options, closesAt, closed: prev ? !!prev.closed : false } }) });
+    pollPut(j.poll); state.polls.editing = null; toast(prev ? "Salvo." : j.poll.folder ? "Categoria criada." : "Enquete criada.");
   } catch (e) { toast(errMsg(e)); }
   renderPolls();
+}
+async function folderSave(form) {
+  const isNew = !form.dataset.folderForm, id = form.dataset.folderForm || "pasta-" + Date.now().toString(36);
+  try {
+    const j = await api("/api/polls?folder=" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify({ folder: { name: form.n.value, desc: form.d.value } }) });
+    folderPut(j.folder); state.polls.fEditing = null;
+    toast(isNew ? "Pasta criada. Agora crie as categorias." : "Pasta salva.");
+    if (isNew) { state.polls.editing = "new"; pollGo(id); return; }
+  } catch (e) { toast(errMsg(e)); }
+  renderPolls();
+}
+async function pollCopy(url, msg) {
+  try { await navigator.clipboard.writeText(url); toast(msg); } catch (e) { prompt("Copie o link:", url); }
 }
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest && ev.target.closest("[data-poll]"); if (!b || !state.polls) return;
   const P = state.polls, act = b.dataset.poll, id = b.dataset.id, p = id && P.list.find((x) => x.id === id);
-  if (act !== "del") P.delArm = null;
-  if (act === "vote") return pollVote(id, b.dataset.o, b);
-  if (act === "new") { P.editing = "new"; renderPolls(); const q = $("#poll-body input[name=q]"); if (q) q.focus(); return; }
-  if (act === "edit") { P.editing = id; return renderPolls(); }
+  if (act !== "del" && act !== "fdel") P.delArm = null;
+  if (act === "pick") { P.pick[id] = b.dataset.o; return renderPolls(); }
+  if (act === "vote") return pollVote(id, P.pick[id], b);
+  if (act === "more") { P.more.has(id) ? P.more.delete(id) : P.more.add(id); return renderPolls(); }
+  if (act === "dir") { P.q = ""; P.editing = null; return pollGo(b.dataset.v); }
+  if (act === "up") { ev.preventDefault(); P.editing = null; P.fEditing = null; return pollGo(null); }
+  if (act === "link") return pollCopy(location.origin + "/#enquete/" + encodeURIComponent(id), "Link da enquete copiado.");
+  if (act === "flink") return pollCopy(location.origin + "/#enquetes/" + encodeURIComponent(b.dataset.v), "Link da pasta copiado.");
+  if (act === "new") { P.editing = "new"; P.fEditing = null; renderPolls(); const q = $("#poll-body .poll-new-card input[name=q]"); if (q) q.focus(); return; }
+  if (act === "fnew") { P.fEditing = "new"; P.editing = null; renderPolls(); const n = $("#poll-body input[name=n]"); if (n) n.focus(); return; }
+  if (act === "edit") { P.editing = id; renderPolls(); const q = $(`#poll-${CSS.escape(id)} input[name=q]`); if (q) q.focus(); return; }
+  if (act === "fedit") { P.fEditing = b.dataset.v; renderPolls(); const n = $("#poll-body input[name=n]"); if (n) n.focus(); return; }
   if (act === "cancel") { P.editing = null; return renderPolls(); }
+  if (act === "fcancel") { P.fEditing = null; return renderPolls(); }
   if (act === "toggle" && p) {
-    try { const j = await api("/api/polls?id=" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify({ poll: { ...p, closed: !p.closed } }) }); pollPut(j.poll); toast(p.closed ? "Enquete reaberta." : "Enquete encerrada."); }
+    try { const j = await api("/api/polls?id=" + encodeURIComponent(id), { method: "PUT", body: JSON.stringify({ poll: { ...p, closed: !p.closed } }) }); pollPut(j.poll); toast(p.closed ? "Reaberta." : "Encerrada."); }
     catch (e) { toast(errMsg(e)); }
+    return renderPolls();
+  }
+  if (act === "fclose") { // close (or reopen) every poll in the folder
+    const inside = P.list.filter((x) => x.folder === b.dataset.v), close = inside.some((x) => x.open);
+    b.disabled = true;
+    try {
+      for (const x of inside) if (close ? x.open : x.closed) pollPut((await api("/api/polls?id=" + encodeURIComponent(x.id), { method: "PUT", body: JSON.stringify({ poll: { ...x, closed: close } }) })).poll);
+      toast(close ? "Todas as categorias foram encerradas." : "Categorias reabertas.");
+    } catch (e) { toast(errMsg(e)); }
     return renderPolls();
   }
   if (act === "del" && p) {
     if (P.delArm !== id) { P.delArm = id; return renderPolls(); }
-    try { await api("/api/polls?id=" + encodeURIComponent(id), { method: "DELETE" }); P.list = P.list.filter((x) => x.id !== id); P.delArm = null; toast("Enquete excluída."); }
+    try { await api("/api/polls?id=" + encodeURIComponent(id), { method: "DELETE" }); P.list = P.list.filter((x) => x.id !== id); P.delArm = null; toast("Excluída."); }
     catch (e) { toast(errMsg(e)); }
+    return renderPolls();
+  }
+  if (act === "fdel") {
+    const fid = b.dataset.v;
+    if (P.delArm !== "f:" + fid) { P.delArm = "f:" + fid; return renderPolls(); }
+    try {
+      await api("/api/polls?folder=" + encodeURIComponent(fid), { method: "DELETE" });
+      P.list = P.list.filter((x) => x.folder !== fid); P.folders = P.folders.filter((f) => f.id !== fid); P.delArm = null; toast("Pasta excluída.");
+      return pollGo(null);
+    } catch (e) { toast(errMsg(e)); }
     return renderPolls();
   }
 });
 document.addEventListener("submit", (ev) => {
-  const f = ev.target.closest && ev.target.closest("[data-poll-form]"); if (!f) return;
-  ev.preventDefault(); pollSave(f);
+  const f = ev.target.closest && ev.target.closest("[data-poll-form]"), g = ev.target.closest && ev.target.closest("[data-folder-form]");
+  if (f) { ev.preventDefault(); pollSave(f); }
+  if (g) { ev.preventDefault(); folderSave(g); }
+});
+document.addEventListener("input", (ev) => {
+  const t = ev.target;
+  if (t.name === "o" && t.closest && t.closest("[data-poll-form]")) {
+    const n = t.value.split("\n").filter((x) => x.trim()).length, c = t.closest("form").querySelector("[data-poll-count]");
+    if (c) { c.textContent = `${n}/${POLL_MAX}`; c.classList.toggle("over", n > POLL_MAX || n < 2); }
+  }
+  if (t.id === "poll-q") {
+    state.polls.q = t.value; renderPolls();
+    const f = $("#poll-q"); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+  }
+});
+document.addEventListener("keydown", (ev) => {
+  const P = state.polls; if (ev.key !== "Escape" || !P || !ev.target.closest) return;
+  if (ev.target.closest("[data-poll-form]") && P.editing) { P.editing = null; renderPolls(); }
+  else if (ev.target.closest("[data-folder-form]") && P.fEditing) { P.fEditing = null; renderPolls(); }
 });

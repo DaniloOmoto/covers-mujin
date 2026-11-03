@@ -1,12 +1,14 @@
 // GET    /api/polls                              -> { polls: [...] } with the vote counts        (public)
 // POST   /api/polls?id=enq-1  { vote, voter }    -> { poll } after one vote                       (public, once per browser)
-// PUT    /api/polls?id=enq-1  { poll }           -> creates or edits (question, options, end date, closed) (password)
+// PUT    /api/polls?id=enq-1  { poll }           -> creates or edits (question, options, folder, end date, closed) (password)
 // DELETE /api/polls?id=enq-1                                                                     (password)
+// PUT    /api/polls?folder=pasta-1  { folder }   -> creates or edits a folder (name, description)      (password)
+// DELETE /api/polls?folder=pasta-1               -> deletes the folder AND its polls                    (password)
 import { createHash } from "node:crypto";
 import { redis, send, checkAuth, readBody, requireDb } from "./_lib.js";
 import { captureError } from "./_sentry.js";
 import { logChange } from "./_log.js";
-import { POLL_KEY, voteKey, IP_LIMIT, cleanPoll, isOpen, withVotes } from "./_polls.js";
+import { POLL_KEY, FOLDER_KEY, voteKey, IP_LIMIT, cleanPoll, cleanFolder, withVotes } from "./_polls.js";
 
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
 // the voter's network, never stored as such: a hash that only lives as long as the poll can be voted on
@@ -19,12 +21,14 @@ async function load(db, id) {
 
 export default async function handler(req, res) {
   const db = redis();
-  const id = String((req.query && req.query.id) || new URL(req.url, "http://x").searchParams.get("id") || "");
+  const qs = new URL(req.url, "http://x").searchParams;
+  const id = String((req.query && req.query.id) || qs.get("id") || ""), fid = String((req.query && req.query.folder) || qs.get("folder") || "");
   try {
     if (req.method === "GET") {
       const all = (await db.hgetall(POLL_KEY)) || {};
       const polls = await Promise.all(Object.keys(all).map((k) => load(db, k)));
-      return send(res, 200, { polls: polls.filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) }, { "Cache-Control": "no-store" });
+      const folders = Object.values((await db.hgetall(FOLDER_KEY)) || {}).map(parse).filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return send(res, 200, { polls: polls.filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), folders }, { "Cache-Control": "no-store" });
     }
     if (req.method === "POST") { // a vote
       if (!requireDb(res)) return;
@@ -48,14 +52,38 @@ export default async function handler(req, res) {
     }
     if (!checkAuth(req, res)) return;
     if (!requireDb(res)) return;
+    if (fid) { // a folder
+      const prev = parse(await db.hget(FOLDER_KEY, fid));
+      if (req.method === "PUT") {
+        const body = (await readBody(req)) || {};
+        const f = cleanFolder({ ...(body.folder || {}), id: fid }, prev);
+        if (!f) return send(res, 400, { error: "A pasta precisa de um nome." });
+        await db.hset(FOLDER_KEY, { [fid]: JSON.stringify(f) });
+        const d = !prev ? [f.desc || ""] : [prev.name !== f.name && `Nome: ${prev.name} → ${f.name}`, (prev.desc || "") !== (f.desc || "") && "Descrição alterada"];
+        await logChange(req, { area: "enquetes", action: prev ? "pasta editada" : "pasta criada", title: f.name, details: d.filter(Boolean) });
+        return send(res, 200, { folder: f });
+      }
+      if (req.method === "DELETE") {
+        const all = (await db.hgetall(POLL_KEY)) || {};
+        const inside = Object.entries(all).map(([k, v]) => [k, parse(v)]).filter(([, p]) => p && p.folder === fid);
+        for (const [k] of inside) { await db.hdel(POLL_KEY, k); await db.del(voteKey(k)); }
+        await db.hdel(FOLDER_KEY, fid);
+        if (prev) await logChange(req, { area: "enquetes", action: "pasta excluída", title: prev.name, details: inside.map(([, p]) => "− " + p.question) });
+        return send(res, 200, { ok: true, removed: inside.map(([k]) => k) });
+      }
+      return send(res, 405, { error: "Método não permitido." });
+    }
     if (req.method === "PUT") {
       const body = (await readBody(req)) || {};
       const prev = parse(await db.hget(POLL_KEY, id));
       const p = cleanPoll({ ...(body.poll || {}), id }, prev);
       if (!p) return send(res, 400, { error: "A enquete precisa de uma pergunta e de pelo menos duas opções." });
       await db.hset(POLL_KEY, { [id]: JSON.stringify(p) });
-      const d = !prev ? [p.question, ...p.options.map((o) => "+ " + o.text)]
+      if (p.folder && !(await db.hget(FOLDER_KEY, p.folder))) return send(res, 400, { error: "Essa pasta não existe mais." });
+      const fname = async (f) => { const x = f && parse(await db.hget(FOLDER_KEY, f)); return x ? x.name : "—"; };
+      const d = !prev ? [p.question, ...(p.folder ? ["Pasta: " + (await fname(p.folder))] : []), ...p.options.map((o) => "+ " + o.text)]
         : [prev.question !== p.question && `Pergunta: ${p.question}`, !!prev.closed !== !!p.closed && (p.closed ? "Encerrada" : "Reaberta"),
+          (prev.folder || "") !== (p.folder || "") && `Pasta: ${await fname(prev.folder)} → ${await fname(p.folder)}`,
           (prev.closesAt || "") !== (p.closesAt || "") && (p.closesAt ? "Encerra em " + new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(p.closesAt)) : "Sem data para encerrar"),
           ...p.options.filter((o) => !prev.options.some((x) => x.text === o.text)).map((o) => "+ " + o.text),
           ...prev.options.filter((o) => !p.options.some((x) => x.text === o.text)).map((o) => "− " + o.text)].filter(Boolean);

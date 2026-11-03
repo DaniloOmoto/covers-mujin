@@ -22,7 +22,7 @@ function switchView(v) {
   const live = v === "agenda" || v === "enquetes";
   document.body.dataset.area = live ? "live" : "covers";
   const root = $("#crumb-root"); if (root) root.textContent = live ? "Live do Tohr" : "Lee Mujin Service";
-  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} }
+  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v && !location.hash.startsWith("#" + v + "/")) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
   if (v === "planilha" && state.canEdit && typeof loadLog === "function") loadLog();
   if (v === "artista") { renderArtist(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
@@ -36,7 +36,7 @@ function switchView(v) {
 document.addEventListener("click", (ev) => {
   const pb = ev.target.closest(".play"); if (pb) { togglePlay(pb); return; }
   const th = ev.target.closest("[data-theme-set]"); if (th) { setTheme(th.dataset.themeSet); return; }
-  const tab = ev.target.closest(".tab"); if (tab) { switchView(tab.dataset.view); return; }
+  const tab = ev.target.closest(".tab"); if (tab) { if (tab.dataset.view === "enquetes" && location.hash.startsWith("#enquetes/")) { location.hash = "enquetes"; return; } switchView(tab.dataset.view); return; }
   const seg = ev.target.closest(".seg button[data-k], .seg button[data-f]");
   if (seg) {
     if (seg.dataset.k) { state.kind = seg.dataset.k; state.rLimit = 40; }
@@ -190,9 +190,20 @@ function routeFromHash() {
     if (card) { card.scrollIntoView({ behavior: "smooth", block: "center" }); card.classList.add("flash"); setTimeout(() => card.classList.remove("flash"), 2200); }
     return;
   }
+  if (h === "enquetes" || h.startsWith("enquetes/")) { // the polls page, or one folder of it
+    let dir = h.slice(9); try { dir = decodeURIComponent(dir); } catch (e) {}
+    const P = state.polls = state.polls || { list: [], folders: [] }; P.dir = dir || null;
+    if (!$("#v-enquetes").hidden) { renderPolls(); window.scrollTo && window.scrollTo(0, 0); } else switchView("enquetes");
+    return;
+  }
+  if (h.startsWith("enquete/")) { // a shared poll: open the page and point at it
+    let id = h.slice(8); try { id = decodeURIComponent(id); } catch (e) {}
+    state.polls = { ...(state.polls || { list: [], folders: [] }), focus: id, dir: null, q: "" };
+    switchView("enquetes"); return;
+  }
   if (h.startsWith("convidado/")) { try { state.guestKey = decodeURIComponent(h.slice(10)); } catch (e) { state.guestKey = h.slice(10); } switchView("convidado"); return; }
   if (h.startsWith("artista/")) { try { state.artistName = decodeURIComponent(h.slice(8)); } catch (e) { state.artistName = h.slice(8); } state.picker = null; switchView("artista"); return; }
-  if (["ranking", "episodios", "grupos", "conexoes", "agenda", "enquetes", "planilha"].includes(h)) switchView(h);
+  if (["ranking", "episodios", "grupos", "conexoes", "agenda", "planilha"].includes(h)) switchView(h);
   else if (!h) switchView("agenda"); // the site opens on the live calendar
 }
 window.addEventListener("hashchange", routeFromHash);

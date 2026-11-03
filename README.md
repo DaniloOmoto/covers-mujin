@@ -34,7 +34,7 @@ build.mjs           junta e compacta css/ e js/ em dist/ (npm run build)
 | `api/login.js` | Confere a senha de edição |
 | `api/settings.js` | Guarda o guia de maratona e a agenda da live; diz se a live está no ar |
 | `api/log.js` | Lista das modificações (com a senha) |
-| `api/polls.js` | Enquetes: listar e votar (público); criar, editar, encerrar e excluir (com a senha) |
+| `api/polls.js` | Enquetes e pastas: listar e votar (público); criar, editar, encerrar e excluir (com a senha) |
 | `api/_log.js` | Descreve e grava cada modificação |
 | `api/backup.js` | Lista, cria e restaura backups (com senha) |
 | `api/cron-backup.js` | Backup diário automático, chamado pela Vercel |
@@ -358,11 +358,15 @@ Cada pessoa pode escrever **Seu nome** no quadro: ele fica salvo naquele navegad
 
 ## Enquetes
 
-Aba **Enquetes**, em "Live do Tohr" (endereço `#enquetes`). Qualquer pessoa vota sem senha e vê o resultado (porcentagem e número de votos) logo depois de votar; o próprio voto fica destacado. Enquetes encerradas mostram só o resultado e ficam numa seção separada.
+Aba **Enquetes**, em "Live do Tohr" (endereço `#enquetes`).
 
-Com a senha: **+ Nova enquete** (pergunta, de 2 a 10 opções, uma por linha, e uma data opcional para encerrar sozinha), **Editar**, **Encerrar/Reabrir** e **Excluir** (pede confirmação). Quem edita também pode ver a parcial antes de votar. Mudar o texto de uma opção mantém os votos dela. Tudo aparece em **Modificações**.
+**Pastas:** uma pasta é um card que reúne várias enquetes, por exemplo **Premiação MAMA 2026** com uma enquete para cada categoria (Música do ano, Artista do ano…). O card mostra quantas categorias há, quantas esperam o seu voto e uma barra de "você votou em X de Y". Ao clicar, a pasta abre (endereço `#enquetes/<pasta>`) com todas as categorias; depois de cada voto o aviso diz quantas faltam. Enquetes sem pasta aparecem em "Enquetes avulsas".
 
-Para evitar votos repetidos: cada navegador vota uma vez por enquete, e cada rede (mesmo Wi-Fi) conta no máximo 3 votos por enquete. O endereço de IP não é guardado, só um código gerado a partir dele, que expira junto com a enquete. Código: `api/_polls.js` (validação, com testes em `tests/polls.test.mjs`), `api/polls.js` e `js/polls.js`.
+**Votar:** qualquer pessoa vota sem senha: escolhe a opção e confirma em **Votar** (não dá para mudar depois). Em seguida aparece o resultado, da mais votada para a menos votada, com porcentagem e votos; o próprio voto fica destacado e, quando a enquete encerra, a vencedora ganha um troféu. Listas com mais de 6 opções começam recolhidas ("Mostrar todas"). O ícone de link copia o endereço da enquete (`#enquete/<id>`, abre a pasta certa e destaca a enquete) ou da pasta. Com mais de 4 enquetes aparece uma busca.
+
+**Com a senha:** **Nova pasta** (nome e descrição; ao criar, já abre a pasta com o formulário da primeira categoria), **+ Nova enquete / + Nova categoria** (pergunta, de 2 a 30 opções, uma por linha, a pasta e uma data opcional para encerrar sozinha), e em cada enquete editar, encerrar/reabrir e excluir. Na pasta: editar, **Encerrar todas / Reabrir todas** e excluir (apaga a pasta e as enquetes dela, com confirmação). Quem edita pode ver a parcial antes de votar. Mudar o texto de uma opção mantém os votos dela. Tudo aparece em **Modificações**.
+
+Para evitar votos repetidos: cada navegador vota uma vez por enquete, e cada rede (mesmo Wi-Fi) conta no máximo 3 votos por enquete. O endereço de IP não é guardado, só um código gerado a partir dele, que expira junto com a enquete. Dados no Redis: `mujin:polls`, `mujin:pollfolders` e `mujin:pollvotes:<id>`. Código: `api/_polls.js` (validação, com testes em `tests/polls.test.mjs`), `api/polls.js` e `js/polls.js`.
 
 ## Backups
 
