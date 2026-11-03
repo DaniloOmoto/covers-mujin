@@ -42,7 +42,13 @@ async function intlTitle(title, artists) {
   const who = artists.find((a) => a && hasHangul(a)) || artists.find(Boolean) || "";
   try {
     const j = await getJson("https://itunes.apple.com/search?" + new URLSearchParams({ term: `${who} ${title}`.trim(), entity: "song", limit: "10", country: "US" }), 4000);
-    return pickIntl(j.results, artists);
+    const hit = pickIntl(j.results, artists);
+    if (hit || !hasHangul(who)) return hit;
+    // the artist may go by another name on iTunes ("swja" on YouTube, "sunwoojunga" on iTunes): ask iTunes
+    // which artist the Korean name is (its first answer) and try the same results again
+    const a = await getJson("https://itunes.apple.com/search?" + new URLSearchParams({ term: who, entity: "musicArtist", limit: "1", country: "US" }), 4000);
+    const apple = a.results && a.results[0] && a.results[0].artistName;
+    return apple ? pickIntl(j.results, [...artists, apple]) : null;
   } catch (e) { return null; } // iTunes limits ~20 searches a minute: then the Korean title stays
 }
 
@@ -56,7 +62,8 @@ export default async function handler(req, res) {
   const given = String(u.searchParams.get("v") || "").match(/(?:v=|youtu\.be\/|^)([\w-]{11})(?:\b|$)/);
   if (!given && (!Number.isInteger(num) || num < 1 || num > 9999)) return send(res, 400, { error: "Informe o número do episódio." });
 
-  const db = redis(), ck = "mujin:yt:" + (given ? "v:" + given[1] : num);
+  // v2: results saved before the international titles and the iTunes artist names are not reused
+  const db = redis(), ck = "mujin:yt:v2:" + (given ? "v:" + given[1] : num);
   try { const hit = await db.get(ck); if (hit) return send(res, 200, typeof hit === "string" ? JSON.parse(hit) : hit); } catch (e) {}
 
   try {
