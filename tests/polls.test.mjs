@@ -14,10 +14,10 @@ test("enquetes: validação e ids das opções", () => {
   const e = cleanPoll({ id: "enq-1", question: "Qual anime depois?", options: [{ id: "o1", text: "Naruto Shippuden" }, { id: "o3", text: "One Piece" }, "Frieren"] }, p);
   assert.deepEqual(e.options.map((o) => o.id + ":" + o.text), ["o1:Naruto Shippuden", "o3:One Piece", "o4:Frieren"]);
   assert.equal(e.createdAt, p.createdAt);
-  // folders, and up to 30 options
+  // folders, and up to 40 options
   assert.equal(cleanPoll({ id: "enq-2", question: "Qual?", folder: "Pasta com espaço", options: ["a", "b"] }).folder, undefined);
-  const f = cleanPoll({ id: "enq-2", question: "Qual?", folder: "pasta-mama", options: Array.from({ length: 40 }, (_, i) => "Opção " + (i + 1)) });
-  assert.equal(f.folder, "pasta-mama"); assert.equal(f.options.length, 30); assert.equal(f.options[29].id, "o30");
+  const f = cleanPoll({ id: "enq-2", question: "Qual?", folder: "pasta-mama", options: Array.from({ length: 50 }, (_, i) => "Opção " + (i + 1)) });
+  assert.equal(f.folder, "pasta-mama"); assert.equal(f.options.length, 40); assert.equal(f.options[39].id, "o40");
   assert.equal("folder" in cleanPoll({ id: "enq-3", question: "Qual?", folder: " ", options: ["a", "b"] }), false);
   assert.equal(cleanFolder({ id: "pasta-1", name: " " }), null);
   assert.deepEqual(Object.keys(cleanFolder({ id: "pasta-1", name: " MAMA  2026 ", desc: "Vote em cada categoria" })), ["id", "name", "desc", "createdAt"]);

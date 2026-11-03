@@ -36,7 +36,7 @@ function switchView(v) {
 document.addEventListener("click", (ev) => {
   const pb = ev.target.closest(".play"); if (pb) { togglePlay(pb); return; }
   const th = ev.target.closest("[data-theme-set]"); if (th) { setTheme(th.dataset.themeSet); return; }
-  const tab = ev.target.closest(".tab"); if (tab) { if (tab.dataset.view === "enquetes" && location.hash.startsWith("#enquetes/")) { location.hash = "enquetes"; return; } switchView(tab.dataset.view); return; }
+  const tab = ev.target.closest(".tab"); if (tab) { if (tab.dataset.view === "enquetes" && state.polls) state.polls.dir = null; /* the tab always opens the list */ switchView(tab.dataset.view); return; }
   const seg = ev.target.closest(".seg button[data-k], .seg button[data-f]");
   if (seg) {
     if (seg.dataset.k) { state.kind = seg.dataset.k; state.rLimit = 40; }
