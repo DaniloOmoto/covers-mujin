@@ -89,8 +89,9 @@ async function agShareTo(net) {
 }
 // X / Telegram with the week image, or the Reacts history (see postWithImage)
 function agPostImage(net, img, kind) {
-  const cap = kind === "hist" ? agHistCaption() : agWeekCaption(agData());
-  return postWithImage(net, img.blob, img.name, { xText: cap + "\n\n" + AG_TW, tgText: cap, tgUrl: AG_TW_URL });
+  // kind: "hist", nothing (the week) or { caption, url } (other pages that borrow this window, e.g. the polls)
+  const cap = kind && kind.caption ? kind.caption : kind === "hist" ? agHistCaption() : agWeekCaption(agData());
+  return postWithImage(net, img.blob, img.name, { xText: cap + "\n\n" + ((kind && kind.url) || AG_TW), tgText: cap, tgUrl: (kind && kind.url) || AG_TW_URL });
 }
 async function agShareWeek(btn) {
   if (btn.disabled) return;
@@ -157,13 +158,14 @@ let agImgCur = null, agImgBack = null;
 function agImgOpen(a, opener, kind) {
   agImgClose();
   agImgBack = opener || null;
-  const hist = kind === "hist", making = hist ? agMakeHistImage(a) : agMakeImage(a);
+  // kind: "hist", nothing (the week), or { make, title, alt, caption, url } for an image made elsewhere
+  const custom = !!(kind && typeof kind === "object"), hist = kind === "hist", making = custom ? kind.make() : hist ? agMakeHistImage(a) : agMakeImage(a);
   // copy in this same click (see copyImage); if the browser refuses, the "Copiar imagem" button is there
   const copying = copyImage(making.then((img) => img.blob));
   const m = document.createElement("div");
   m.id = "ag-img-modal"; m.className = "sc-back";
   m.innerHTML = `<div class="sc-box ag-img-box" role="dialog" aria-modal="true" aria-labelledby="ag-img-title">
-    <div class="a-card-head"><h2 id="ag-img-title">${hist ? "Histórico dos Reacts" : "Imagem da semana"}</h2><button class="icon-btn a-card-x" type="button" data-agi="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
+    <div class="a-card-head"><h2 id="ag-img-title">${esc(custom ? kind.title : hist ? "Histórico dos Reacts" : "Imagem da semana")}</h2><button class="icon-btn a-card-x" type="button" data-agi="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
     <div class="a-card-img ag-img-prev"><p class="hint a-card-msg" data-agi-msg>Gerando a imagem…</p></div>
     <p class="copy-status" data-agi-status role="status"></p>
     <div class="a-card-acts">
@@ -181,7 +183,7 @@ function agImgOpen(a, opener, kind) {
     if (agImgCur !== mine) return;
     mine.img = img;
     const url = URL.createObjectURL(img.blob); mine.url = url;
-    m.querySelector(".ag-img-prev").innerHTML = `<img src="${url}" alt="${hist ? "Histórico dos Reacts do Incentive" : "Calendário de lives da semana"}">`;
+    m.querySelector(".ag-img-prev").innerHTML = `<img src="${url}" alt="${esc(custom ? kind.alt : hist ? "Histórico dos Reacts do Incentive" : "Calendário de lives da semana")}">`;
     for (const b of m.querySelectorAll("[data-agi]")) b.disabled = false;
     copying.then((ok) => { if (agImgCur === mine) agImgStatus(ok); });
   }, (e) => {

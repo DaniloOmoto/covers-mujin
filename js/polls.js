@@ -43,6 +43,7 @@ const pollIco = {
   del: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   trophy: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
   folder: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>',
+  image: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>',
   arrow: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
 };
 // "encerra em 2 dias", "encerra em 3 h", "encerrou 02/11 20:00"
@@ -95,6 +96,7 @@ function pollCardHtml(p, mine, inFolder) {
   const meta = [plural(p.total, "voto", "votos"), voted ? "você votou" : "", p.open && left ? left : "", inFolder ? "" : "criada " + pollDay(p.createdAt)].filter(Boolean);
   const tools = `<div class="poll-tools">
       <button class="icon-btn" type="button" data-poll="link" data-id="${esc(p.id)}" title="Copiar link" aria-label="Copiar link">${pollIco.link}</button>
+      ${!inFolder && (voted || !p.open || state.canEdit) ? `<button class="icon-btn" type="button" data-poll="shot" data-id="${esc(p.id)}" data-m="poll" title="Compartilhar o resultado como imagem" aria-label="Compartilhar o resultado como imagem">${pollIco.image}</button>` : ""}
       ${state.canEdit ? `<button class="icon-btn" type="button" data-poll="edit" data-id="${esc(p.id)}" title="Editar" aria-label="Editar">${pollIco.edit}</button>
       <button class="icon-btn" type="button" data-poll="toggle" data-id="${esc(p.id)}" title="${p.closed ? "Reabrir" : "Encerrar agora"}" aria-label="${p.closed ? "Reabrir" : "Encerrar agora"}">${p.closed ? pollIco.open : pollIco.lock}</button>
       ${P.delArm === p.id ? `<button class="btn sm danger-solid" type="button" data-poll="del" data-id="${esc(p.id)}">Excluir mesmo?</button>` : `<button class="icon-btn danger" type="button" data-poll="del" data-id="${esc(p.id)}" title="Excluir" aria-label="Excluir">${pollIco.del}</button>`}` : ""}</div>`;
@@ -150,6 +152,8 @@ function folderViewHtml(f, mine) {
         ${s.open ? `<span class="pf-prog"><i style="--w:${pct}%"></i></span>` : ""}</div></div>
       <div class="pfh-tools">
         <button class="btn sm ghost" type="button" data-poll="flink" data-v="${esc(f.id)}">${pollIco.link} Copiar link</button>
+        ${s.polls.some((p) => mine[p.id]) ? `<button class="btn sm ghost" type="button" data-poll="shot" data-v="${esc(f.id)}" data-m="mine">${pollIco.image} Imagem dos meus votos</button>` : ""}
+        ${s.polls.length && pollCanSeeAll(s.polls, mine) ? `<button class="btn sm ghost" type="button" data-poll="shot" data-v="${esc(f.id)}" data-m="result">${pollIco.image} Imagem do resultado</button>` : ""}
         ${state.canEdit ? `<button class="btn sm ghost" type="button" data-poll="fedit" data-v="${esc(f.id)}">${pollIco.edit} Editar card</button>
         ${s.polls.length ? `<button class="btn sm ghost" type="button" data-poll="fclose" data-v="${esc(f.id)}">${s.open ? pollIco.lock + " Encerrar todas" : pollIco.open + " Reabrir todas"}</button>` : ""}
         ${P.delArm === "f:" + f.id ? `<button class="btn sm danger-solid" type="button" data-poll="fdel" data-v="${esc(f.id)}">Excluir o card${s.polls.length ? ` e ${plural(s.polls.length, "categoria", "categorias")}` : ""}?</button>` : `<button class="btn sm ghost danger" type="button" data-poll="fdel" data-v="${esc(f.id)}">${pollIco.del} Excluir</button>`}` : ""}
@@ -191,6 +195,57 @@ function folderBodyHtml(f, polls, mine) {
       ${pollCardHtml(cur, mine, "step")}
       ${after}
     </div></div>`;
+}
+// results of a whole card can be shown once you voted in every open category, it ended, or you edit
+const pollCanSeeAll = (polls, mine) => state.canEdit || polls.every((p) => !p.open || mine[p.id]);
+
+// ---------------------------------------------------------------- share as an image
+// Same dark look as the other share images (.agh-shot), drawn by agShot (agenda-export.js) and shown in its window.
+function pollShotParts(t) {
+  const P = state.polls, mine = myVotes(), today = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short" }).format(new Date());
+  const bars = (p, n) => {
+    const max = Math.max(0, ...p.options.map((o) => o.votes));
+    return `<ol class="ps-res">${p.options.slice().sort((a, b) => b.votes - a.votes).slice(0, n).map((o) => {
+      const pct = p.total ? Math.round((o.votes / p.total) * 100) : 0;
+      return `<li class="${o.votes && o.votes === max ? "top" : ""}"><i style="width:${pct}%"></i><span>${o.votes && o.votes === max && !p.open ? "🏆 " : ""}${esc(o.text)}</span><b>${pct}%</b></li>`;
+    }).join("")}</ol>`;
+  };
+  const head = (kicker, title, sub) => `<div class="agh-shot-head"><div><p>${esc(kicker)}</p><h1>${esc(title)}</h1><p class="agh-shot-sub">${esc(sub)}</p></div><img src="/assets/img/tohr.jpg" alt="" width="52" height="52"></div>`;
+  const foot = (path) => `<p class="agh-shot-foot"><span>${esc(today)}</span><span>central-do-tohr.vercel.app/#${esc(path)}</span></p>`;
+  const file = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w -]+/g, "").trim().slice(0, 60) + ".png";
+  if (t.m === "poll") {
+    const p = P.list.find((x) => x.id === t.id);
+    const html = head("Central do Tohr · Enquete", p.question, `${p.open ? "Resultado parcial" : "Resultado final"} · ${plural(p.total, "voto", "votos")}`)
+      + `<div class="ps-one">${bars(p, 10)}</div>` + foot("enquete/" + p.id);
+    return { html, name: file("Enquete " + p.question), title: "Resultado da enquete", alt: "Resultado da enquete " + p.question,
+      caption: `📊 ${p.open ? "Parcial" : "Resultado"} da enquete: ${p.question}`, url: location.origin + "/#enquete/" + p.id };
+  }
+  const f = P.folders.find((x) => x.id === t.v), polls = folderPolls(f.id), url = location.origin + "/#enquetes/" + f.id;
+  if (t.m === "mine") {
+    const done = polls.filter((p) => mine[p.id]);
+    const html = head("Central do Tohr · Meus votos", f.name, `Votei em ${done.length} de ${plural(polls.length, "categoria", "categorias")}`)
+      + `<div class="ps-grid ps-mine">${polls.map((p) => { const o = p.options.find((x) => x.id === mine[p.id]); return `<div class="ps-cat${o ? "" : " none"}"><small>${esc(p.question)}</small><b>${o ? esc(o.text) : "—"}</b></div>`; }).join("")}</div>` + foot("enquetes/" + f.id);
+    return { html, name: file("Meus votos " + f.name), title: "Meus votos", alt: "Meus votos em " + f.name, caption: `🗳️ Meus votos em ${f.name}. E os seus?`, url };
+  }
+  const ended = polls.every((p) => !p.open), votes = polls.reduce((n, p) => n + p.total, 0);
+  const html = head("Central do Tohr · " + (ended ? "Resultado final" : "Resultado parcial"), f.name, `${plural(polls.length, "categoria", "categorias")} · ${plural(votes, "voto", "votos")}`)
+    + `<div class="ps-grid">${polls.map((p) => `<div class="ps-cat"><small>${esc(p.question)}</small>${p.total ? bars(p, 3) : `<p class="ps-empty">Sem votos</p>`}</div>`).join("")}</div>` + foot("enquetes/" + f.id);
+  return { html, name: file((ended ? "Resultado " : "Parcial ") + f.name), title: ended ? "Resultado final" : "Resultado parcial", alt: "Resultado de " + f.name,
+    caption: `📊 ${ended ? "Resultado final" : "Parcial"}: ${f.name}`, url };
+}
+async function pollShare(btn, t) {
+  const parts = pollShotParts(t), cls = "agh-shot poll-shot" + (t.m === "poll" ? " is-one" : "");
+  const make = () => agShot(cls, parts.html, parts.name, "#121418");
+  if (!isTouch()) { agImgOpen(null, btn, { make, title: parts.title, alt: parts.alt, caption: parts.caption, url: parts.url }); return; }
+  btn.disabled = true; toast("Gerando a imagem…");
+  try {
+    const img = await make();
+    if (agCanShareFile(img.file)) {
+      try { await navigator.share({ files: [img.file], text: parts.caption + "\n" + parts.url }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    agDownload(img); toast("Imagem salva.");
+  } catch (e) { console.warn("poll image", e); toast("Não foi possível gerar a imagem agora. Tente de novo."); }
+  finally { btn.disabled = false; }
 }
 const pollEmpty = (sub, title) => `<div class="poll-empty">${pollIco.trophy.replace('class="i"', 'class="i big"')}<p><b>${esc(title)}</b><br><span class="hint">${esc(sub)}</span></p></div>`;
 
@@ -318,6 +373,7 @@ document.addEventListener("click", async (ev) => {
     const on = $(".pstep-nav .on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "center" });
     return;
   }
+  if (act === "shot") return pollShare(b, { m: b.dataset.m, id, v: b.dataset.v });
   if (act === "tab") { P.tab = b.dataset.v; lsSet("mujin_poll_tab", P.tab); return renderPolls(); }
   if (act === "fmode") { P.fmode = b.dataset.v; return renderPolls(); }
   if (act === "dir") { P.q = ""; P.editing = null; return pollGo(b.dataset.v); }
