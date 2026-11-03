@@ -35,10 +35,11 @@
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><img class="logo logo-img logo-tohr" src="/assets/img/tohr.jpg" alt="" width="32" height="32"><div><b>Central do Tohr</b><small>Agenda e covers no Mujin</small></div></div>
+    <div class="brand"><img class="logo logo-img logo-tohr" src="/assets/img/tohr.jpg" alt="" width="32" height="32"><div><b>Central do Tohr</b><small>Agenda e links principais</small></div></div>
     <nav class="nav" role="tablist" aria-label="Seções">
       <p class="nav-label">Live do Tohr</p>
       <button class="tab" role="tab" id="t-agenda" data-view="agenda" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3M13.5 14h3M7.5 17.5h3"/></svg>Agenda</button>
+      <button class="tab" role="tab" id="t-enquetes" data-view="enquetes" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Enquetes</button>
       <p class="nav-label nav-group-covers">Lee Mujin Service</p>
       <button class="tab" role="tab" id="t-ranking" data-view="ranking" aria-selected="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Ranking</button>
       <button class="tab" role="tab" id="t-episodios" data-view="episodios" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8M10 9.5v5l4.5-2.5z"/></svg>Episódios <span class="num" id="t-ep-count"></span></button>
@@ -153,6 +154,11 @@
         <div id="ag-body"></div>
       </section>
 
+      <section id="v-enquetes" class="view" hidden>
+        <div class="section-head"><h1>Enquetes</h1><span class="spacer"></span><span class="hint">Vote e veja o resultado</span></div>
+        <div id="poll-body"></div>
+      </section>
+
       <section id="v-artista" class="view" hidden>
         <div class="section-head"><a class="btn sm ghost back" href="#ranking">← Ranking</a></div>
         <div id="a-body"></div>
@@ -235,6 +241,7 @@
 <script src="/js/agenda.js"></script>
 <script src="/js/agenda-reacts.js"></script>
 <script src="/js/agenda-export.js"></script>
+<script src="/js/polls.js"></script>
 <script src="/js/easter-iu.js"></script>
 <script src="/js/search.js"></script>
 <script src="/js/main.js"></script>

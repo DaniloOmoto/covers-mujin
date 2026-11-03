@@ -19,14 +19,16 @@ function switchView(v) {
   for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== "v-" + v;
   const crumb = $("#crumb"), tab = $("#t-" + v); if (crumb && tab) crumb.textContent = tab.textContent.replace(/\d+$/, "").trim();
   // the live calendar is its own area: no covers numbers or covers database notice there
-  document.body.dataset.area = v === "agenda" ? "live" : "covers";
-  const root = $("#crumb-root"); if (root) root.textContent = v === "agenda" ? "Live do Tohr" : "Lee Mujin Service";
-  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Agenda · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} }
+  const live = v === "agenda" || v === "enquetes";
+  document.body.dataset.area = live ? "live" : "covers";
+  const root = $("#crumb-root"); if (root) root.textContent = live ? "Live do Tohr" : "Lee Mujin Service";
+  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
   if (v === "planilha" && state.canEdit && typeof loadLog === "function") loadLog();
   if (v === "artista") { renderArtist(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
   if (v === "conexoes") { renderConnections(); hydrateArt(); }
   if (v === "agenda" && typeof renderAgenda === "function") renderAgenda();
+  if (v === "enquetes" && typeof loadPolls === "function") loadPolls();
   if (v === "convidado" && typeof renderGuest === "function") { renderGuest(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
   if (v === "planilha" && typeof renderReview === "function") renderReview();
 }
@@ -190,7 +192,7 @@ function routeFromHash() {
   }
   if (h.startsWith("convidado/")) { try { state.guestKey = decodeURIComponent(h.slice(10)); } catch (e) { state.guestKey = h.slice(10); } switchView("convidado"); return; }
   if (h.startsWith("artista/")) { try { state.artistName = decodeURIComponent(h.slice(8)); } catch (e) { state.artistName = h.slice(8); } state.picker = null; switchView("artista"); return; }
-  if (["ranking", "episodios", "grupos", "conexoes", "agenda", "planilha"].includes(h)) switchView(h);
+  if (["ranking", "episodios", "grupos", "conexoes", "agenda", "enquetes", "planilha"].includes(h)) switchView(h);
   else if (!h) switchView("agenda"); // the site opens on the live calendar
 }
 window.addEventListener("hashchange", routeFromHash);

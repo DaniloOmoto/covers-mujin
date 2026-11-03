@@ -18,7 +18,13 @@ function memoryRedis() {
     async hdel(key, ...fields) { const h = hashes.get(key); let n = 0; if (h) for (const f of fields) n += h.delete(f) ? 1 : 0; return n; },
     async del(key) { hashes.delete(key); kv.delete(key); lists.delete(key); return 1; },
     async get(key) { const e = kv.get(key); if (!e) return null; if (e.exp && e.exp < Date.now()) { kv.delete(key); return null; } return e.v; },
-    async set(key, v, opts) { kv.set(key, { v, exp: opts && opts.ex ? Date.now() + opts.ex * 1000 : 0 }); return "OK"; },
+    async set(key, v, opts) {
+      if (opts && opts.nx && (await this.get(key)) != null) return null; // only if it doesn't exist yet
+      kv.set(key, { v, exp: opts && opts.ex ? Date.now() + opts.ex * 1000 : 0 }); return "OK";
+    },
+    async incr(key) { const n = Number((await this.get(key)) || 0) + 1; const e = kv.get(key); kv.set(key, { v: String(n), exp: e ? e.exp : 0 }); return n; },
+    async expire(key, secs) { const e = kv.get(key); if (e) e.exp = Date.now() + secs * 1000; return e ? 1 : 0; },
+    async hincrby(key, field, by) { const h = hashes.get(key) || new Map(); const n = Number(h.get(field) || 0) + by; h.set(field, String(n)); hashes.set(key, h); return n; },
     async mget(...keys) { return Promise.all(keys.map((k) => this.get(k))); },
     // lists (the change log): newest first, like Redis
     async lpush(key, ...vals) { const l = lists.get(key) || []; l.unshift(...vals.reverse()); lists.set(key, l); return l.length; },
@@ -55,7 +61,10 @@ function tcpRedis(url) {
     async hdel(key, ...fields) { return (await conn()).hDel(key, fields); },
     async del(key) { return (await conn()).del(key); },
     async get(key) { return (await conn()).get(key); },
-    async set(key, v, opts) { return (await conn()).set(key, v, opts && opts.ex ? { EX: opts.ex } : undefined); },
+    async set(key, v, opts) { const o = {}; if (opts && opts.ex) o.EX = opts.ex; if (opts && opts.nx) o.NX = true; return (await conn()).set(key, v, Object.keys(o).length ? o : undefined); },
+    async incr(key) { return (await conn()).incr(key); },
+    async expire(key, secs) { return (await conn()).expire(key, secs); },
+    async hincrby(key, field, by) { return (await conn()).hIncrBy(key, field, by); },
     async mget(...keys) { return (await conn()).mGet(keys); },
     async lpush(key, ...vals) { return (await conn()).lPush(key, vals); },
     async ltrim(key, start, stop) { return (await conn()).lTrim(key, start, stop); },
