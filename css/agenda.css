@@ -553,3 +553,10 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .poll-shot .ps-res li.top { font-weight: 650; }
 .poll-shot .ps-one .ps-res li { font-size: 17px; padding: 9px 12px; }
 .poll-shot .ps-empty { margin: 0; color: var(--muted); font-size: 13px; }
+.poll-pub { white-space: normal; align-items: flex-start; color: var(--ink); line-height: 1.35; }
+.poll-pub input { margin-top: 1px; flex: none; }
+.poll-pub small { color: var(--muted); }
+.poll-pub-card { margin: 0; }
+.poll-res.is-hidden li { min-height: 34px; }
+.poll-hidden-note { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; color: var(--muted); }
+.poll-hidden-note .i { width: 14px; height: 14px; flex: none; }

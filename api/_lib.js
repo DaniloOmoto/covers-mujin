@@ -102,6 +102,12 @@ export function send(res, status, body, headers = {}) {
 }
 
 // Writes require the password set in the APP_PASSWORD environment variable.
+// the right password was sent (no reply on failure: for public routes that show more to editors)
+export function isEditor(req) {
+  const expected = process.env.APP_PASSWORD; if (!expected) return false;
+  const a = createHash("sha256").update(String(req.headers["x-app-password"] || "")).digest();
+  return timingSafeEqual(a, createHash("sha256").update(expected).digest());
+}
 export function checkAuth(req, res) {
   const expected = process.env.APP_PASSWORD;
   if (!expected) { send(res, 500, { error: "Defina a variável APP_PASSWORD no painel da Vercel." }); return false; }

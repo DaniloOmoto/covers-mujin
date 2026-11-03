@@ -7,6 +7,9 @@ export const FOLDER_KEY = "mujin:pollfolders";            // hash: folder id -> 
 export const voteKey = (id) => "mujin:pollvotes:" + id;   // hash: option id -> count
 export const IP_LIMIT = 3;                                 // votes per network per poll (a family on one Wi-Fi can still vote)
 export const MAX_OPTIONS = 40;
+// who sees the results: "voted" (everyone, after voting or once it ends: the default) or "hidden" (only who edits)
+export const RESULTS = ["voted", "hidden"];
+const cleanResults = (v) => (RESULTS.includes(v) && v !== "voted" ? { results: v } : {});
 
 const str = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
 const ID = /^[a-z0-9][a-z0-9-]{0,60}$/;
@@ -28,7 +31,7 @@ export function cleanPoll(p, prev) {
   }
   if (out.length < 2) return null;
   const closesAt = ISO(p.closesAt), folder = ID.test(String(p.folder || "")) ? String(p.folder) : "";
-  return { id: String(p.id), question, options: out, createdAt: (prev && prev.createdAt) || ISO(p.createdAt) || new Date().toISOString(), ...(folder ? { folder } : {}), ...(closesAt ? { closesAt } : {}), ...(p.closed ? { closed: true } : {}) };
+  return { id: String(p.id), question, options: out, createdAt: (prev && prev.createdAt) || ISO(p.createdAt) || new Date().toISOString(), ...(folder ? { folder } : {}), ...cleanResults(p.results), ...(closesAt ? { closesAt } : {}), ...(p.closed ? { closed: true } : {}) };
 }
 // closed by hand, or its end date passed
 export const isOpen = (p, now = Date.now()) => !p.closed && !(p.closesAt && Date.parse(p.closesAt) <= now);
@@ -42,5 +45,13 @@ export function cleanFolder(f, prev) {
   if (!f || typeof f !== "object" || !ID.test(String(f.id || ""))) return null;
   const name = str(f.name, 80); if (!name) return null;
   const desc = String(f.desc == null ? "" : f.desc).replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, 400);
-  return { id: String(f.id), name, ...(desc ? { desc } : {}), createdAt: (prev && prev.createdAt) || new Date().toISOString() };
+  return { id: String(f.id), name, ...(desc ? { desc } : {}), ...cleanResults(f.results), createdAt: (prev && prev.createdAt) || new Date().toISOString() };
+}
+// the rule that applies to a poll: a card's rule covers all its categories
+export const resultsRule = (p, folder) => (folder ? folder.results : p.results) || "voted";
+// what a visitor gets: without the counts when the results are only for who edits
+export function forPublic(p, folder, editor) {
+  const rule = resultsRule(p, folder);
+  if (editor || rule !== "hidden") return { ...p, rule };
+  return { ...p, rule, options: p.options.map(({ id, text }) => ({ id, text })), total: null, hiddenResults: true };
 }
