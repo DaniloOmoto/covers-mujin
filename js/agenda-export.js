@@ -128,7 +128,7 @@ function agLoadH2c() {
 }
 function agMakeImage(a) {
   const fmt = (iso) => iso.slice(8, 10) + "-" + iso.slice(5, 7);
-  return agShot("agp-sheet agp-shot", agPrintHtml(a) + `<p class="agp-foot">covers-mujin.vercel.app/#agenda</p>`, `Lives do Tohr ${fmt(a.week[0].date)} a ${fmt(a.week[6].date)}.png`, "#ffffff");
+  return agShot("agp-sheet agp-shot", agPrintHtml(a) + `<p class="agp-foot">central-do-tohr.vercel.app/#agenda</p>`, `Lives do Tohr ${fmt(a.week[0].date)} a ${fmt(a.week[6].date)}.png`, "#ffffff");
 }
 // draws some html, placed off screen, into a PNG (html2canvas)
 async function agShot(cls, html, name, bg) {

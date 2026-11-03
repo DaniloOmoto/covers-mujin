@@ -170,7 +170,7 @@ Abra um artista no ranking e clique em **Abrir a página de…** (ou clique no n
 - quem cantou o artista, por convidado ou por grupo.
 
 
-**Gerar card:** na página do artista, o botão **Gerar card** mostra a imagem de compartilhamento (1200×630): foto, nome, covers, episódios e posição no ranking, as três músicas mais cantadas e quem cantou. O botão vira **Fechar card**, e o × ou a tecla Esc também fecham. Dá para **baixar a imagem**, **compartilhar** (no celular, manda a imagem direto para o app) ou **copiar o link** `covers-mujin.vercel.app/artista/Nome`, que mostra o card como prévia no WhatsApp, Discord e X. A imagem vem de `/api/og`, que roda no Edge da Vercel com `@vercel/og` **1.0.1** (fixo de propósito: as versões 1.0.2 e 1.0.3 importam módulos do Node e quebram no Edge com `FUNCTION_INVOCATION_FAILED`). No computador, **Gerar card** abre a mesma janelinha dos outros cards, com a imagem já copiada e os botões **Postar no X** e **Enviar no Telegram**.
+**Gerar card:** na página do artista, o botão **Gerar card** mostra a imagem de compartilhamento (1200×630): foto, nome, covers, episódios e posição no ranking, as três músicas mais cantadas e quem cantou. O botão vira **Fechar card**, e o × ou a tecla Esc também fecham. Dá para **baixar a imagem**, **compartilhar** (no celular, manda a imagem direto para o app) ou **copiar o link** `central-do-tohr.vercel.app/artista/Nome`, que mostra o card como prévia no WhatsApp, Discord e X. A imagem vem de `/api/og`, que roda no Edge da Vercel com `@vercel/og` **1.0.1** (fixo de propósito: as versões 1.0.2 e 1.0.3 importam módulos do Node e quebram no Edge com `FUNCTION_INVOCATION_FAILED`). No computador, **Gerar card** abre a mesma janelinha dos outros cards, com a imagem já copiada e os botões **Postar no X** e **Enviar no Telegram**.
 ## Conexões (quem canta quem)
 
 A aba **Conexões** cruza convidados e artistas. Por padrão cada convidado conta separado, como foi ao programa: "IVE Liz & ILLIT Wonhee" são dois convidados, e o mesmo integrante escrito de dois jeitos continua sendo um só. O botão **Por grupo** junta os integrantes de um grupo cadastrado (IVE Rei e IVE Liz viram IVE). A escolha fica salva e vale também para "Quem cantou" na página do artista.
@@ -227,7 +227,7 @@ Cada episódio tem o botão **▶ Ranking**, que abre uma tela cheia escura (boa
 
 ## Tela para o OBS
 
-O endereço **`covers-mujin.vercel.app/overlay`** é uma página com fundo transparente para usar na live, como fonte **Navegador** no OBS (1920×1080). Ela confere os episódios a cada 10 segundos e mostra:
+O endereço **`central-do-tohr.vercel.app/overlay`** é uma página com fundo transparente para usar na live, como fonte **Navegador** no OBS (1920×1080). Ela confere os episódios a cada 10 segundos e mostra:
 
 - **Agora na live:** o último episódio cadastrado hoje, com o convidado e as músicas, que aparecem conforme são cadastradas. Fica escondido enquanto não houver episódio do dia.
 - **Ranking dos covers:** quando o ranking muda (episódio novo ou música nova), entra um aviso por 12 segundos com quem subiu (▲) ou estreou no ranking, e em que posição está. A conta é a mesma do Ranking do site (covers com feats, empates dividem a posição).
@@ -248,7 +248,7 @@ Os arquivos ficam em `overlay/` e não dependem do resto do site.
 
 ## Retrospectiva do ano
 
-No Ranking, ao lado de "Card da live", o botão **Retrospectiva 2026** abre um card para compartilhar com o que foi assistido **nas lives daquele ano** (pela data da live, não do vídeo): episódios, músicas e artistas diferentes, o **artista mais cantado**, o **convidado com mais músicas** e a **música mais repetida** (só aparece quando alguma música foi cantada mais de uma vez). Na janelinha dá para trocar o ano. O link `covers-mujin.vercel.app/retrospectiva/2026` mostra o card como prévia e, ao abrir, já mostra a janelinha. O cálculo fica em `api/_year.js` (com testes em `tests/year.test.mjs`).
+No Ranking, ao lado de "Card da live", o botão **Retrospectiva 2026** abre um card para compartilhar com o que foi assistido **nas lives daquele ano** (pela data da live, não do vídeo): episódios, músicas e artistas diferentes, o **artista mais cantado**, o **convidado com mais músicas** e a **música mais repetida** (só aparece quando alguma música foi cantada mais de uma vez). Na janelinha dá para trocar o ano. O link `central-do-tohr.vercel.app/retrospectiva/2026` mostra o card como prévia e, ao abrir, já mostra a janelinha. O cálculo fica em `api/_year.js` (com testes em `tests/year.test.mjs`).
 
 ## Segredos da IU (spoiler)
 
@@ -418,7 +418,7 @@ Os links internos do app continuam usando `#` (`#artista/Crush`), porque funcion
 **Como testar:**
 
 ```bash
-curl -s https://covers-mujin.vercel.app/artista/Crush | grep 'og:title'
+curl -s https://central-do-tohr.vercel.app/artista/Crush | grep 'og:title'
 # <meta property="og:title" content="Crush · Covers no Mujin">
 ```
 
