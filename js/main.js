@@ -192,13 +192,13 @@ function routeFromHash() {
   }
   if (h === "enquetes" || h.startsWith("enquetes/")) { // the polls page, or one folder of it
     let dir = h.slice(9); try { dir = decodeURIComponent(dir); } catch (e) {}
-    const P = state.polls = state.polls || { list: [], folders: [] }; P.dir = dir || null;
+    const P = state.polls = state.polls || { list: [], folders: [], tab: lsGet("mujin_poll_tab", "open") }; P.dir = dir || null;
     if (!$("#v-enquetes").hidden) { renderPolls(); window.scrollTo && window.scrollTo(0, 0); } else switchView("enquetes");
     return;
   }
   if (h.startsWith("enquete/")) { // a shared poll: open the page and point at it
     let id = h.slice(8); try { id = decodeURIComponent(id); } catch (e) {}
-    state.polls = { ...(state.polls || { list: [], folders: [] }), focus: id, dir: null, q: "" };
+    state.polls = { ...(state.polls || { list: [], folders: [], tab: lsGet("mujin_poll_tab", "open") }), focus: id, dir: null, q: "" };
     switchView("enquetes"); return;
   }
   if (h.startsWith("convidado/")) { try { state.guestKey = decodeURIComponent(h.slice(10)); } catch (e) { state.guestKey = h.slice(10); } switchView("convidado"); return; }
