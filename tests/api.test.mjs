@@ -63,6 +63,12 @@ test("agenda: histórico dos conteúdos (início, fim, último visto, episódios
   assert.equal(c.finished, undefined);
   assert.equal(c.last, "2026-10-28");
   assert.deepEqual(c.seen, { "2026-09": 12, "2026-10": 5 });
+  const [w] = cleanAgenda({ week, contents: [{ id: "w", name: "W", seenD: { "2026-10-30": 2, "2026-10-31": 0, "2026-13-01": 1, "ontem": 3 } }] }).contents;
+  assert.deepEqual(w.seenD, { "2026-10-30": 2 });
+  // the last 1000 days with episodes are kept, the oldest go first
+  const many = {}; for (let i = 0; i < 1005; i++) many[new Date(Date.UTC(2023, 0, 1) + i * 864e5).toISOString().slice(0, 10)] = 1;
+  const kept = Object.keys(cleanAgenda({ week, contents: [{ id: "m", name: "M", seenD: many }] }).contents[0].seenD);
+  assert.equal(kept.length, 1000); assert.equal(kept[0], "2023-01-06");
   const [d] = cleanAgenda({ week, contents: [{ id: "a", name: "A", seen: { x: 1 } }] }).contents;
   assert.equal(d.seen, undefined);
 });

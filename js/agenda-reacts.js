@@ -132,12 +132,20 @@ function agTrackHistory(prev, next) {
       delete c.seenSet;
       continue;
     }
-    if (p && pc === null && delta > 0 && (pn > 0 || delta <= 3) && delta <= 100) c.seen = { ...(c.seen || {}), [month]: ((c.seen || {})[month] || 0) + delta };
+    if (p && pc === null && delta > 0 && (pn > 0 || delta <= 3) && delta <= 100) {
+      c.seen = { ...(c.seen || {}), [month]: ((c.seen || {})[month] || 0) + delta };
+      c.seenD = { ...(c.seenD || {}), [today]: ((c.seenD || {})[today] || 0) + delta }; // per day too, for the week filter
+    }
     // the episode went back (a +1 ep. by mistake, or a typo fixed): take it off this month's count, never below zero
     else if (p && pc === null && delta < 0 && n > 0 && c.seen && c.seen[month]) {
       const left = Math.max(0, c.seen[month] + delta), seen = { ...c.seen };
       if (left) seen[month] = left; else delete seen[month];
       if (Object.keys(seen).length) c.seen = seen; else delete c.seen;
+      if (c.seenD && c.seenD[today]) { // the same off today's count
+        const d = { ...c.seenD }, l = Math.max(0, d[today] + delta);
+        if (l) d[today] = l; else delete d[today];
+        if (Object.keys(d).length) c.seenD = d; else delete c.seenD;
+      }
       // nothing left counted today: "visto hoje" was only that mistake
       if (!left && c.last === today) delete c.last;
     }
@@ -163,8 +171,29 @@ const AG_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set"
 const agSeenTotal = (c) => Object.values(c.seen || {}).reduce((s, n) => s + n, 0);
 // filters of the history (kept while the page is open): period "12m" | "2026" | "all", type, a month picked on the
 // chart, the order of the lists and a name search
-state.agh = state.agh || { period: "12m", type: "", month: "", sort: "recent", q: "" };
+// period "week" | "month" | "12m" | "2026" | "all"; off: how many weeks/months back; pick: a month or day picked on the chart
+const AGH_DEFAULT = { period: "12m", off: 0, type: "", pick: "", sort: "recent", q: "" };
+state.agh = state.agh || { ...AGH_DEFAULT };
 const aghMonthsOf = (c) => [...Object.keys(c.seen || {}), c.started, c.finished, c.last].filter(Boolean).map((d) => d.slice(0, 7));
+const aghAddDays = (iso, n) => new Date(Date.parse(iso + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const AG_WD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+// the columns of the chart for the period: days (week, month) or months (the rest)
+function aghRange(a, f) {
+  const today = agNow().date;
+  if (f.period === "week") {
+    const wd = new Date(Date.parse(today + "T12:00:00Z")).getUTCDay(), monday = aghAddDays(today, -((wd + 6) % 7) + 7 * f.off);
+    const keys = Array.from({ length: 7 }, (_, i) => aghAddDays(monday, i));
+    return { days: true, keys, label: `semana de ${agShortDate(keys[0])} a ${agShortDate(keys[6])}` };
+  }
+  if (f.period === "month") {
+    const [y, m] = today.split("-").map(Number), first = new Date(Date.UTC(y, m - 1 + f.off, 1)), ym = first.toISOString().slice(0, 7);
+    const n = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+    return { days: true, keys: Array.from({ length: n }, (_, i) => `${ym}-${String(i + 1).padStart(2, "0")}`), label: AG_MONTH_NAMES[first.getUTCMonth()] + " de " + first.getUTCFullYear() };
+  }
+  return { days: false, keys: aghMonths(a, f.period), label: f.period === "12m" ? "últimos 12 meses" : f.period === "all" ? "todo o histórico" : f.period };
+}
+const AG_MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const aghPickLabel = (k) => k.length === 10 ? agShortDate(k) : AG_MONTHS[Number(k.slice(5)) - 1] + "/" + k.slice(0, 4);
 // the months shown on the chart for the chosen period
 function aghMonths(a, period) {
   const now = agNow().date.slice(0, 7), [y0, m0] = now.split("-").map(Number);
@@ -178,32 +207,40 @@ function aghMonths(a, period) {
   return back(12);
 }
 function aghLabel(f) {
-  return [f.period === "12m" ? "últimos 12 meses" : f.period === "all" ? "todo o histórico" : f.period, f.type, f.month && AG_MONTHS[Number(f.month.slice(5)) - 1] + "/" + f.month.slice(0, 4), f.q && `“${f.q}”`].filter(Boolean).join(" · ");
+  return [aghRange(agData(), f).label, f.type, f.pick && aghPickLabel(f.pick), f.q && `“${f.q}”`].filter(Boolean).join(" · ");
 }
 function agHistoryHtml(a, shot) {
-  const f = state.agh, now = agNow().date.slice(0, 7);
-  const months = aghMonths(a, f.period), inPeriod = new Set(f.month ? [f.month] : months);
+  const f = state.agh, today = agNow().date, now = today.slice(0, 7);
+  const range = aghRange(a, f), months = range.keys, inPeriod = new Set(f.pick ? [f.pick] : months);
+  const counts = (c) => (range.days ? c.seenD : c.seen) || {};
+  const inP = (d) => !!d && inPeriod.has(range.days ? d : d.slice(0, 7)); // a date inside the period
   const pool = a.contents.filter((c) => (!f.type || c.type === f.type) && (!f.q || normText(c.name).includes(normText(f.q))));
-  const epsIn = (c) => [...inPeriod].reduce((n, m) => n + ((c.seen || {})[m] || 0), 0);
+  const epsIn = (c) => [...inPeriod].reduce((n, k) => n + (counts(c)[k] || 0), 0);
   // ---- chart: episodes per month for the type chosen (the month picked stays highlighted)
   const cols = months.map((m) => {
-    const parts = pool.filter((c) => c.seen && c.seen[m]).map((c) => ({ name: c.name, n: c.seen[m] })).sort((x, y) => y.n - x.n);
+    const parts = pool.filter((c) => counts(c)[m]).map((c) => ({ name: c.name, n: counts(c)[m] })).sort((x, y) => y.n - x.n);
     return { m, n: parts.reduce((s, x) => s + x.n, 0), parts };
   });
   const total = cols.reduce((s, c) => s + c.n, 0), max = Math.max(1, ...cols.map((c) => c.n)), peak = cols.reduce((b, c) => (c.n > b.n ? c : b), cols[0]);
-  const mLabel = (m, i) => AG_MONTHS[Number(m.slice(5)) - 1] + (m.slice(5) === "01" || i === 0 ? "/" + m.slice(2, 4) : "");
+  const mLabel = (m, i) => range.days
+    ? (f.period === "week" ? AG_WD[new Date(Date.parse(m + "T12:00:00Z")).getUTCDay()] + " " + m.slice(8) : (i === 0 || (i + 1) % 5 === 0 ? String(Number(m.slice(8))) : ""))
+    : AG_MONTHS[Number(m.slice(5)) - 1] + (m.slice(5) === "01" || i === 0 ? "/" + m.slice(2, 4) : "");
+  const colName = (m) => range.days ? `${AG_WD[new Date(Date.parse(m + "T12:00:00Z")).getUTCDay()]}, ${agShortDate(m)}` : `${AG_MONTHS[Number(m.slice(5)) - 1]}/${m.slice(0, 4)}`;
+  const cur = range.days ? today : now;
   const chart = total
-    ? `<div class="agh-chart${f.month ? " picked" : ""}" style="grid-template-columns:repeat(${cols.length}, minmax(0, 1fr))" role="img" aria-label="Episódios vistos por mês: ${esc(cols.filter((c) => c.n).map((c, i) => `${mLabel(c.m, i)} ${c.n}`).join(", "))}">${cols.map((c, i) => {
-        const tip = `<b>${AG_MONTHS[Number(c.m.slice(5)) - 1]}/${c.m.slice(0, 4)}: ${plural(c.n, "episódio", "episódios")}</b>${c.parts.slice(0, 6).map((x) => `<span>${esc(x.name)} <i>${x.n}</i></span>`).join("")}${c.parts.length > 6 ? `<span>+ ${c.parts.length - 6}</span>` : ""}${shot ? "" : `<span class="agh-tip-hint">Clique para ver só este mês</span>`}`;
-        const label = c.n && (c === peak || c.m === now || c.m === f.month) ? `<em>${c.n}</em>` : "";
+    ? `<div class="agh-chart${f.pick ? " picked" : ""}" style="grid-template-columns:repeat(${cols.length}, minmax(0, 1fr))" role="img" aria-label="Episódios vistos por mês: ${esc(cols.filter((c) => c.n).map((c, i) => `${mLabel(c.m, i)} ${c.n}`).join(", "))}">${cols.map((c, i) => {
+        const tip = `<b>${colName(c.m)}: ${plural(c.n, "episódio", "episódios")}</b>${c.parts.slice(0, 6).map((x) => `<span>${esc(x.name)} <i>${x.n}</i></span>`).join("")}${c.parts.length > 6 ? `<span>+ ${c.parts.length - 6}</span>` : ""}${shot ? "" : `<span class="agh-tip-hint">Clique para ver só ${range.days ? "este dia" : "este mês"}</span>`}`;
+        const label = c.n && (c === peak || c.m === cur || c.m === f.pick) ? `<em>${c.n}</em>` : "";
         const tag = c.n && !shot ? "button" : "div";
-        return `<${tag} class="agh-col${c.m === f.month ? " on" : ""}${c.m > now ? " future" : ""}"${tag === "button" ? ` type="button" data-agh="month" data-v="${c.m}" aria-pressed="${c.m === f.month}"` : ""}>${label}<span class="agh-bar${c.n ? "" : " zero"}" style="height:${c.n ? Math.max(3, Math.round((c.n / max) * 100)) : 0}%"></span><small>${cols.length > 18 && i % 2 ? "" : mLabel(c.m, i)}</small>${c.n ? `<div class="agh-tip" role="tooltip">${tip}</div>` : ""}</${tag}>`;
+        return `<${tag} class="agh-col${c.m === f.pick ? " on" : ""}${c.m > cur ? " future" : ""}${c.m === cur ? " now" : ""}"${tag === "button" ? ` type="button" data-agh="pick" data-v="${c.m}" aria-pressed="${c.m === f.pick}"` : ""}>${label}<span class="agh-bar${c.n ? "" : " zero"}" style="height:${c.n ? Math.max(3, Math.round((c.n / max) * 100)) : 0}%"></span><small>${!range.days && cols.length > 18 && i % 2 ? "" : mLabel(c.m, i)}</small>${c.n ? `<div class="agh-tip" role="tooltip">${tip}</div>` : ""}</${tag}>`;
       }).join("")}</div>`
-    : `<p class="hint">${a.contents.some((c) => agSeenTotal(c)) ? "Nenhum episódio contado com estes filtros." : "Ainda não há episódios contados. A partir de agora, cada avanço (+1 ep. ou o episódio editado) entra no mês em que foi visto."}</p>`;
+    : `<p class="hint">${!a.contents.some((c) => agSeenTotal(c)) ? "Ainda não há episódios contados. A partir de agora, cada avanço (+1 ep. ou o episódio editado) entra no mês em que foi visto."
+        : range.days && !a.contents.some((c) => c.seenD) ? "A contagem por dia começou agora: episódios de antes só aparecem nos filtros de 12 meses, ano e tudo."
+        : "Nenhum episódio contado com estes filtros."}</p>`;
   // ---- lists: in progress (with something in the period) and finished (in the period)
-  const active = (c) => epsIn(c) > 0 || [c.started, c.last].some((d) => d && inPeriod.has(d.slice(0, 7)));
-  let going = pool.filter((c) => (c.status === "watching" || c.status === "paused") && (f.period === "12m" && !f.month ? c.started || c.last || agSeenTotal(c) : active(c)));
-  let done = pool.filter((c) => c.status === "done" && c.finished && inPeriod.has(c.finished.slice(0, 7)));
+  const active = (c) => epsIn(c) > 0 || [c.started, c.last].some(inP);
+  let going = pool.filter((c) => (c.status === "watching" || c.status === "paused") && (f.period === "12m" && !f.pick ? c.started || c.last || agSeenTotal(c) : active(c)));
+  let done = pool.filter((c) => c.status === "done" && inP(c.finished));
   const recent = (c) => c.finished || c.last || c.started || "";
   const order = f.sort === "eps" ? (x, y) => epsIn(y) - epsIn(x) || agSeenTotal(y) - agSeenTotal(x) || byName(x.name, y.name)
     : f.sort === "az" ? (x, y) => byName(x.name, y.name)
@@ -225,16 +262,17 @@ function agHistoryHtml(a, shot) {
   const years = [...new Set(a.contents.flatMap(aghMonthsOf).map((m) => m.slice(0, 4)))].sort().reverse();
   const types = [...new Set(a.contents.filter((c) => aghMonthsOf(c).length).map((c) => c.type))].sort(byName);
   const pBtn = (v, l) => `<button type="button" data-agh="period" data-v="${v}" aria-pressed="${f.period === v}">${l}</button>`;
+  const nav = range.days ? `<span class="agh-nav"><button class="icon-btn" type="button" data-agh="off" data-v="-1" aria-label="${f.period === "week" ? "Semana" : "Mês"} anterior" title="Anterior">‹</button><b>${esc(range.label)}</b><button class="icon-btn" type="button" data-agh="off" data-v="1" aria-label="Próxima ${f.period === "week" ? "semana" : "mês"}" title="Próximo"${f.off >= 0 ? " disabled" : ""}>›</button></span>` : "";
   const filters = shot ? "" : `<div class="agh-filters">
-      <div class="seg" role="group" aria-label="Período">${pBtn("12m", "12 meses")}${years.map((y) => pBtn(y, y)).join("")}${pBtn("all", "Tudo")}</div>
+      <div class="seg" role="group" aria-label="Período">${pBtn("week", "Semana")}${pBtn("month", "Mês")}${pBtn("12m", "12 meses")}${years.map((y) => pBtn(y, y)).join("")}${pBtn("all", "Tudo")}</div>${nav}
       ${types.length > 1 ? `<div class="chips" role="group" aria-label="Tipo">${["", ...types].map((t) => `<button class="u-chip${f.type === t ? " on" : ""}" type="button" data-agh="type" data-v="${esc(t)}">${t ? esc(t) : "Todos os tipos"}</button>`).join("")}</div>` : ""}
-      ${f.month ? `<span class="agh-picked">Só ${AG_MONTHS[Number(f.month.slice(5)) - 1]}/${f.month.slice(0, 4)} · <button class="linkish" type="button" data-agh="month" data-v="${f.month}">mostrar o período</button></span>` : ""}
+      ${f.pick ? `<span class="agh-picked">Só ${aghPickLabel(f.pick)} · <button class="linkish" type="button" data-agh="pick" data-v="${f.pick}">mostrar o período</button></span>` : ""}
     </div>`;
   const listTools = shot ? "" : `<div class="agh-listtools"><input type="search" id="agh-q" placeholder="Buscar nas listas" aria-label="Buscar nas listas do histórico" value="${esc(f.q)}">
       <label>Ordenar <select id="agh-sort"><option value="recent"${f.sort === "recent" ? " selected" : ""}>Mais recentes</option><option value="eps"${f.sort === "eps" ? " selected" : ""}>Mais episódios</option><option value="az"${f.sort === "az" ? " selected" : ""}>A–Z</option></select></label>
-      ${f.type || f.month || f.q || f.period !== "12m" || f.sort !== "recent" ? `<button class="linkish" type="button" data-agh="clear">Limpar filtros</button>` : ""}</div>`;
+      ${f.type || f.pick || f.q || f.period !== "12m" || f.sort !== "recent" ? `<button class="linkish" type="button" data-agh="clear">Limpar filtros</button>` : ""}</div>`;
   return `<section class="agh" aria-label="Histórico dos Reacts">
-    <div class="agh-head"><b>Episódios vistos por mês</b><span class="hint">${esc(aghLabel(f))}</span>${shot ? "" : `<button class="btn sm ghost agh-export" type="button" data-ag="hist-img"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Exportar imagem</button>`}</div>
+    <div class="agh-head"><b>Episódios vistos por ${range.days ? "dia" : "mês"}</b><span class="hint">${esc(aghLabel(f))}</span>${shot ? "" : `<button class="btn sm ghost agh-export" type="button" data-ag="hist-img"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Exportar imagem</button>`}</div>
     ${filters}
     ${tiles}
     ${chart}
@@ -255,10 +293,11 @@ function aghRefresh(focusId) {
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest && ev.target.closest("[data-agh]"); if (!b) return;
   const f = state.agh, v = b.dataset.v || "";
-  if (b.dataset.agh === "period") { f.period = v; f.month = ""; }
+  if (b.dataset.agh === "period") { f.period = v; f.off = 0; f.pick = ""; }
+  else if (b.dataset.agh === "off") { f.off = Math.min(0, f.off + Number(v)); f.pick = ""; }
   else if (b.dataset.agh === "type") f.type = v;
-  else if (b.dataset.agh === "month") f.month = f.month === v ? "" : v;
-  else if (b.dataset.agh === "clear") state.agh = { period: "12m", type: "", month: "", sort: "recent", q: "" };
+  else if (b.dataset.agh === "pick") f.pick = f.pick === v ? "" : v;
+  else if (b.dataset.agh === "clear") state.agh = { ...AGH_DEFAULT };
   aghRefresh();
 });
 document.addEventListener("change", (ev) => { if (ev.target.id === "agh-sort") { state.agh.sort = ev.target.value; aghRefresh("agh-sort"); } });
