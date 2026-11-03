@@ -42,6 +42,7 @@ function renderForm() {
       <label class="field span2"><span>Data da live${typeof formChipsHtml === "function" ? ` <button class="linkish f-today" type="button" data-act="f-today">usar hoje</button>` : ""}</span><input type="date" id="f-live" value="${esc(ed.liveDate)}"></label>
       <label class="field span2">Data do vídeo<input type="date" id="f-video" value="${esc(ed.videoDate)}"></label>
     </div>
+    ${typeof ytFill === "function" ? `<div class="f-yt"><button class="btn sm" type="button" data-act="f-yt" title="Preenche as músicas pelos capítulos do vídeo do episódio no YouTube">▶ Puxar do YouTube</button><span class="hint" id="f-yt-msg" role="status"></span></div>` : ""}
     <label class="field">Link do React / VOD (opcional, ex.: Cinefy ou YouTube)<input type="text" id="f-vod" value="${esc(ed.vodUrl || "")}" placeholder="https://cinefy.gg/tohr/..."></label>
     <div class="cover-rows" id="cover-rows">
       <div class="cover-head"><span></span><span>Artista original</span><span>Música</span><span>Intl.</span><span></span></div>
@@ -55,6 +56,7 @@ function renderForm() {
   </form>`;
   renumberRows();
   if (typeof renderFormChips === "function") renderFormChips();
+  if (typeof ytMarkRows === "function") ytMarkRows();
 }
 let rowSeq = 0;
 function coverRowHtml(c) {

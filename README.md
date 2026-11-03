@@ -38,6 +38,7 @@ build.mjs           junta e compacta css/ e js/ em dist/ (npm run build)
 | `api/config.js` | Configuração pública do site (DSN do Sentry) |
 | `api/meta.js` | Prévia dos links compartilhados (`/artista/…`, `/episodio/…`, `/musica/…`, `/live/…`, `/retrospectiva/…`) |
 | `api/og.js` | Imagem dos cards para compartilhar |
+| `api/youtube.js` | Acha o vídeo do episódio no YouTube e lê os capítulos (com a senha; precisa de `YOUTUBE_API_KEY`) |
 | `api/_year.js` | Números da retrospectiva do ano (usado pelo card e pela prévia do link) |
 | `tests/` | Testes automáticos (`npm test`) |
 | `overlay/` | Tela para o OBS (veja "Tela para o OBS") |
@@ -98,6 +99,7 @@ Imagens e áudio ficam guardados por 1 dia (com atualização em segundo plano p
 | `groups-auto.js` | Grupos criados sozinhos a partir do nome do convidado |
 | `artist.js` | Página do artista e nomes duplicados |
 | `conexoes.js` | Linha do tempo do artista e aba Conexões |
+| `youtube-fill.js` | "Puxar do YouTube" no cadastro de episódio |
 | `episode-songs.js` | Músicas do artista no formulário, títulos parecidos, foto do grupo |
 | `conexoes-events.js` | Cliques e mudanças da aba Conexões e das gerações |
 | `graph.js` | Gráfico de conexões (d3) |
@@ -283,6 +285,26 @@ O botão **Buscar** no topo (ou **Ctrl+K**, **⌘K** no Mac, ou a tecla **/**) a
 ## Episódios favoritos
 
 Cada episódio tem uma **estrela** no canto: toque para favoritar. O botão **Favoritos**, ao lado da busca na aba Episódios, mostra só os favoritos (com a quantidade) e combina com a busca e a ordenação. Os favoritos ficam salvos **só neste navegador** (não precisam de senha e cada pessoa tem os seus).
+
+## Puxar o episódio do YouTube
+
+No cadastro de episódio, depois de digitar o **Nº do episódio**, o botão **▶ Puxar do YouTube** acha o vídeo do 리무진서비스 com esse número e preenche o formulário pelos **capítulos da descrição** (como `05:09 이런 엔딩 (원곡: 아이유)`):
+
+- Só entram os **covers** (capítulos com "원곡", que é o artista original); as músicas do próprio convidado ficam de fora e aparecem na mensagem. Feats do original viram linhas de feat.
+- Os nomes coreanos dos artistas viram os nomes romanizados do **Deezer** (아이유 → IU, 김동률 → Kim Dong Ryul) e depois os **nomes já usados no site** (aceitando uma ou duas letras de diferença). Títulos com o nome em inglês entre parênteses, como "미워 (Ego)", viram o título já cadastrado ("Ego").
+- O que o site não reconhece fica **destacado em laranja** para conferir (artista novo, ou música nova daquele artista; títulos em coreano, como "이런 엔딩", podem precisar ser trocados pelo nome usado no site, como "Ending Scene").
+- Também preenche o **convidado** (se vazio, com a grafia já usada em outros episódios, como "BTOB Lee Changsub") e a **data do vídeo**.
+- **Nada é salvo sozinho.** Os capítulos às vezes não trazem músicas curtas cantadas fora das apresentações principais (no EP.30 e no EP.238, faltavam 1 e 2 músicas): confira e complete antes de salvar.
+
+**Configurar (uma vez):** a busca usa a API oficial do YouTube, que precisa de uma chave gratuita.
+
+1. Em [console.cloud.google.com](https://console.cloud.google.com), crie um projeto (ou use um existente).
+2. Em **APIs e serviços → Biblioteca**, ative a **YouTube Data API v3**.
+3. Em **APIs e serviços → Credenciais → Criar credenciais → Chave de API**. Em "Restringir chave", limite à YouTube Data API v3.
+4. Na Vercel, em **Settings → Environment Variables**, crie `YOUTUBE_API_KEY` com a chave e faça um **Redeploy**.
+5. Opcional: `YOUTUBE_CHANNEL_ID` com o ID do canal oficial, para a busca olhar só nele.
+
+A cota gratuita é de 10.000 unidades por dia e cada busca gasta cerca de 100, ou seja, uns 100 episódios por dia. Cada resultado fica guardado por uma semana, então puxar o mesmo episódio de novo não gasta cota. A rota (`/api/youtube`) exige a senha de edição. O código fica em `api/youtube.js`, `api/_youtube.js` (leitura dos capítulos, com testes em `tests/youtube.test.mjs`) e `js/youtube-fill.js`.
 
 ## Guia de maratona e convidados
 

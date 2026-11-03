@@ -1,0 +1,93 @@
+// ---------------------------------------------------------------- episode form: "Puxar do YouTube"
+// Fills the form from the episode's video on YouTube (/api/youtube): the covers listed in its chapters, with the
+// original artists turned into the names the site already uses. Rows the site doesn't know yet are marked to be
+// checked, and the guest's own songs (chapters without "원곡") are left out, as in the counting.
+// The chapters may miss short songs sung outside the main performances, so the form is filled, never saved.
+const ytSquash = (s) => normText(s).replace(/[^\p{L}\p{N}]+/gu, "");
+function ytDistance(a, b) { // letters to change to turn a into b (small strings only)
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+// a name from YouTube/Deezer -> the artist already on the site (same name, or one or two letters apart)
+function ytArtist(name, artists) {
+  if (!name) return null;
+  const k = artistKey(name), sq = ytSquash(name);
+  let hit = artists.find((a) => a.key === k) || artists.find((a) => ytSquash(a.name) === sq);
+  if (!hit && sq.length >= 6) hit = artists.find((a) => { const o = ytSquash(a.name); return o.length >= 6 && ytDistance(o, sq) <= 2; });
+  return hit || null;
+}
+// a title from YouTube -> a song of that artist already on the site ("미워 (Ego)" finds "Ego")
+function ytSong(title, artistName, songs) {
+  const mine = songs.filter((s) => artistKey(s.artist) === artistKey(artistName));
+  const tries = [title, ...[...title.matchAll(/\(([^()]+)\)/g)].map((m) => m[1]), title.replace(/\s*\([^()]*\)\s*/g, " ").trim()];
+  for (const t of tries) { const k = songKey(t); const s = k && mine.find((x) => songKey(x.title) === k); if (s) return s; }
+  return null;
+}
+// "BTOB LEE CHANGSUB" -> "BTOB Lee Changsub": a registered group keeps its spelling, and so does any word already
+// written in the guests of other episodes ("IVE" from "IVE Rei"); the rest goes to title case when it is all caps
+function ytGuest(g) {
+  if (!g) return "";
+  const groups = [...state.groups.values()].map((x) => x.name).sort((a, b) => b.length - a.length);
+  const lead = groups.find((n) => normText(g).startsWith(normText(n) + " ") || normText(g) === normText(n));
+  let rest = lead ? g.slice(lead.length).trim() : g;
+  if (rest && rest === rest.toUpperCase()) {
+    const known = new Map();
+    for (const e of allEpisodes()) for (const w of String(e.guest || "").split(/[\s&,]+/)) if (w) known.set(w.toLowerCase(), w);
+    rest = rest.split(/\s+/).map((w) => known.get(w.toLowerCase()) || w.toLowerCase().replace(/(^|-)(\p{L})/gu, (m, a, b) => a + b.toUpperCase())).join(" ");
+  }
+  return (lead ? lead + (rest ? " " + rest : "") : rest).trim();
+}
+async function ytFill(btn) {
+  readForm();
+  const ed = state.editing, msg = $("#f-yt-msg");
+  const num = Number(ed.num);
+  if (!Number.isInteger(num) || num < 1) { msg.textContent = "Informe o nº do episódio primeiro."; $("#f-num").focus(); return; }
+  btn.disabled = true; msg.textContent = "Procurando o vídeo…";
+  let d;
+  try { d = await api("/api/youtube?num=" + num); }
+  catch (e) { msg.textContent = e.status && e.status !== 401 && e.message ? e.message : errMsg(e); btn.disabled = false; return; }
+  btn.disabled = false;
+  const artists = aggregateArtists(), songs = aggregateSongs();
+  const rows = [], check = [];
+  for (const s of d.songs.filter((x) => x.cover)) {
+    const a = ytArtist(s.artist, artists);
+    const artist = a ? a.name : s.artist || s.artistKo || "";
+    const known = a ? ytSong(s.song, artist, songs) : null;
+    check.push(!a || !known);
+    rows.push({ artist, song: known ? known.title : s.song, intl: a ? !!a.intl : false, feat: false, note: !a ? "artista novo no site" + (s.artistKo ? ` (${s.artistKo})` : "") : !known ? "música nova deste artista" : "" });
+    for (const f of s.feats) {
+      const fa = ytArtist(f.name, artists);
+      check.push(!fa);
+      rows.push({ artist: fa ? fa.name : f.name || f.ko || "", intl: fa ? !!fa.intl : false, feat: true, note: fa ? "" : "artista novo no site" + (f.ko ? ` (${f.ko})` : "") });
+    }
+  }
+  if (!rows.length) { msg.innerHTML = `Achei o vídeo, mas a descrição não tem capítulos com covers. <a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Abrir no YouTube</a>`; return; }
+  const filled = ed.covers.some((c) => (c.artist || "").trim() || (c.song || "").trim());
+  if (filled && !confirm("Substituir as músicas já preenchidas pelas do YouTube?")) { msg.textContent = ""; return; }
+  ed.covers = rows.map(({ note, ...c }) => c).concat(blankRow());
+  if (!ed.guest.trim() && d.guest) ed.guest = ytGuest(d.guest);
+  if (!ed.videoDate && d.videoDate) ed.videoDate = d.videoDate;
+  ed.yt = { url: d.url, own: d.songs.filter((x) => !x.cover).map((x) => x.song), notes: rows.map((r) => r.note), covers: rows.filter((r) => !r.feat).length };
+  $("#e-form-slot").dataset.open = ""; renderForm();
+  ytMarkRows();
+}
+// after the form is drawn: the summary and the marks on the rows to check
+function ytMarkRows() {
+  const ed = state.editing, y = ed && ed.yt, msg = $("#f-yt-msg"); if (!y || !msg) return;
+  const rows = [...document.querySelectorAll("#cover-rows .cover-row")];
+  let n = 0;
+  y.notes.forEach((note, i) => { if (note && rows[i]) { rows[i].classList.add("f-check"); rows[i].title = "Confira: " + note; n++; } });
+  msg.innerHTML = `Preenchido pelo <a href="${esc(y.url)}" target="_blank" rel="noopener noreferrer">vídeo no YouTube</a>: ${plural(y.covers, "cover", "covers")}`
+    + (n ? `, <b>${plural(n, "linha para conferir", "linhas para conferir")}</b> (destacadas)` : "")
+    + (y.own.length ? `. Músicas do próprio convidado, fora da contagem: ${esc(y.own.join(", "))}` : "")
+    + `. Os capítulos podem não trazer músicas curtas cantadas fora das apresentações: confira antes de salvar.`;
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest && ev.target.closest('[data-act="f-yt"]'); if (b) ytFill(b);
+});
