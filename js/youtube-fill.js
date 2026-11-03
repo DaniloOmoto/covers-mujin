@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------- episode form: "Puxar do YouTube"
-// Fills the form from the episode's video on YouTube (/api/youtube): the covers listed in its chapters, with the
-// original artists turned into the names the site already uses. Rows the site doesn't know yet are marked to be
-// checked, and the guest's own songs (chapters without "원곡") are left out, as in the counting.
+// Fills the form from the episode's video on YouTube (/api/youtube): the songs listed in its chapters, except the
+// first one (the opening), with the original artists turned into the names the site already uses. A chapter without
+// "원곡" is a song of the guest, so its artist is the guest. Rows the site doesn't know yet are marked to be checked.
 // The chapters may miss short songs sung outside the main performances, so the form is filled, never saved.
 const ytSquash = (s) => normText(s).replace(/[^\p{L}\p{N}]+/gu, "");
 function ytDistance(a, b) { // letters to change to turn a into b (small strings only)
@@ -54,26 +54,28 @@ async function ytFill(btn) {
   catch (e) { msg.textContent = e.status && e.status !== 401 && e.message ? e.message : errMsg(e); btn.disabled = false; return; }
   btn.disabled = false;
   const artists = aggregateArtists(), songs = aggregateSongs();
-  const rows = [], check = [];
-  for (const s of d.songs.filter((x) => x.cover)) {
-    const a = ytArtist(s.artist, artists);
-    const artist = a ? a.name : s.artist || s.artistKo || "";
+  const rows = [];
+  // the first song of the video (the opening) doesn't count; every other one does, the guest's own songs included
+  const guestName = ed.guest.trim() || ytGuest(d.guest);
+  for (const s of d.songs.slice(1)) {
+    const own = !s.cover; // no "원곡": a song of the guest, so the artist is the guest
+    const a = ytArtist(own ? guestName : s.artist, artists);
+    const artist = a ? a.name : own ? guestName : s.artist || s.artistKo || "";
     const known = a ? ytSong(s.song, artist, songs) : null;
-    check.push(!a || !known);
-    rows.push({ artist, song: known ? known.title : s.song, intl: a ? !!a.intl : false, feat: false, note: !a ? "artista novo no site" + (s.artistKo ? ` (${s.artistKo})` : "") : !known ? "música nova deste artista" : "" });
+    const note = !a ? (own ? "música do próprio convidado: confira o nome do artista" : "artista novo no site" + (s.artistKo ? ` (${s.artistKo})` : "")) : !known ? "música nova deste artista" : "";
+    rows.push({ artist, song: known ? known.title : s.song, intl: a ? !!a.intl : false, feat: false, note });
     for (const f of s.feats) {
       const fa = ytArtist(f.name, artists);
-      check.push(!fa);
       rows.push({ artist: fa ? fa.name : f.name || f.ko || "", intl: fa ? !!fa.intl : false, feat: true, note: fa ? "" : "artista novo no site" + (f.ko ? ` (${f.ko})` : "") });
     }
   }
-  if (!rows.length) { msg.innerHTML = `Achei o vídeo, mas a descrição não tem capítulos com covers. <a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Abrir no YouTube</a>`; return; }
+  if (!rows.length) { msg.innerHTML = `Achei o vídeo, mas a descrição não tem capítulos além da música de abertura. <a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Abrir no YouTube</a>`; return; }
   const filled = ed.covers.some((c) => (c.artist || "").trim() || (c.song || "").trim());
   if (filled && !confirm("Substituir as músicas já preenchidas pelas do YouTube?")) { msg.textContent = ""; return; }
   ed.covers = rows.map(({ note, ...c }) => c).concat(blankRow());
-  if (!ed.guest.trim() && d.guest) ed.guest = ytGuest(d.guest);
+  if (!ed.guest.trim() && guestName) ed.guest = guestName;
   if (!ed.videoDate && d.videoDate) ed.videoDate = d.videoDate;
-  ed.yt = { url: d.url, own: d.songs.filter((x) => !x.cover).map((x) => x.song), notes: rows.map((r) => r.note), covers: rows.filter((r) => !r.feat).length };
+  ed.yt = { url: d.url, first: d.songs[0] ? d.songs[0].song : "", notes: rows.map((r) => r.note), covers: rows.filter((r) => !r.feat).length };
   $("#e-form-slot").dataset.open = ""; renderForm();
   ytMarkRows();
 }
@@ -83,9 +85,9 @@ function ytMarkRows() {
   const rows = [...document.querySelectorAll("#cover-rows .cover-row")];
   let n = 0;
   y.notes.forEach((note, i) => { if (note && rows[i]) { rows[i].classList.add("f-check"); rows[i].title = "Confira: " + note; n++; } });
-  msg.innerHTML = `Preenchido pelo <a href="${esc(y.url)}" target="_blank" rel="noopener noreferrer">vídeo no YouTube</a>: ${plural(y.covers, "cover", "covers")}`
+  msg.innerHTML = `Preenchido pelo <a href="${esc(y.url)}" target="_blank" rel="noopener noreferrer">vídeo no YouTube</a>: ${plural(y.covers, "música", "músicas")}`
     + (n ? `, <b>${plural(n, "linha para conferir", "linhas para conferir")}</b> (destacadas)` : "")
-    + (y.own.length ? `. Músicas do próprio convidado, fora da contagem: ${esc(y.own.join(", "))}` : "")
+    + (y.first ? `. A primeira música do vídeo (abertura) não entra: ${esc(y.first)}` : "")
     + `. Os capítulos podem não trazer músicas curtas cantadas fora das apresentações: confira antes de salvar.`;
 }
 document.addEventListener("click", (ev) => {
