@@ -34,7 +34,7 @@ build.mjs           junta e compacta css/ e js/ em dist/ (npm run build)
 | `api/login.js` | Confere a senha de edição |
 | `api/settings.js` | Guarda o guia de maratona e a agenda da live; diz se a live está no ar |
 | `api/log.js` | Lista das modificações (com a senha) |
-| `api/polls.js` | Enquetes e pastas: listar e votar (público); criar, editar, encerrar e excluir (com a senha) |
+| `api/polls.js` | Enquetes e cards: listar e votar (público); criar, editar, encerrar e excluir (com a senha) |
 | `api/_log.js` | Descreve e grava cada modificação |
 | `api/backup.js` | Lista, cria e restaura backups (com senha) |
 | `api/cron-backup.js` | Backup diário automático, chamado pela Vercel |
@@ -360,15 +360,17 @@ Cada pessoa pode escrever **Seu nome** no quadro: ele fica salvo naquele navegad
 
 Aba **Enquetes**, em "Live do Tohr" (endereço `#enquetes`).
 
-**Pastas:** uma pasta é um card que reúne várias enquetes, por exemplo **Premiação MAMA 2026** com uma enquete para cada categoria (Música do ano, Artista do ano…). O card mostra quantas categorias há, quantas esperam o seu voto e uma barra de "você votou em X de Y". Ao clicar, a pasta abre (endereço `#enquetes/<pasta>`) com todas as categorias; depois de cada voto o aviso diz quantas faltam. Enquetes sem pasta aparecem em "Enquetes avulsas".
+**Cards:** um card reúne várias enquetes, por exemplo **Premiação MAMA 2026** com uma enquete para cada categoria (Música do ano, Artista do ano…). O card mostra quantas categorias há, quantas esperam o seu voto e uma barra de "você votou em X de Y". Ao clicar, o card abre (endereço `#enquetes/<card>`) com todas as categorias; depois de cada voto o aviso diz quantas faltam. Enquetes fora de um card aparecem em "Enquetes avulsas".
 
-**Pastas com muitas categorias (ex.: MAMA com 12+):** dentro da pasta há dois modos.
+**Abas:** **Em aberto** (cards com alguma categoria aberta e enquetes avulsas abertas) e **Encerradas** (cards com todas as categorias encerradas e enquetes avulsas encerradas, para ver o resultado). A aba escolhida fica lembrada no navegador.
+
+**Cards com muitas categorias (ex.: MAMA com 12+):** dentro do card há dois modos.
 - **Uma por uma** (padrão): à esquerda, o índice de todas as categorias, na ordem em que foram criadas: número = falta votar, ✓ = já votou. No celular, o índice vira uma fileira de bolinhas numeradas. À direita fica só a categoria atual, em largura total, com as opções em colunas (todas visíveis, com um filtro quando são mais de 12), "Categoria 3 de 14" e Anterior/Próxima. Depois de votar, o resultado aparece e um botão leva à **próxima categoria que falta**. No fim aparece "Você votou em todas as categorias abertas!".
 - **Resumo**: uma linha por categoria, com o seu voto ou "Falta votar" e quem está liderando (só depois de você votar, para não influenciar). Clicar numa linha abre a categoria.
 
-**Votar:** qualquer pessoa vota sem senha: escolhe a opção e confirma em **Votar** (não dá para mudar depois). Em seguida aparece o resultado, da mais votada para a menos votada, com porcentagem e votos; o próprio voto fica destacado e, quando a enquete encerra, a vencedora ganha um troféu. Listas com mais de 6 opções começam recolhidas ("Mostrar todas"). O ícone de link copia o endereço da enquete (`#enquete/<id>`, abre a pasta certa e destaca a enquete) ou da pasta. Com mais de 4 enquetes aparece uma busca.
+**Votar:** qualquer pessoa vota sem senha: escolhe a opção e confirma em **Votar** (não dá para mudar depois). Em seguida aparece o resultado, da mais votada para a menos votada, com porcentagem e votos; o próprio voto fica destacado e, quando a enquete encerra, a vencedora ganha um troféu. Listas com mais de 6 opções começam recolhidas ("Mostrar todas"). O ícone de link copia o endereço da enquete (`#enquete/<id>`, abre o card certo e destaca a enquete) ou do card. Com mais de 4 enquetes aparece uma busca.
 
-**Com a senha:** **Nova pasta** (nome e descrição; ao criar, já abre a pasta com o formulário da primeira categoria), **+ Nova enquete / + Nova categoria** (pergunta, de 2 a 30 opções, uma por linha, a pasta e uma data opcional para encerrar sozinha), e em cada enquete editar, encerrar/reabrir e excluir. Na pasta: editar, **Encerrar todas / Reabrir todas** e excluir (apaga a pasta e as enquetes dela, com confirmação). Quem edita pode ver a parcial antes de votar. Mudar o texto de uma opção mantém os votos dela. Tudo aparece em **Modificações**.
+**Com a senha:** **Novo card** (nome e descrição; ao criar, já abre o card com o formulário da primeira categoria), **+ Nova enquete / + Nova categoria** (pergunta, de 2 a 30 opções, uma por linha, o card e uma data opcional para encerrar sozinha), e em cada enquete editar, encerrar/reabrir e excluir. No card: editar, **Encerrar todas / Reabrir todas** e excluir (apaga o card e as enquetes dele, com confirmação). Quem edita pode ver a parcial antes de votar. Mudar o texto de uma opção mantém os votos dela. Tudo aparece em **Modificações**.
 
 Para evitar votos repetidos: cada navegador vota uma vez por enquete, e cada rede (mesmo Wi-Fi) conta no máximo 3 votos por enquete. O endereço de IP não é guardado, só um código gerado a partir dele, que expira junto com a enquete. Dados no Redis: `mujin:polls`, `mujin:pollfolders` e `mujin:pollvotes:<id>`. Código: `api/_polls.js` (validação, com testes em `tests/polls.test.mjs`), `api/polls.js` e `js/polls.js`.
 
