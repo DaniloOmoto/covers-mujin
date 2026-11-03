@@ -1,4 +1,5 @@
 // GET /api/youtube?num=238            (password required)
+//   songs[].songIntl: the international title from iTunes (US store) when the chapter has it in Korean (이런 엔딩 -> Ending Scene)
 // GET /api/youtube?num=238&v=VIDEOID  (a specific video, when the search picks the wrong one)
 //   -> { videoId, url, title, videoDate, guest, guestKo, songs: [{ time, song, cover, artist, artistKo, feats: [{ name, ko }] }] }
 //
@@ -7,7 +8,7 @@
 // The episode form uses this to fill itself in; the editor still checks it before saving.
 // A search costs 100 of the 10,000 daily quota units, so results are kept in Redis for a week.
 import { redis, send, checkAuth } from "./_lib.js";
-import { parseChapters, parseTitle, latinName, hasHangul } from "./_youtube.js";
+import { parseChapters, parseTitle, latinName, hasHangul, pickIntl } from "./_youtube.js";
 
 const YT = "https://www.googleapis.com/youtube/v3/";
 const unescape = (s) => String(s || "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
@@ -33,6 +34,16 @@ async function romanize(name, cache) {
   try { const j = await getJson("https://api.deezer.com/search/artist?" + new URLSearchParams({ q: name, limit: "6" }), 3500); out = latinName(j.data); } catch (e) {}
   cache.set(name, out);
   return out;
+}
+
+// "<artist> <title>" in Korean -> the title the US iTunes store uses for it (null when it can't be found)
+async function intlTitle(title, artists) {
+  if (!hasHangul(title)) return null;
+  const who = artists.find((a) => a && hasHangul(a)) || artists.find(Boolean) || "";
+  try {
+    const j = await getJson("https://itunes.apple.com/search?" + new URLSearchParams({ term: `${who} ${title}`.trim(), entity: "song", limit: "10", country: "US" }), 4000);
+    return pickIntl(j.results, artists);
+  } catch (e) { return null; } // iTunes limits ~20 searches a minute: then the Korean title stays
 }
 
 export default async function handler(req, res) {
@@ -62,6 +73,9 @@ export default async function handler(req, res) {
       for (const f of c.feats) feats.push({ name: await romanize(f, names), ko: hasHangul(f) ? f : null });
       songs.push({ time: c.time, song: c.song, cover: c.cover, artist: c.artist ? await romanize(c.artist, names) : null, artistKo: c.artist && hasHangul(c.artist) ? c.artist : null, feats });
     }
+    // international titles, all at once (the guest's own songs are looked up under the guest's names)
+    const intl = await Promise.all(chapters.map((c, i) => intlTitle(c.song, c.cover ? [songs[i].artist, c.artist] : [t.guest, t.guestKo])));
+    intl.forEach((x, i) => { if (x) { songs[i].songIntl = x.title; songs[i].intlArtist = x.artist; } });
     // the day it came out in Korea (the show's own date)
     const videoDate = sn.publishedAt ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date(sn.publishedAt)) : "";
     const out = { videoId, url: "https://www.youtube.com/watch?v=" + videoId, title: sn.title, num: t.num, videoDate, guest: t.guest, guestKo: t.guestKo, songs };

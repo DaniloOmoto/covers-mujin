@@ -27,6 +27,12 @@ function ytSong(title, artistName, songs) {
   const mine = songs.filter((s) => artistKey(s.artist) === artistKey(artistName));
   const tries = [title, ...[...title.matchAll(/\(([^()]+)\)/g)].map((m) => m[1]), title.replace(/\s*\([^()]*\)\s*/g, " ").trim()];
   for (const t of tries) { const k = songKey(t); const s = k && mine.find((x) => songKey(x.title) === k); if (s) return s; }
+  // one title inside the other, for titles long enough not to match by chance ("That's How I Am" / "How I Am")
+  for (const t of tries) {
+    const k = songKey(t); if (!k) continue;
+    const s = mine.find((x) => { const o = songKey(x.title); const short = o.length < k.length ? o : k; return short.length >= 6 && (k.includes(o) || o.includes(k)); });
+    if (s) return s;
+  }
   return null;
 }
 // "BTOB LEE CHANGSUB" -> "BTOB Lee Changsub": a registered group keeps its spelling, and so does any word already
@@ -59,11 +65,17 @@ async function ytFill(btn) {
   const guestName = ed.guest.trim() || ytGuest(d.guest);
   for (const s of d.songs.slice(1)) {
     const own = !s.cover; // no "원곡": a song of the guest, so the artist is the guest
-    const a = ytArtist(own ? guestName : s.artist, artists);
-    const artist = a ? a.name : own ? guestName : s.artist || s.artistKo || "";
-    const known = a ? ytSong(s.song, artist, songs) : null;
-    const note = !a ? (own ? "música do próprio convidado: confira o nome do artista" : "artista novo no site" + (s.artistKo ? ` (${s.artistKo})` : "")) : !known ? "música nova deste artista" : "";
-    rows.push({ artist, song: known ? known.title : s.song, intl: a ? !!a.intl : false, feat: false, note });
+    // the guest's own song: the name iTunes uses for the artist helps ("swja" on YouTube, "sunwoojunga" on iTunes)
+    const a = ytArtist(own ? guestName : s.artist, artists) || (own && s.intlArtist ? ytArtist(s.intlArtist, artists) : null);
+    const artist = a ? a.name : own ? s.intlArtist || guestName : s.artist || s.artistKo || "";
+    // the song already on the site, by its Korean or its international title (이런 엔딩 / Ending Scene)
+    const known = a ? ytSong(s.song, artist, songs) || (s.songIntl ? ytSong(s.songIntl, artist, songs) : null) : null;
+    const title = known ? known.title : s.songIntl || s.song;
+    const notes = [];
+    if (!a) notes.push(own ? "música do próprio convidado: confira o nome do artista" : "artista novo no site" + (s.artistKo ? ` (${s.artistKo})` : ""));
+    else if (!known) notes.push("música nova deste artista");
+    if (!known && s.songIntl) notes.push(`título internacional sugerido pelo iTunes (no vídeo: ${s.song})`);
+    rows.push({ artist, song: title, intl: a ? !!a.intl : false, feat: false, note: notes.join("; ") });
     for (const f of s.feats) {
       const fa = ytArtist(f.name, artists);
       rows.push({ artist: fa ? fa.name : f.name || f.ko || "", intl: fa ? !!fa.intl : false, feat: true, note: fa ? "" : "artista novo no site" + (f.ko ? ` (${f.ko})` : "") });

@@ -43,3 +43,18 @@ test("youtube: nome romanizado do Deezer", () => {
   assert.equal(hasHangul("IU"), false);
   assert.equal(hasHangul("아이유"), true);
 });
+
+test("youtube: título internacional pelo iTunes", async () => {
+  const { pickIntl, cleanIntlTitle } = await import("../api/_youtube.js");
+  // 이런 엔딩 (IU): versions by other artists and piano covers are skipped
+  assert.deepEqual(pickIntl([{ artistName: "Flow Music", trackName: "Ending Scene [Piano]" }, { artistName: "IU", trackName: "Ending Scene" }], ["IU", "아이유"]), { title: "Ending Scene", artist: "IU" });
+  // 비상 (임재범): the Korean-titled versions come first; the remaster and the live one don't count
+  assert.deepEqual(pickIntl([{ artistName: "Lim Jae Beum", trackName: "비상 (2021 Remaster Version)" }, { artistName: "Lim Jae Beum", trackName: "비상 (2013 Live Version)" }, { artistName: "Lim Jae Beum", trackName: "The Flight" }], ["Lim Jae Beum", "임재범"]), { title: "The Flight", artist: "Lim Jae Beum" });
+  // a duet listed under two names still counts as the artist
+  assert.equal(pickIntl([{ artistName: "Kim Dong Ryul", trackName: "That’s How I Am (2021 Remastered)" }], ["Kim Dong Ryul"]).title, "That’s How I Am");
+  assert.equal(pickIntl([{ artistName: "SAM KIM", trackName: "When You Fall (feat. CHAI)" }], ["Sam Kim", "샘킴"]).title, "When You Fall");
+  // nothing by the artist, or only Korean titles: no suggestion
+  assert.equal(pickIntl([{ artistName: "Yoon Jong Shin & Sung Si Kyung", trackName: "내일 할 일" }], ["Sung Si Kyung"]), null);
+  assert.equal(pickIntl([{ artistName: "Other", trackName: "Ending Scene" }], ["IU"]), null);
+  assert.equal(cleanIntlTitle("Good Day (Instrumental Ver.)"), "Good Day");
+});
