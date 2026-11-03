@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------- "Modificações" (Planilha, with the password)
 // Everything saved on the site, newest first, with the time (Brasília) and who did it: the name typed below is
 // kept in this browser and sent with each save (header x-editor, see api() in core.js). Written by api/_log.js.
-const LOG_AREAS = [["", "Tudo"], ["episodios", "Episódios"], ["agenda", "Agenda e Reacts"], ["grupos", "Grupos"], ["backups", "Backups"]];
+const LOG_AREAS = [["", "Tudo"], ["episodios", "Episódios"], ["agenda", "Agenda e Reacts"], ["grupos", "Grupos"], ["enquetes", "Enquetes"], ["backups", "Backups"]];
 const LOG_PAGE = 80;
 state.log = null; // { entries, more, area, loading, error, q }
 const editorName = () => lsGet("mujin_editor", "");
@@ -49,7 +49,7 @@ function renderLog() {
       <input type="search" id="log-q" placeholder="Buscar nas modificações" aria-label="Buscar nas modificações" value="${esc(L.q || "")}">
     </div>
     ${L.error ? `<p class="err">${esc(L.error)}</p>` : ""}
-    ${html || (L.loading ? `<p class="hint">Carregando…</p>` : `<p class="hint">${q ? "Nada encontrado." : "Nenhuma modificação registrada ainda. A partir de agora, cada episódio, grupo, agenda ou backup salvo aparece aqui."}</p>`)}
+    ${html || (L.loading ? `<p class="hint">Carregando…</p>` : `<p class="hint">${q ? "Nada encontrado." : "Nenhuma modificação registrada ainda. A partir de agora, cada episódio, grupo, agenda, enquete ou backup salvo aparece aqui."}</p>`)}
     ${L.more ? `<button class="btn sm" type="button" data-log="more"${L.loading ? " disabled" : ""}>Carregar mais</button>` : ""}`;
   delete el.dataset.pn; // the head was redrawn: let panels.js put the minimize arrow back
 }

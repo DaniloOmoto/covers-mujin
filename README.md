@@ -34,6 +34,7 @@ build.mjs           junta e compacta css/ e js/ em dist/ (npm run build)
 | `api/login.js` | Confere a senha de edição |
 | `api/settings.js` | Guarda o guia de maratona e a agenda da live; diz se a live está no ar |
 | `api/log.js` | Lista das modificações (com a senha) |
+| `api/polls.js` | Enquetes: listar e votar (público); criar, editar, encerrar e excluir (com a senha) |
 | `api/_log.js` | Descreve e grava cada modificação |
 | `api/backup.js` | Lista, cria e restaura backups (com senha) |
 | `api/cron-backup.js` | Backup diário automático, chamado pela Vercel |
@@ -96,6 +97,7 @@ Imagens e áudio ficam guardados por 1 dia (com atualização em segundo plano p
 | `import.js` | Importar planilha |
 | `artwork.js` | Fotos e capas (Deezer / iTunes) e prévias de áudio |
 | `changelog.js` | Quadro Modificações (Planilha) |
+| `polls.js` | Página Enquetes |
 | `backup-export.js` | Backups, exportar planilha, tema claro/escuro |
 | `wikidata.js` | Busca de grupos e integrantes no Wikidata |
 | `groups.js` | Aba Grupos: quem já foi ao programa, formulário do grupo, busca automática de integrantes |
@@ -353,6 +355,14 @@ Na aba **Planilha** (com a senha), o quadro **Modificações** lista tudo o que 
 - **Backups:** feito agora ou restaurado.
 
 Cada pessoa pode escrever **Seu nome** no quadro: ele fica salvo naquele navegador e aparece como "por Fulano" nas modificações que ela fizer. Dá para filtrar por área e buscar. Ficam as **1.000 modificações mais recentes** (lista `mujin:log` no Redis). Só quem tem a senha vê. Código: `api/_log.js` (o que mudou, com testes em `tests/log.test.mjs`), `api/log.js` e `js/changelog.js`.
+
+## Enquetes
+
+Aba **Enquetes**, em "Live do Tohr" (endereço `#enquetes`). Qualquer pessoa vota sem senha e vê o resultado (porcentagem e número de votos) logo depois de votar; o próprio voto fica destacado. Enquetes encerradas mostram só o resultado e ficam numa seção separada.
+
+Com a senha: **+ Nova enquete** (pergunta, de 2 a 10 opções, uma por linha, e uma data opcional para encerrar sozinha), **Editar**, **Encerrar/Reabrir** e **Excluir** (pede confirmação). Quem edita também pode ver a parcial antes de votar. Mudar o texto de uma opção mantém os votos dela. Tudo aparece em **Modificações**.
+
+Para evitar votos repetidos: cada navegador vota uma vez por enquete, e cada rede (mesmo Wi-Fi) conta no máximo 3 votos por enquete. O endereço de IP não é guardado, só um código gerado a partir dele, que expira junto com a enquete. Código: `api/_polls.js` (validação, com testes em `tests/polls.test.mjs`), `api/polls.js` e `js/polls.js`.
 
 ## Backups
 

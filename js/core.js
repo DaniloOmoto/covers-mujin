@@ -143,6 +143,7 @@ function setAuth(pw) {
   state.pw = pw; state.canEdit = !!pw;
   try { if (pw) localStorage.setItem("mujin_pw", pw); else localStorage.removeItem("mujin_pw"); } catch (e) {}
   renderAuth(); render();
+  if (typeof renderPolls === "function") renderPolls();
   try { if (window.Sentry) window.Sentry.setUser({ id: state.canEdit ? "editor" : "viewer" }); } catch (e) {}
   if (pw && !$("#v-planilha").hidden) loadBackups();
 }

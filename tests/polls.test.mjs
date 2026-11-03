@@ -1,0 +1,53 @@
+// Polls: validation, and voting through the real route (memory database).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cleanPoll, isOpen, withVotes } from "../api/_polls.js";
+
+test("enquetes: validação e ids das opções", () => {
+  assert.equal(cleanPoll({ id: "enq-1", question: "Qual?", options: ["Só uma"] }), null); // two options at least
+  assert.equal(cleanPoll({ id: "Enq 1", question: "Qual?", options: ["a", "b"] }), null);
+  const p = cleanPoll({ id: "enq-1", question: "  Qual  anime  depois? ", options: ["Naruto", " ", "Bleach", "One Piece"], closesAt: "2026-11-10T23:00:00-03:00" });
+  assert.equal(p.question, "Qual anime depois?");
+  assert.deepEqual(p.options, [{ id: "o1", text: "Naruto" }, { id: "o2", text: "Bleach" }, { id: "o3", text: "One Piece" }]);
+  assert.equal(p.closesAt, "2026-11-11T02:00:00.000Z");
+  // editing keeps the ids (and so the votes); a new option gets a new id
+  const e = cleanPoll({ id: "enq-1", question: "Qual anime depois?", options: [{ id: "o1", text: "Naruto Shippuden" }, { id: "o3", text: "One Piece" }, "Frieren"] }, p);
+  assert.deepEqual(e.options.map((o) => o.id + ":" + o.text), ["o1:Naruto Shippuden", "o3:One Piece", "o4:Frieren"]);
+  assert.equal(e.createdAt, p.createdAt);
+});
+
+test("enquetes: aberta, encerrada e contagem", () => {
+  const p = { id: "x", question: "?", options: [{ id: "o1", text: "a" }, { id: "o2", text: "b" }], createdAt: "2026-11-01T00:00:00Z" };
+  assert.equal(isOpen(p), true);
+  assert.equal(isOpen({ ...p, closed: true }), false);
+  assert.equal(isOpen({ ...p, closesAt: "2026-11-02T00:00:00Z" }, Date.parse("2026-11-03T00:00:00Z")), false);
+  const v = withVotes(p, { o1: "3", o2: "1", lixo: "9" });
+  assert.deepEqual([v.options.map((o) => o.votes), v.total], [[3, 1], 4]);
+});
+
+test("enquetes: votar uma vez por navegador e poucas vezes por rede", async () => {
+  process.env.APP_PASSWORD = "pw";
+  const { default: handler } = await import("../api/polls.js");
+  const call = (method, url, body, headers = {}) => new Promise((ok) => {
+    const res = { statusCode: 200, setHeader() {}, end(b) { ok([this.statusCode, JSON.parse(b)]); } };
+    handler({ method, url, query: Object.fromEntries(new URL(url, "http://x").searchParams), headers: { "x-forwarded-for": "1.2.3.4", ...headers }, body: body ? JSON.stringify(body) : undefined }, res);
+  });
+  assert.equal((await call("PUT", "/api/polls?id=enq-t", { poll: { question: "Qual?", options: ["A", "B"] } }))[0], 401);
+  const [s1, c] = await call("PUT", "/api/polls?id=enq-t", { poll: { question: "Qual?", options: ["A", "B"] } }, { "x-app-password": "pw" });
+  assert.equal(s1, 200); assert.equal(c.poll.total, 0);
+  const voter = (n) => "voter-" + String(n).padStart(12, "0");
+  const [s2, v] = await call("POST", "/api/polls?id=enq-t", { vote: "o1", voter: voter(1) });
+  assert.equal(s2, 200); assert.equal(v.poll.options[0].votes, 1);
+  assert.equal((await call("POST", "/api/polls?id=enq-t", { vote: "o2", voter: voter(1) }))[0], 409); // same browser
+  await call("POST", "/api/polls?id=enq-t", { vote: "o2", voter: voter(2) });
+  await call("POST", "/api/polls?id=enq-t", { vote: "o2", voter: voter(3) });
+  assert.equal((await call("POST", "/api/polls?id=enq-t", { vote: "o2", voter: voter(4) }))[0], 429); // 4th from the same network
+  assert.equal((await call("POST", "/api/polls?id=enq-t", { vote: "o2", voter: voter(5) }, { "x-forwarded-for": "5.6.7.8" }))[0], 200);
+  const [, all] = await call("GET", "/api/polls");
+  assert.deepEqual(all.polls[0].options.map((o) => o.votes), [1, 3]);
+  // closed: no more votes
+  await call("PUT", "/api/polls?id=enq-t", { poll: { ...all.polls[0], closed: true } }, { "x-app-password": "pw" });
+  assert.equal((await call("POST", "/api/polls?id=enq-t", { vote: "o1", voter: voter(6) }, { "x-forwarded-for": "9.9.9.9" }))[0], 400);
+  assert.equal((await call("DELETE", "/api/polls?id=enq-t", null, { "x-app-password": "pw" }))[0], 200);
+  assert.equal((await call("GET", "/api/polls"))[1].polls.length, 0);
+});
