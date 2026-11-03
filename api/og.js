@@ -3,6 +3,7 @@
 // GET /api/og?type=episode&id=ep-238
 // GET /api/og?type=song&key=iu|endingscene
 // GET /api/og?type=live&date=2026-10-27   (no date = the latest live)
+// GET /api/og?type=home                    (the preview of the site's own link)
 // GET /api/og?type=year&year=2026          (retrospectiva: lives of that year; no year = the latest)
 //
 // Gera um PNG 1200×630 para o card no Discord/Twitter/WhatsApp.
@@ -48,6 +49,7 @@ const hue = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.cod
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
 const e = (type, props, ...kids) => { const children = kids.filter((c) => c != null && c !== false); return { type, props: { ...props, children: children.length === 0 ? undefined : children.length === 1 ? children[0] : children } }; };
 
+const SITE = "central-do-tohr.vercel.app";
 const BG = "#121418", INK = "#eceef1", MUTED = "#949baa", ACCENT = "#8a9bff";
 
 // Prioriza leitura direta via Redis REST no Edge (~20ms) para evitar invocação serverless dupla;
@@ -165,7 +167,7 @@ async function buildArtist(origin, name, episodes) {
         songList, whoLine,
       )),
     e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", color: MUTED, fontSize: "20px" } },
-      e("div", { style: { display: "flex" } }, "covers-mujin.vercel.app/artista/" + shown),
+      e("div", { style: { display: "flex" } }, SITE + "/artista/" + shown),
       e("div", { style: { display: "flex", color: ACCENT } }, "Central do Tohr")));
 }
 
@@ -181,7 +183,7 @@ function frame(left, right, body, footLeft) {
       row({}, right || "")),
     row({ flex: 1, alignItems: "center", gap: "52px" }, ...body),
     row({ justifyContent: "space-between", alignItems: "center", color: MUTED, fontSize: "20px" },
-      row(clip(760), footLeft || "covers-mujin.vercel.app"), row({ color: ACCENT }, "Central do Tohr")));
+      row(clip(760), footLeft || SITE), row({ color: ACCENT }, "Central do Tohr")));
 }
 const title = (t, big = 80) => row({ fontSize: (t.length > 30 ? 48 : t.length > 18 ? 60 : big) + "px", fontWeight: 700, lineHeight: 1.04, letterSpacing: "-0.02em", ...clip(800) }, t);
 const label = (t) => row({ fontSize: "18px", color: MUTED, textTransform: "uppercase", letterSpacing: "0.08em" }, t);
@@ -214,7 +216,7 @@ async function buildEpisode(origin, id, episodes) {
       ps.length ? label(plural(ps.length, "música cantada", "músicas cantadas")) : row({ fontSize: "28px", color: MUTED }, "Sem músicas registradas"),
       ps.length ? list(items, ps.length > 4 ? 25 : 28) : null,
       ps.length > shownN ? row({ fontSize: "21px", color: MUTED }, "e mais " + plural(ps.length - shownN, "música", "músicas")) : null),
-  ], "covers-mujin.vercel.app/episodio/" + ep.id);
+  ], SITE + "/episodio/" + ep.id);
 }
 
 // Song card: cover art, title and artist, how many times it was sung and by whom.
@@ -237,7 +239,7 @@ async function buildSong(origin, key, episodes) {
       label("Quem cantou"),
       list(byNum.slice(0, 3).map((x) => [x.guest || "Sem convidado", x.num != null ? "Ep. " + x.num : ""]), 26),
       uses.length > 3 ? row({ fontSize: "21px", color: MUTED }, "e mais " + (uses.length - 3)) : null),
-  ], "covers-mujin.vercel.app/musica/" + key);
+  ], SITE + "/musica/" + key);
 }
 
 // Live card ("wrapped"): what was watched in one live, and who rose in the artist ranking because of it.
@@ -279,7 +281,7 @@ async function buildLive(origin, date, episodes) {
       row({ gap: "14px" }, stat(String(live.length), live.length === 1 ? "episódio" : "episódios"), stat(String(songs), songs === 1 ? "música" : "músicas"), stat(String(fresh), fresh === 1 ? "artista novo" : "artistas novos")),
       risers.length ? label("Subiram no ranking") : null,
       risers.length ? list(risers.map((m) => [after.names.get(m.k) || m.k, "▲" + m.up + " · agora " + m.now + "º"]), 26) : null),
-  ], "covers-mujin.vercel.app");
+  ], SITE);
 }
 
 // Year in review: totals of the year's lives and its three highlights (artist, guest, song).
@@ -302,7 +304,27 @@ async function buildYear(origin, year, episodes) {
         s.topArtist ? hi("Artista mais cantado", s.topArtist.name, plural(s.topArtist.n, "cover", "covers")) : null,
         s.topGuest ? hi("Convidado com mais músicas", s.topGuest.name, plural(s.topGuest.n, "música", "músicas")) : null,
         s.topSong ? hi("Música mais repetida", s.topSong.title, s.topSong.artist + " · " + s.topSong.n + "×") : null)),
-  ], "covers-mujin.vercel.app/retrospectiva/" + s.year + " · " + plural(s.lives, "live", "lives"));
+  ], SITE + "/retrospectiva/" + s.year + " · " + plural(s.lives, "live", "lives"));
+}
+
+// Home card (the preview of the site's own link): Tohr's photo, the name of the site, what it has and a few numbers.
+async function buildHome(origin, episodes) {
+  const artists = new Set(episodes.flatMap((e) => (e.covers || []).map((c) => artistKey(c.artist))).filter(Boolean));
+  const songs = episodes.reduce((n, e) => n + perfs(e).length, 0);
+  // the photo goes inside the card as data (no second request from the image renderer); initials if it fails
+  let src = null;
+  try {
+    const r = await fetch(origin + "/assets/img/tohr.jpg", { signal: AbortSignal.timeout(2500) });
+    if (r.ok) { const bytes = new Uint8Array(await r.arrayBuffer()); let bin = ""; for (const b of bytes) bin += String.fromCharCode(b); src = "data:image/jpeg;base64," + btoa(bin); }
+  } catch {}
+  const photo = src ? e("img", { src, width: 250, height: 250, style: { width: "250px", height: "250px", borderRadius: "50%", objectFit: "cover", border: "5px solid " + ACCENT } }) : avatarNode("Tohr", null, 250);
+  return frame("Live do Tohr · Lee Mujin Service", "", [
+    photo,
+    e("div", { style: { display: "flex", flexDirection: "column", gap: "18px", flex: 1, minWidth: 0 } },
+      title("Central do Tohr", 76),
+      row({ fontSize: "27px", color: MUTED, lineHeight: 1.35, maxWidth: "720px" }, "Agenda das lives, reacts do Incentive e o ranking dos covers no Lee Mujin Service"),
+      episodes.length ? row({ gap: "14px" }, stat(String(episodes.length), "episódios"), stat(String(songs), "músicas"), stat(String(artists.size), "artistas")) : null),
+  ], SITE);
 }
 
 function fallbackCard() {
@@ -324,6 +346,7 @@ export default async function handler(req) {
     else if (type === "episode") node = await buildEpisode(origin, safeDecode(url.searchParams.get("id") || ""), episodes);
     else if (type === "song") node = await buildSong(origin, safeDecode(url.searchParams.get("key") || ""), episodes);
     else if (type === "live") node = await buildLive(origin, safeDecode(url.searchParams.get("date") || ""), episodes);
+    else if (type === "home") node = await buildHome(origin, episodes);
     else if (type === "year") node = await buildYear(origin, String(url.searchParams.get("year") || ""), episodes);
     else node = fallbackCard();
   } catch {

@@ -193,7 +193,7 @@ export function splitYear(name) {
 const sameTitle = (a, b) => squash(a) === squash(b);
 const titleNear = (a, b) => { const x = squash(a), y = squash(b); return x && y && (x === y || x.startsWith(y) || y.startsWith(x)); };
 async function getJson(url, init) {
-  const r = await fetch(url, { ...init, headers: { "User-Agent": "mujin-covers/1.0 (https://covers-mujin.vercel.app)", Accept: "application/json", ...(init && init.headers) } });
+  const r = await fetch(url, { ...init, headers: { "User-Agent": "mujin-covers/1.0 (https://central-do-tohr.vercel.app)", Accept: "application/json", ...(init && init.headers) } });
   if (r.status === 429 || r.status === 403) throw rateError();
   if (!r.ok) throw new Error(new URL(url).host + " " + r.status);
   return r.json();

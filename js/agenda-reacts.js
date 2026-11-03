@@ -199,7 +199,7 @@ function agHistoryHtml(a, shot) {
 function agMakeHistImage(a) {
   const now = agNow().date, f = now.slice(8, 10) + "-" + now.slice(5, 7) + "-" + now.slice(0, 4);
   const html = `<div class="agh-shot-head"><div><p>Central do Tohr</p><h1>Histórico dos Reacts do Incentive</h1></div><img src="/assets/img/tohr.jpg" alt="" width="52" height="52"></div>
-    ${agHistoryHtml(a, true)}<p class="agh-shot-foot"><span>Atualizado em ${fmtDate(now)}</span><span>covers-mujin.vercel.app/#agenda</span></p>`;
+    ${agHistoryHtml(a, true)}<p class="agh-shot-foot"><span>Atualizado em ${fmtDate(now)}</span><span>central-do-tohr.vercel.app/#agenda</span></p>`;
   return agShot("agh-shot", html, `Historico dos Reacts ${f}.png`, "#121418");
 }
 const agHistCaption = () => "📺 Histórico dos Reacts do Incentive nas lives do Tohr";

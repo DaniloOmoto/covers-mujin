@@ -169,7 +169,7 @@ export default async function handler(req, res) {
         ? proto + "://" + host + "/api/og?type=song&key=" + encodeURIComponent(q.key)
       : type === "year" && /^\d{4}$/.test(String(q.year || ""))
         ? proto + "://" + host + "/api/og?type=year&year=" + q.year
-        : "";
+        : proto + "://" + host + "/api/og?type=home"; // anything else: the site's own card
   let html;
   try { html = await getShell(req); }
   catch (err) { html = buildFallback(title, description, url); }
