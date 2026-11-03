@@ -63,3 +63,26 @@ export function latinName(results) {
   const hit = (results || []).slice(0, 6).find((a) => a && a.name && !hasHangul(a.name));
   return hit ? hit.name : null;
 }
+
+// International title of a Korean song, from an iTunes (US store) search for "<artist in Korean> <title in Korean>":
+// the first result by the same artist that isn't another version (instrumental, remix, live, piano…), with the
+// extras taken off ("(2021 Remaster Version)", "(feat. …)"). artists: names the artist may have (romanized, Korean).
+const squash = (s) => String(s || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+const OTHER_VERSION = /instrumental|inst\.|remix|\blive\b|piano|karaoke|\bmr\b|acoustic|ver\.\)|cover|8d|sped up|slowed/i;
+export function cleanIntlTitle(t) {
+  return String(t || "")
+    .replace(/\s*[([](?:feat\.?|ft\.?|with|prod\.?)\s[^)\]]*[)\]]/gi, "")
+    .replace(/\s*[([][^)\]]*(?:remaster|version|ver\.|edit|mix)[^)\]]*[)\]]/gi, "")
+    .replace(/\s+/g, " ").trim();
+}
+export function pickIntl(results, artists) {
+  const names = (artists || []).map(squash).filter(Boolean);
+  const same = (a) => { const s = squash(a); return names.some((n) => s.includes(n) || n.includes(s)); };
+  for (const r of results || []) {
+    const t = r && r.trackName;
+    if (!t || hasHangul(t) || OTHER_VERSION.test(t) || !same(r.artistName)) continue;
+    const title = cleanIntlTitle(t);
+    if (title) return { title, artist: r.artistName };
+  }
+  return null;
+}

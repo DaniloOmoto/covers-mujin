@@ -290,9 +290,10 @@ Cada episódio tem uma **estrela** no canto: toque para favoritar. O botão **Fa
 
 No cadastro de episódio, depois de digitar o **Nº do episódio**, o botão **▶ Puxar do YouTube** acha o vídeo do 리무진서비스 com esse número e preenche o formulário pelos **capítulos da descrição** (como `05:09 이런 엔딩 (원곡: 아이유)`):
 
-- Só entram os **covers** (capítulos com "원곡", que é o artista original); as músicas do próprio convidado ficam de fora e aparecem na mensagem. Feats do original viram linhas de feat.
+- A **primeira música do vídeo** (a de abertura) não entra; **todas as outras entram**. Capítulo com "원곡" é cover (o artista original vem dali); capítulo sem "원곡" é música do próprio convidado, e o artista fica sendo o convidado (destacado para conferir o nome). Feats viram linhas de feat.
 - Os nomes coreanos dos artistas viram os nomes romanizados do **Deezer** (아이유 → IU, 김동률 → Kim Dong Ryul) e depois os **nomes já usados no site** (aceitando uma ou duas letras de diferença). Títulos com o nome em inglês entre parênteses, como "미워 (Ego)", viram o título já cadastrado ("Ego").
-- O que o site não reconhece fica **destacado em laranja** para conferir (artista novo, ou música nova daquele artista; títulos em coreano, como "이런 엔딩", podem precisar ser trocados pelo nome usado no site, como "Ending Scene").
+- **Título internacional:** títulos em coreano são procurados no **iTunes dos EUA** (pelo nome coreano do artista + o título), que costuma ter o nome internacional: 이런 엔딩 → Ending Scene, 비상 → The Flight, 서울의 달 → The Moon of Seoul. Versões instrumentais, remix, ao vivo etc. são ignoradas, e "(2021 Remaster)", "(feat. …)" saem do título. Se a música já existe no site com esse nome (ou um nome que contém o outro, como "That's How I Am" / "How I Am"), entra o nome do site; senão, entra o do iTunes, **destacado** com o título do vídeo para conferir, porque não há como garantir que é a mesma faixa. Sem resultado no iTunes, o título fica em coreano.
+- O que o site não reconhece fica **destacado em laranja** para conferir (artista novo, música nova daquele artista, título sugerido pelo iTunes), com o motivo ao passar o mouse.
 - Também preenche o **convidado** (se vazio, com a grafia já usada em outros episódios, como "BTOB Lee Changsub") e a **data do vídeo**.
 - **Nada é salvo sozinho.** Os capítulos às vezes não trazem músicas curtas cantadas fora das apresentações principais (no EP.30 e no EP.238, faltavam 1 e 2 músicas): confira e complete antes de salvar.
 
