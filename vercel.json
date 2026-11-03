@@ -9,6 +9,10 @@
   ],
   "rewrites": [
     {
+      "source": "/overlay",
+      "destination": "/overlay/index.html"
+    },
+    {
       "source": "/artista/:name",
       "destination": "/api/meta?type=artist&name=:name"
     },
@@ -54,6 +58,15 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=3600"
+        }
+      ]
+    },
+    {
+      "source": "/overlay/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
         }
       ]
     }

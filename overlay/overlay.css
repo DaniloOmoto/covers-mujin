@@ -1,0 +1,39 @@
+/* Tela para o OBS: transparent page, cards in one corner, dark like the site's share cards */
+html, body { margin: 0; background: transparent; }
+body { font-family: "Geist", "IBM Plex Sans KR", system-ui, sans-serif; color: #eceef1; -webkit-font-smoothing: antialiased; overflow: hidden; }
+body.ov-bg { background: #2a2f38 radial-gradient(circle at 70% 20%, #3b4252, #1b1f26 70%); min-height: 100vh; }
+.ov { position: fixed; display: flex; flex-direction: column; gap: 14px; width: 460px; transform: scale(var(--s, 1)); }
+.ov[data-pos="bl"] { left: 40px; bottom: 40px; transform-origin: bottom left; flex-direction: column-reverse; }
+.ov[data-pos="br"] { right: 40px; bottom: 40px; transform-origin: bottom right; flex-direction: column-reverse; }
+.ov[data-pos="tl"] { left: 40px; top: 40px; transform-origin: top left; }
+.ov[data-pos="tr"] { right: 40px; top: 40px; transform-origin: top right; }
+.ov section { background: rgba(18, 20, 24, .88); border: 1px solid rgba(255, 255, 255, .1); border-radius: 18px; padding: 18px 22px; box-shadow: 0 18px 50px rgba(0, 0, 0, .35); backdrop-filter: blur(6px); }
+.ov-kicker { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #949baa; }
+.ov-dot { width: 9px; height: 9px; border-radius: 50%; background: #ff6b5a; box-shadow: 0 0 0 0 rgba(255, 107, 90, .6); animation: ov-pulse 1.6s infinite; }
+@keyframes ov-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 107, 90, .6); } 70% { box-shadow: 0 0 0 9px rgba(255, 107, 90, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 107, 90, 0); } }
+.ov-now h1 { margin: 0 0 10px; font-size: 30px; font-weight: 700; letter-spacing: -.01em; line-height: 1.1; }
+.ov-now ol { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 7px; }
+.ov-now li { counter-increment: s; display: grid; grid-template-columns: 26px 1fr; column-gap: 8px; font-size: 17px; line-height: 1.25; animation: ov-in .5s ease-out; }
+.ov-now li::before { content: counter(s); grid-row: span 2; width: 22px; height: 22px; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #eceef1; font: 600 12px/22px "Geist Mono", monospace; text-align: center; margin-top: 1px; }
+.ov-now li b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-now li span { color: #949baa; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-wait { margin: 0; color: #949baa; font-size: 15px; }
+.ov-rank { border-color: rgba(138, 155, 255, .45); background: rgba(22, 26, 46, .92); }
+.ov-rank.in { animation: ov-slide .6s cubic-bezier(.2, .9, .3, 1.2); }
+.ov-rank.out { animation: ov-leave .8s ease-in forwards; }
+.ov-rank ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.ov-rank li { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "n m" "s s"; font-size: 19px; }
+.ov-rank li b { grid-area: n; font-weight: 650; }
+.ov-rank li em { grid-area: m; font-style: normal; font: 600 14px "Geist Mono", monospace; padding: 2px 8px; border-radius: 99px; align-self: center; }
+.ov-rank li em.up { background: rgba(91, 208, 147, .18); color: #5bd093; }
+.ov-rank li em.new { background: rgba(138, 155, 255, .2); color: #a9b5ff; }
+.ov-rank li em.same { color: #949baa; }
+.ov-rank li span { grid-area: s; color: #949baa; font-size: 14px; }
+@keyframes ov-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ov-slide { from { opacity: 0; transform: translateX(-30px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes ov-leave { to { opacity: 0; transform: translateY(10px); } }
+.ov[data-pos$="r"] .ov-rank.in { animation-name: ov-slide-r; }
+@keyframes ov-slide-r { from { opacity: 0; transform: translateX(30px) scale(.97); } to { opacity: 1; transform: none; } }
+.ov-help { position: fixed; top: 20px; left: 20px; right: 20px; margin: 0; padding: 12px 16px; border-radius: 10px; background: #fff; color: #121418; font-size: 14px; line-height: 1.5; }
+.ov-help code { background: #eceef2; padding: 1px 5px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .ov-dot, .ov-now li, .ov-rank.in, .ov-rank.out { animation: none; } }

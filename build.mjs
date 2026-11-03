@@ -6,7 +6,7 @@
 //   2. minifies both with esbuild (top-level names are kept: the scripts share them as globals);
 //   3. names them after their content (build/app.<hash>.js), so they can be cached for a year
 //      (see "headers" in vercel.json): a new version gets a new name and is downloaded again;
-//   4. writes dist/: the rewritten index.html, the bundles, assets/ and data/.
+//   4. writes dist/: the rewritten index.html, the bundles, assets/, data/ and overlay/ (the OBS page, used as is).
 // The /api functions are not part of dist/; Vercel builds them from api/ as before.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -44,7 +44,7 @@ jsTags.forEach((m, i) => { page = page.replace(m[0], i === 0 ? `<script src="/${
 page = page.replace(/<!-- App: scripts clássicos[^>]*-->\n/, "");
 writeFileSync(join(out, "index.html"), page);
 
-for (const dir of ["assets", "data"]) if (existsSync(join(root, dir))) cpSync(join(root, dir), join(out, dir), { recursive: true });
+for (const dir of ["assets", "data", "overlay"]) if (existsSync(join(root, dir))) cpSync(join(root, dir), join(out, dir), { recursive: true });
 
 const kb = (s) => (Buffer.byteLength(s) / 1024).toFixed(0) + " KB";
 const srcJs = jsTags.reduce((n, m) => n + Buffer.byteLength(read(m[1])), 0), srcCss = cssTags.reduce((n, m) => n + Buffer.byteLength(read(m[1])), 0);

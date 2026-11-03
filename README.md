@@ -40,6 +40,7 @@ build.mjs           junta e compacta css/ e js/ em dist/ (npm run build)
 | `api/og.js` | Imagem dos cards para compartilhar |
 | `api/_year.js` | Números da retrospectiva do ano (usado pelo card e pela prévia do link) |
 | `tests/` | Testes automáticos (`npm test`) |
+| `overlay/` | Tela para o OBS (veja "Tela para o OBS") |
 | `vercel.json` | Publicação (`npm run build` → `dist/`), cache dos arquivos, backup diário (09:00 UTC = 06:00 em Brasília) e endereços de compartilhamento |
 | `build.mjs` | Junta e compacta estilos e scripts para publicar (veja "Estrutura do front-end") |
 
@@ -216,6 +217,27 @@ Se um título novo parecer um erro de digitação de uma música já cadastrada 
 Se a música ainda não foi cantada no programa, a lista também mostra o **título oficial** da faixa (♫), buscado no Deezer (e no iTunes, se precisar) só entre as músicas daquele artista. Isso evita erros de digitação. A busca começa sozinha quando você para de digitar e fica guardada por alguns dias.
 
 Para mudar a ordem das músicas, use **↑** e **↓** na linha (ou Alt+↑ / Alt+↓ com o cursor na linha). Os feats vão junto com a música.
+
+## Tela para o OBS
+
+O endereço **`covers-mujin.vercel.app/overlay`** é uma página com fundo transparente para usar na live, como fonte **Navegador** no OBS (1920×1080). Ela confere os episódios a cada 10 segundos e mostra:
+
+- **Agora na live:** o último episódio cadastrado hoje, com o convidado e as músicas, que aparecem conforme são cadastradas. Fica escondido enquanto não houver episódio do dia.
+- **Ranking dos covers:** quando o ranking muda (episódio novo ou música nova), entra um aviso por 12 segundos com quem subiu (▲) ou estreou no ranking, e em que posição está. A conta é a mesma do Ranking do site (covers com feats, empates dividem a posição).
+
+Opções no endereço (podem ser combinadas, como `/overlay?pos=br&scale=1.3`):
+
+| Opção | O que faz |
+| --- | --- |
+| `pos=bl`, `br`, `tl`, `tr` | Canto da tela: baixo à esquerda (padrão), baixo à direita, cima à esquerda, cima à direita |
+| `scale=1.3` | Tamanho (de 0.5 a 3) |
+| `show=now` ou `show=rank` | Mostra só o episódio ou só os avisos do ranking |
+| `every=5` | Segundos entre as conferências (de 5 a 120) |
+| `always=1` | Mostra o último episódio mesmo que não seja de hoje |
+| `demo=1` | Dados de exemplo e um aviso a cada 15 segundos, para posicionar no OBS |
+| `bg=1` | Fundo escuro, para ver no navegador |
+
+Os arquivos ficam em `overlay/` e não dependem do resto do site.
 
 ## Retrospectiva do ano
 
