@@ -41,6 +41,7 @@ function renderLog() {
       ${shown.length ? `<ul>${shown.map((x) => `<li class="${/^\+ /.test(x) ? "add" : /^− /.test(x) ? "rem" : ""}">${esc(x)}</li>`).join("")}</ul>${det.length > shown.length ? `<details><summary>mais ${det.length - shown.length}</summary><ul>${det.slice(4).map((x) => `<li class="${/^\+ /.test(x) ? "add" : /^− /.test(x) ? "rem" : ""}">${esc(x)}</li>`).join("")}</ul></details>` : ""}` : ""}</div></li>`;
   }
   if (day) html += "</ol>";
+  const sc = el.querySelector(".log-scroll"), top = sc ? sc.scrollTop : 0; // keep the place when more are loaded
   el.innerHTML = `<div class="panel-head"><h2>Modificações</h2><button class="btn sm ghost" type="button" data-log="reload"${L.loading ? " disabled" : ""}>Atualizar</button></div>
     <p class="hint">Tudo o que foi salvo no site, do mais novo para o mais antigo, com o horário de Brasília. Ficam as 1.000 modificações mais recentes.</p>
     <div class="log-tools">
@@ -49,8 +50,9 @@ function renderLog() {
       <input type="search" id="log-q" placeholder="Buscar nas modificações" aria-label="Buscar nas modificações" value="${esc(L.q || "")}">
     </div>
     ${L.error ? `<p class="err">${esc(L.error)}</p>` : ""}
-    ${html || (L.loading ? `<p class="hint">Carregando…</p>` : `<p class="hint">${q ? "Nada encontrado." : "Nenhuma modificação registrada ainda. A partir de agora, cada episódio, grupo, agenda, enquete ou backup salvo aparece aqui."}</p>`)}
-    ${L.more ? `<button class="btn sm" type="button" data-log="more"${L.loading ? " disabled" : ""}>Carregar mais</button>` : ""}`;
+    <div class="log-scroll" tabindex="0" aria-label="Lista de modificações">${html || (L.loading ? `<p class="hint">Carregando…</p>` : `<p class="hint">${q ? "Nada encontrado." : "Nenhuma modificação registrada ainda. A partir de agora, cada episódio, grupo, agenda, enquete ou backup salvo aparece aqui."}</p>`)}
+    ${L.more ? `<button class="btn sm log-more" type="button" data-log="more"${L.loading ? " disabled" : ""}>Carregar mais</button>` : ""}</div>`;
+  const sc2 = el.querySelector(".log-scroll"); if (sc2 && top) sc2.scrollTop = top;
   delete el.dataset.pn; // the head was redrawn: let panels.js put the minimize arrow back
 }
 document.addEventListener("click", (ev) => {
