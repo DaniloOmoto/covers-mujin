@@ -3,6 +3,7 @@
 // PUT /api/settings  { marathon }      -> saves the marathon guide settings                      (password)
 // PUT /api/settings  { agenda }        -> saves the live calendar (week, links, contents)        (password)
 import { redis, send, checkAuth, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda } from "./_lib.js";
+import { logChange, describeAgenda, describeMarathon } from "./_log.js";
 import { captureError } from "./_sentry.js";
 
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
@@ -45,12 +46,16 @@ export default async function handler(req, res) {
       if (body.agenda !== undefined) {
         const ag = cleanAgenda(body.agenda);
         if (!ag) return send(res, 400, { error: "Agenda inválida." });
+        const before = cleanAgenda(parse(await db.hget(SETTINGS_KEY, "agenda")));
         await db.hset(SETTINGS_KEY, { agenda: JSON.stringify(ag) });
+        await logChange(req, describeAgenda(before, ag));
         return send(res, 200, { agenda: ag });
       }
       const m = cleanMarathon(body.marathon);
       if (!m) return send(res, 400, { error: "Configuração inválida." });
+      const before = cleanMarathon(parse(await db.hget(SETTINGS_KEY, "marathon")));
       await db.hset(SETTINGS_KEY, { marathon: JSON.stringify(m) });
+      await logChange(req, describeMarathon(before, m));
       return send(res, 200, { marathon: m });
     }
     return send(res, 405, { error: "Método não permitido." });

@@ -23,6 +23,7 @@ function switchView(v) {
   const root = $("#crumb-root"); if (root) root.textContent = v === "agenda" ? "Live do Tohr" : "Lee Mujin Service";
   if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Agenda · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
+  if (v === "planilha" && state.canEdit && typeof loadLog === "function") loadLog();
   if (v === "artista") { renderArtist(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
   if (v === "conexoes") { renderConnections(); hydrateArt(); }
   if (v === "agenda" && typeof renderAgenda === "function") renderAgenda();

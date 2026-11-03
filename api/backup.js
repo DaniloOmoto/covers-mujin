@@ -3,6 +3,7 @@
 // POST /api/backup  { action: "restore", id } -> replaces the episodes         (password; saves a copy first)
 import { send, checkAuth, readBody, requireDb } from "./_lib.js";
 import { listBackups, createBackup, restoreBackup, blobConfigured } from "./_backup.js";
+import { logChange } from "./_log.js";
 import { captureError } from "./_sentry.js";
 
 export default async function handler(req, res) {
@@ -20,9 +21,14 @@ export default async function handler(req, res) {
       if (b.action === "run") {
         const r = await createBackup(b.reason === "antes-de-juntar" ? "antes-de-juntar" : "manual");
         if (r.skipped) return send(res, 400, { error: r.reason });
+        await logChange(req, { area: "backups", action: "criado", title: "Backup feito agora", details: [`${r.count} episódios`] });
         return send(res, 200, r);
       }
-      if (b.action === "restore" && typeof b.id === "string") return send(res, 200, await restoreBackup(b.id));
+      if (b.action === "restore" && typeof b.id === "string") {
+        const r = await restoreBackup(b.id);
+        await logChange(req, { area: "backups", action: "restaurado", title: "Backup restaurado", details: [r.from && r.from.createdAt ? "Backup de " + new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(r.from.createdAt)) : "", r.restored != null ? `${r.restored} episódios` : ""].filter(Boolean) });
+        return send(res, 200, r);
+      }
       return send(res, 400, { error: "Pedido inválido." });
     }
     return send(res, 405, { error: "Método não permitido." });

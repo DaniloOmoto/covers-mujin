@@ -61,6 +61,8 @@ function sanitizeEp(ep) {
 async function api(path, opts = {}) {
   const headers = { "Content-Type": "application/json" };
   if (state.pw) headers["x-app-password"] = state.pw;
+  // the name shown in "Modificações" (encoded: headers only take plain characters)
+  if (state.pw && typeof editorName === "function" && editorName()) headers["x-editor"] = encodeURIComponent(editorName());
   const r = await fetch(path, { ...opts, headers });
   let body = null; try { body = await r.json(); } catch (e) {}
   if (!r.ok) {
