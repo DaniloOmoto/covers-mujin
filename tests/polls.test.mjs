@@ -1,7 +1,7 @@
 // Polls: validation, and voting through the real route (memory database).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanPoll, isOpen, withVotes } from "../api/_polls.js";
+import { cleanPoll, cleanFolder, isOpen, withVotes } from "../api/_polls.js";
 
 test("enquetes: validação e ids das opções", () => {
   assert.equal(cleanPoll({ id: "enq-1", question: "Qual?", options: ["Só uma"] }), null); // two options at least
@@ -14,6 +14,13 @@ test("enquetes: validação e ids das opções", () => {
   const e = cleanPoll({ id: "enq-1", question: "Qual anime depois?", options: [{ id: "o1", text: "Naruto Shippuden" }, { id: "o3", text: "One Piece" }, "Frieren"] }, p);
   assert.deepEqual(e.options.map((o) => o.id + ":" + o.text), ["o1:Naruto Shippuden", "o3:One Piece", "o4:Frieren"]);
   assert.equal(e.createdAt, p.createdAt);
+  // folders, and up to 30 options
+  assert.equal(cleanPoll({ id: "enq-2", question: "Qual?", folder: "Pasta com espaço", options: ["a", "b"] }).folder, undefined);
+  const f = cleanPoll({ id: "enq-2", question: "Qual?", folder: "pasta-mama", options: Array.from({ length: 40 }, (_, i) => "Opção " + (i + 1)) });
+  assert.equal(f.folder, "pasta-mama"); assert.equal(f.options.length, 30); assert.equal(f.options[29].id, "o30");
+  assert.equal("folder" in cleanPoll({ id: "enq-3", question: "Qual?", folder: " ", options: ["a", "b"] }), false);
+  assert.equal(cleanFolder({ id: "pasta-1", name: " " }), null);
+  assert.deepEqual(Object.keys(cleanFolder({ id: "pasta-1", name: " MAMA  2026 ", desc: "Vote em cada categoria" })), ["id", "name", "desc", "createdAt"]);
 });
 
 test("enquetes: aberta, encerrada e contagem", () => {
@@ -50,4 +57,15 @@ test("enquetes: votar uma vez por navegador e poucas vezes por rede", async () =
   assert.equal((await call("POST", "/api/polls?id=enq-t", { vote: "o1", voter: voter(6) }, { "x-forwarded-for": "9.9.9.9" }))[0], 400);
   assert.equal((await call("DELETE", "/api/polls?id=enq-t", null, { "x-app-password": "pw" }))[0], 200);
   assert.equal((await call("GET", "/api/polls"))[1].polls.length, 0);
+  // folders: a poll needs an existing folder; deleting the folder deletes its polls
+  const pw = { "x-app-password": "pw" };
+  assert.equal((await call("PUT", "/api/polls?id=enq-c1", { poll: { question: "Música do ano", folder: "pasta-mama", options: ["A", "B"] } }, pw))[0], 400);
+  assert.equal((await call("PUT", "/api/polls?folder=pasta-mama", { folder: { name: "MAMA 2026" } }, pw))[0], 200);
+  assert.equal((await call("PUT", "/api/polls?id=enq-c1", { poll: { question: "Música do ano", folder: "pasta-mama", options: ["A", "B"] } }, pw))[0], 200);
+  await call("PUT", "/api/polls?id=enq-solta", { poll: { question: "Avulsa", options: ["A", "B"] } }, pw);
+  let [, g] = await call("GET", "/api/polls");
+  assert.deepEqual([g.folders.map((x) => x.name), g.polls.length], [["MAMA 2026"], 2]);
+  assert.deepEqual((await call("DELETE", "/api/polls?folder=pasta-mama", null, pw))[1].removed, ["enq-c1"]);
+  [, g] = await call("GET", "/api/polls");
+  assert.deepEqual([g.folders.length, g.polls.map((x) => x.id)], [0, ["enq-solta"]]);
 });
