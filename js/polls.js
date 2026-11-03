@@ -4,7 +4,7 @@
 // With the password: create/edit/delete folders and polls, close and reopen. Addresses: #enquetes, #enquetes/<pasta>,
 // #enquete/<id> (a shared poll).
 state.polls = null; // { list, folders, loading, error, dir, q, editing, fEditing, delArm, pick, more, focus, step: {folder: poll}, fmode }
-const POLL_MAX = 30, POLL_SHOW = 6;
+const POLL_MAX = 40, POLL_SHOW = 6;
 const POLL_VOTER_KEY = "mujin_voter", POLL_VOTES_KEY = "mujin_votes";
 function pollVoter() {
   let v = lsGet(POLL_VOTER_KEY, "");

@@ -6,7 +6,7 @@ export const POLL_KEY = "mujin:polls";                    // hash: poll id -> JS
 export const FOLDER_KEY = "mujin:pollfolders";            // hash: folder id -> JSON
 export const voteKey = (id) => "mujin:pollvotes:" + id;   // hash: option id -> count
 export const IP_LIMIT = 3;                                 // votes per network per poll (a family on one Wi-Fi can still vote)
-export const MAX_OPTIONS = 30;
+export const MAX_OPTIONS = 40;
 
 const str = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
 const ID = /^[a-z0-9][a-z0-9-]{0,60}$/;
