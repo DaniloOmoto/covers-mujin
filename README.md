@@ -372,6 +372,8 @@ Aba **Enquetes**, em "Live do Tohr" (endereço `#enquetes`).
 
 **Com a senha:** **Novo card** (nome e descrição; ao criar, já abre o card com o formulário da primeira categoria), **+ Nova enquete / + Nova categoria** (pergunta, de 2 a 40 opções, uma por linha, o card e uma data opcional para encerrar sozinha), e em cada enquete editar, encerrar/reabrir e excluir. No card: editar, **Encerrar todas / Reabrir todas** e excluir (apaga o card e as enquetes dele, com confirmação). Quem edita pode ver a parcial antes de votar. Mudar o texto de uma opção mantém os votos dela. Tudo aparece em **Modificações**.
 
+**Mostrar ou não o resultado:** ao criar ou editar uma enquete avulsa ou um card, a opção **Mostrar o resultado para quem não está logado** (marcada por padrão) decide se o público vê porcentagens e votos (depois de votar ou quando encerra). Desmarcada, quem não tem a senha vota normalmente e vê só o próprio voto, com o aviso "O resultado desta enquete não é divulgado aqui"; a imagem do resultado some para eles (a dos meus votos continua). No card, a escolha vale para todas as categorias. O servidor nem envia os números nesse caso, então não dá para ver pelo navegador. Quem edita sempre vê tudo, com a marca "resultado oculto do público".
+
 Para evitar votos repetidos: cada navegador vota uma vez por enquete, e cada rede (mesmo Wi-Fi) conta no máximo 3 votos por enquete. O endereço de IP não é guardado, só um código gerado a partir dele, que expira junto com a enquete. Dados no Redis: `mujin:polls`, `mujin:pollfolders` e `mujin:pollvotes:<id>`. Código: `api/_polls.js` (validação, com testes em `tests/polls.test.mjs`), `api/polls.js` e `js/polls.js`.
 
 ## Backups

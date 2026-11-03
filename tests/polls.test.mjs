@@ -68,4 +68,17 @@ test("enquetes: votar uma vez por navegador e poucas vezes por rede", async () =
   assert.deepEqual((await call("DELETE", "/api/polls?folder=pasta-mama", null, pw))[1].removed, ["enq-c1"]);
   [, g] = await call("GET", "/api/polls");
   assert.deepEqual([g.folders.length, g.polls.map((x) => x.id)], [0, ["enq-solta"]]);
+  // results hidden from the public: visitors get no counts (not even after voting); editors see them
+  await call("PUT", "/api/polls?id=enq-h", { poll: { question: "Secreta", options: ["A", "B"], results: "hidden" } }, pw);
+  const [, hv] = await call("POST", "/api/polls?id=enq-h", { vote: "o1", voter: voter(7) }, { "x-forwarded-for": "4.4.4.4" });
+  assert.deepEqual([hv.poll.total, hv.poll.options[0].votes, hv.poll.hiddenResults], [null, undefined, true]);
+  [, g] = await call("GET", "/api/polls");
+  assert.equal(g.polls.find((x) => x.id === "enq-h").total, null);
+  [, g] = await call("GET", "/api/polls", null, pw);
+  assert.equal(g.polls.find((x) => x.id === "enq-h").total, 1);
+  // a card's choice covers its categories
+  await call("PUT", "/api/polls?folder=pasta-x", { folder: { name: "X", results: "hidden" } }, pw);
+  await call("PUT", "/api/polls?id=enq-x1", { poll: { question: "Cat", folder: "pasta-x", options: ["A", "B"] } }, pw);
+  [, g] = await call("GET", "/api/polls");
+  assert.deepEqual([g.polls.find((x) => x.id === "enq-x1").hiddenResults, g.folders[0].results], [true, "hidden"]);
 });
