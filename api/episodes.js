@@ -5,6 +5,7 @@
 // POST   /api/episodes  { episodes, replace }                      (password)
 import { redis, send, checkAuth, readBody, cleanEpisode, validId, EP_KEY, GROUP_KEY, SETTINGS_KEY, cleanMarathon, cleanAgenda, storageKind, requireDb } from "./_lib.js";
 import { captureError } from "./_sentry.js";
+import { logChange, describeEpisode } from "./_log.js";
 
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
 
@@ -39,13 +40,17 @@ export default async function handler(req, res) {
       const ep = cleanEpisode({ ...(body.episode || {}), id });
       if (!ep) return send(res, 400, { error: "Episódio inválido." });
       const oldId = typeof body.oldId === "string" && body.oldId !== id && validId(body.oldId) ? body.oldId : "";
+      const before = parse(await db.hget(EP_KEY, oldId || id)); // for the change log
       if (oldId) await db.hdel(EP_KEY, oldId);
       await db.hset(EP_KEY, { [id]: JSON.stringify(ep) });
+      await logChange(req, describeEpisode(before, ep));
       return send(res, 200, { episode: ep });
     }
     if (req.method === "DELETE") {
       if (!validId(id)) return send(res, 400, { error: "Episódio inválido." });
+      const before = parse(await db.hget(EP_KEY, id));
       await db.hdel(EP_KEY, id);
+      if (before) await logChange(req, describeEpisode({ ...before, id }, null));
       return send(res, 200, { ok: true });
     }
     if (req.method === "POST") {
@@ -56,6 +61,7 @@ export default async function handler(req, res) {
       for (let i = 0; i < list.length; i += 200) {
         await db.hset(EP_KEY, Object.fromEntries(list.slice(i, i + 200).map((e) => [e.id, JSON.stringify(e)])));
       }
+      await logChange(req, { area: "episodios", action: "importado", title: "Planilha importada", details: [`${list.length} episódios`, body.replace ? "Substituindo todos os episódios" : "Somando aos que já existiam"] });
       return send(res, 200, { written: list.length });
     }
     return send(res, 405, { error: "Método não permitido." });

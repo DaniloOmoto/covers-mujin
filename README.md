@@ -33,6 +33,8 @@ build.mjs           junta e compacta css/ e js/ em dist/ (npm run build)
 | `api/artwork.js` | Busca fotos de artistas e convidados no Deezer, capa e prévia das músicas no iTunes, capas dos Reacts do Incentive, e guarda no Redis por 60 dias (com consulta de várias imagens de uma vez) |
 | `api/login.js` | Confere a senha de edição |
 | `api/settings.js` | Guarda o guia de maratona e a agenda da live; diz se a live está no ar |
+| `api/log.js` | Lista das modificações (com a senha) |
+| `api/_log.js` | Descreve e grava cada modificação |
 | `api/backup.js` | Lista, cria e restaura backups (com senha) |
 | `api/cron-backup.js` | Backup diário automático, chamado pela Vercel |
 | `api/config.js` | Configuração pública do site (DSN do Sentry) |
@@ -93,6 +95,7 @@ Imagens e áudio ficam guardados por 1 dia (com atualização em segundo plano p
 | `form.js` | Formulário de episódio |
 | `import.js` | Importar planilha |
 | `artwork.js` | Fotos e capas (Deezer / iTunes) e prévias de áudio |
+| `changelog.js` | Quadro Modificações (Planilha) |
 | `backup-export.js` | Backups, exportar planilha, tema claro/escuro |
 | `wikidata.js` | Busca de grupos e integrantes no Wikidata |
 | `groups.js` | Aba Grupos: quem já foi ao programa, formulário do grupo, busca automática de integrantes |
@@ -339,6 +342,17 @@ O mesmo quadro tem **Títulos parecidos do mesmo artista**, para músicas já ca
 - Erros de digitação são medidos pela semelhança entre os títulos. O padrão é 85%, e uma letra a mais, a menos ou trocada em títulos de 5 letras ou mais também conta. A **Sensibilidade** pode ser trocada no quadro.
 - Só compara músicas do mesmo artista. Títulos iguais de artistas diferentes nunca são juntados.
 - Remix, ao vivo, acústico, instrumental, versões em outro idioma e partes diferentes ("Pt. 1" e "Pt. 2") são sempre músicas diferentes. Antes de juntar, o app faz um backup "Antes de juntar nomes" (se o Blob estiver conectado), que pode ser restaurado na mesma aba. **Não são o mesmo** esconde o par neste navegador.
+
+## Modificações
+
+Na aba **Planilha** (com a senha), o quadro **Modificações** lista tudo o que foi salvo no site, do mais novo para o mais antigo, agrupado por dia e com a **hora (Brasília)**:
+
+- **Episódios:** criado, editado (o que mudou: convidado, datas, link do react, músicas que entraram "+" e saíram "−", ordem) ou excluído; planilha importada; guia de maratona.
+- **Agenda e Reacts:** andamento ("Naruto: Ep. 18 → Ep. 19"), mudanças de status, conteúdos novos ou removidos, dias da semana alterados, links.
+- **Grupos:** criado, editado (integrantes, outros nomes, estreia, geração) ou excluído; grupos sugeridos carregados.
+- **Backups:** feito agora ou restaurado.
+
+Cada pessoa pode escrever **Seu nome** no quadro: ele fica salvo naquele navegador e aparece como "por Fulano" nas modificações que ela fizer. Dá para filtrar por área e buscar. Ficam as **1.000 modificações mais recentes** (lista `mujin:log` no Redis). Só quem tem a senha vê. Código: `api/_log.js` (o que mudou, com testes em `tests/log.test.mjs`), `api/log.js` e `js/changelog.js`.
 
 ## Backups
 

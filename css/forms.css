@@ -210,3 +210,29 @@ body.can-edit .ro-only { display: none !important; }
 .f-yt .btn { flex: none; }
 .f-yt .hint { flex: 1 1 260px; }
 .cover-row.f-check { background: var(--amber-soft); border-radius: 8px; box-shadow: inset 3px 0 0 var(--amber); }
+
+/* "Modificações" (js/changelog.js) */
+.log-tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; }
+.log-tools .log-name { flex: 0 1 260px; margin: 0; }
+.log-tools .chips { margin: 0; }
+.log-tools .u-chip { cursor: pointer; font: inherit; font-size: 12px; color: var(--ink); }
+.log-tools .u-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.log-tools input[type="search"] { flex: 1 1 200px; max-width: 300px; height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.log-day { margin: 8px 0 0; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.log-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.log-item { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.log-item time { font-family: var(--f-mono); font-size: 13px; color: var(--muted); padding-top: 1px; }
+.log-item p { margin: 0; font-size: 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.log-item p b { font-weight: 600; }
+.log-area { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 7px; border-radius: 99px; background: var(--track); color: var(--muted); }
+.log-item.a-episodios .log-area { background: var(--accent-soft); color: var(--accent); }
+.log-item.a-agenda .log-area { background: var(--danger-soft); color: var(--danger); }
+.log-item.a-grupos .log-area { background: var(--ok-soft); color: var(--ok); }
+.log-item.a-backups .log-area { background: var(--amber-soft); color: var(--amber); }
+.log-action { font-size: 13px; color: var(--muted); }
+.log-who { font-size: 12.5px; color: var(--muted); }
+.log-item ul { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: var(--muted); }
+.log-item ul li.add { color: var(--ok); }
+.log-item ul li.rem { color: var(--danger); }
+.log-item details summary { cursor: pointer; font-size: 12px; color: var(--accent); margin-top: 2px; }
+@media (max-width: 600px) { .log-tools .log-name, .log-tools input[type="search"] { flex: 1 1 100%; max-width: none; } }

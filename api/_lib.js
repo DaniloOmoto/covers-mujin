@@ -9,16 +9,21 @@ export const SETTINGS_KEY = "mujin:settings"; // hash: name -> JSON (marathon: e
 let memStore = null;
 function memoryRedis() {
   // Local fallback when no database is configured (e.g. `vercel dev` before linking Redis).
-  if (!memStore) memStore = { kv: new Map(), hashes: new Map() };
-  const { kv, hashes } = memStore;
+  if (!memStore) memStore = { kv: new Map(), hashes: new Map(), lists: new Map() };
+  const { kv, hashes, lists } = memStore;
   return {
     async hgetall(key) { const h = hashes.get(key); return h && h.size ? Object.fromEntries(h) : null; },
     async hset(key, obj) { const h = hashes.get(key) || new Map(); for (const [f, v] of Object.entries(obj)) h.set(f, v); hashes.set(key, h); return Object.keys(obj).length; },
+    async hget(key, field) { const h = hashes.get(key); return h && h.has(field) ? h.get(field) : null; },
     async hdel(key, ...fields) { const h = hashes.get(key); let n = 0; if (h) for (const f of fields) n += h.delete(f) ? 1 : 0; return n; },
-    async del(key) { hashes.delete(key); kv.delete(key); return 1; },
+    async del(key) { hashes.delete(key); kv.delete(key); lists.delete(key); return 1; },
     async get(key) { const e = kv.get(key); if (!e) return null; if (e.exp && e.exp < Date.now()) { kv.delete(key); return null; } return e.v; },
     async set(key, v, opts) { kv.set(key, { v, exp: opts && opts.ex ? Date.now() + opts.ex * 1000 : 0 }); return "OK"; },
     async mget(...keys) { return Promise.all(keys.map((k) => this.get(k))); },
+    // lists (the change log): newest first, like Redis
+    async lpush(key, ...vals) { const l = lists.get(key) || []; l.unshift(...vals.reverse()); lists.set(key, l); return l.length; },
+    async ltrim(key, start, stop) { const l = lists.get(key) || []; lists.set(key, l.slice(start, stop + 1)); return "OK"; },
+    async lrange(key, start, stop) { const l = lists.get(key) || []; return l.slice(start, stop < 0 ? undefined : stop + 1); },
   };
 }
 
@@ -46,11 +51,15 @@ function tcpRedis(url) {
   return {
     async hgetall(key) { const r = await (await conn()).hGetAll(key); return r && Object.keys(r).length ? r : null; },
     async hset(key, obj) { return (await conn()).hSet(key, obj); },
+    async hget(key, field) { return (await conn()).hGet(key, field); },
     async hdel(key, ...fields) { return (await conn()).hDel(key, fields); },
     async del(key) { return (await conn()).del(key); },
     async get(key) { return (await conn()).get(key); },
     async set(key, v, opts) { return (await conn()).set(key, v, opts && opts.ex ? { EX: opts.ex } : undefined); },
     async mget(...keys) { return (await conn()).mGet(keys); },
+    async lpush(key, ...vals) { return (await conn()).lPush(key, vals); },
+    async ltrim(key, start, stop) { return (await conn()).lTrim(key, start, stop); },
+    async lrange(key, start, stop) { return (await conn()).lRange(key, start, stop); },
   };
 }
 

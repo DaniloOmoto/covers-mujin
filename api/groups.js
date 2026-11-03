@@ -4,6 +4,7 @@
 // POST   /api/groups  { groups, replace }  -> bulk (suggested list)   (password)
 import { redis, send, checkAuth, readBody, cleanGroup, validId, GROUP_KEY, requireDb } from "./_lib.js";
 import { captureError } from "./_sentry.js";
+import { logChange, describeGroup } from "./_log.js";
 
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
 
@@ -22,12 +23,16 @@ export default async function handler(req, res) {
       const body = (await readBody(req)) || {};
       const g = cleanGroup({ ...(body.group || {}), id });
       if (!g) return send(res, 400, { error: "Grupo inválido." });
+      const before = parse(await db.hget(GROUP_KEY, g.id));
       await db.hset(GROUP_KEY, { [g.id]: JSON.stringify(g) });
+      await logChange(req, describeGroup(before, g));
       return send(res, 200, { group: g });
     }
     if (req.method === "DELETE") {
       if (!validId(id)) return send(res, 400, { error: "Grupo inválido." });
+      const before = parse(await db.hget(GROUP_KEY, id));
       await db.hdel(GROUP_KEY, id);
+      if (before) await logChange(req, describeGroup(before, null));
       return send(res, 200, { ok: true });
     }
     if (req.method === "POST") {
@@ -36,6 +41,7 @@ export default async function handler(req, res) {
       if (!list || !list.length || list.length > 500 || list.some((g) => !g)) return send(res, 400, { error: "Lista de grupos inválida." });
       if (body.replace) await db.del(GROUP_KEY);
       await db.hset(GROUP_KEY, Object.fromEntries(list.map((g) => [g.id, JSON.stringify(g)])));
+      await logChange(req, { area: "grupos", action: "importado", title: "Grupos sugeridos carregados", details: [`${list.length} grupos`, body.replace ? "Substituindo todos os grupos" : "Somando aos que já existiam"] });
       return send(res, 200, { written: list.length });
     }
     return send(res, 405, { error: "Método não permitido." });
