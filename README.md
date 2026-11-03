@@ -38,8 +38,10 @@ build.mjs           junta e compacta css/ e js/ em dist/ (npm run build)
 | `api/config.js` | Configuração pública do site (DSN do Sentry) |
 | `api/meta.js` | Prévia dos links compartilhados (`/artista/…`, `/episodio/…`, `/musica/…`, `/live/…`, `/retrospectiva/…`) |
 | `api/og.js` | Imagem dos cards para compartilhar |
+| `api/youtube.js` | Acha o vídeo do episódio no YouTube e lê os capítulos (com a senha; precisa de `YOUTUBE_API_KEY`) |
 | `api/_year.js` | Números da retrospectiva do ano (usado pelo card e pela prévia do link) |
 | `tests/` | Testes automáticos (`npm test`) |
+| `overlay/` | Tela para o OBS (veja "Tela para o OBS") |
 | `vercel.json` | Publicação (`npm run build` → `dist/`), cache dos arquivos, backup diário (09:00 UTC = 06:00 em Brasília) e endereços de compartilhamento |
 | `build.mjs` | Junta e compacta estilos e scripts para publicar (veja "Estrutura do front-end") |
 
@@ -97,6 +99,7 @@ Imagens e áudio ficam guardados por 1 dia (com atualização em segundo plano p
 | `groups-auto.js` | Grupos criados sozinhos a partir do nome do convidado |
 | `artist.js` | Página do artista e nomes duplicados |
 | `conexoes.js` | Linha do tempo do artista e aba Conexões |
+| `youtube-fill.js` | "Puxar do YouTube" no cadastro de episódio |
 | `episode-songs.js` | Músicas do artista no formulário, títulos parecidos, foto do grupo |
 | `conexoes-events.js` | Cliques e mudanças da aba Conexões e das gerações |
 | `graph.js` | Gráfico de conexões (d3) |
@@ -104,6 +107,7 @@ Imagens e áudio ficam guardados por 1 dia (com atualização em segundo plano p
 | `explorer.js` | Explorador musical |
 | `episode-tools.js` | Títulos oficiais, reordenar músicas, filtro de autocovers |
 | `marathon.js` | Guia de maratona e grupo x grupo |
+| `reveal.js` | Revelação do ranking (▶ Ranking em cada episódio) |
 | `ui-extras.js` | Menu dos convidados, juntar músicas, card do artista, "voltar ao topo", compartilhar |
 | `guest.js` | Novo episódio (rascunho), página do convidado, revisão de dados |
 | `agenda.js` | Agenda da live: calendário da semana, editor, status da live, eventos da aba |
@@ -217,6 +221,31 @@ Se a música ainda não foi cantada no programa, a lista também mostra o **tít
 
 Para mudar a ordem das músicas, use **↑** e **↓** na linha (ou Alt+↑ / Alt+↓ com o cursor na linha). Os feats vão junto com a música.
 
+## Revelação do ranking
+
+Cada episódio tem o botão **▶ Ranking**, que abre uma tela cheia escura (boa para mostrar na live): primeiro o top 10 de artistas como estava **antes** do episódio, e depois de um segundo as linhas se movem para onde ficaram **depois** dele, com ▲/▼, "novo" e a nova contagem. Os artistas cantados no episódio ficam destacados, inclusive os que estão abaixo do top 10. **▶ De novo** repete a animação; Esc ou × fecham. A conta é a mesma do Ranking (covers com feats, empates dividem a posição). Código em `js/reveal.js`.
+
+## Tela para o OBS
+
+O endereço **`covers-mujin.vercel.app/overlay`** é uma página com fundo transparente para usar na live, como fonte **Navegador** no OBS (1920×1080). Ela confere os episódios a cada 10 segundos e mostra:
+
+- **Agora na live:** o último episódio cadastrado hoje, com o convidado e as músicas, que aparecem conforme são cadastradas. Fica escondido enquanto não houver episódio do dia.
+- **Ranking dos covers:** quando o ranking muda (episódio novo ou música nova), entra um aviso por 12 segundos com quem subiu (▲) ou estreou no ranking, e em que posição está. A conta é a mesma do Ranking do site (covers com feats, empates dividem a posição).
+
+Opções no endereço (podem ser combinadas, como `/overlay?pos=br&scale=1.3`):
+
+| Opção | O que faz |
+| --- | --- |
+| `pos=bl`, `br`, `tl`, `tr` | Canto da tela: baixo à esquerda (padrão), baixo à direita, cima à esquerda, cima à direita |
+| `scale=1.3` | Tamanho (de 0.5 a 3) |
+| `show=now` ou `show=rank` | Mostra só o episódio ou só os avisos do ranking |
+| `every=5` | Segundos entre as conferências (de 5 a 120) |
+| `always=1` | Mostra o último episódio mesmo que não seja de hoje |
+| `demo=1` | Dados de exemplo e um aviso a cada 15 segundos, para posicionar no OBS |
+| `bg=1` | Fundo escuro, para ver no navegador |
+
+Os arquivos ficam em `overlay/` e não dependem do resto do site.
+
 ## Retrospectiva do ano
 
 No Ranking, ao lado de "Card da live", o botão **Retrospectiva 2026** abre um card para compartilhar com o que foi assistido **nas lives daquele ano** (pela data da live, não do vídeo): episódios, músicas e artistas diferentes, o **artista mais cantado**, o **convidado com mais músicas** e a **música mais repetida** (só aparece quando alguma música foi cantada mais de uma vez). Na janelinha dá para trocar o ano. O link `covers-mujin.vercel.app/retrospectiva/2026` mostra o card como prévia e, ao abrir, já mostra a janelinha. O cálculo fica em `api/_year.js` (com testes em `tests/year.test.mjs`).
@@ -256,6 +285,26 @@ O botão **Buscar** no topo (ou **Ctrl+K**, **⌘K** no Mac, ou a tecla **/**) a
 ## Episódios favoritos
 
 Cada episódio tem uma **estrela** no canto: toque para favoritar. O botão **Favoritos**, ao lado da busca na aba Episódios, mostra só os favoritos (com a quantidade) e combina com a busca e a ordenação. Os favoritos ficam salvos **só neste navegador** (não precisam de senha e cada pessoa tem os seus).
+
+## Puxar o episódio do YouTube
+
+No cadastro de episódio, depois de digitar o **Nº do episódio**, o botão **▶ Puxar do YouTube** acha o vídeo do 리무진서비스 com esse número e preenche o formulário pelos **capítulos da descrição** (como `05:09 이런 엔딩 (원곡: 아이유)`):
+
+- Só entram os **covers** (capítulos com "원곡", que é o artista original); as músicas do próprio convidado ficam de fora e aparecem na mensagem. Feats do original viram linhas de feat.
+- Os nomes coreanos dos artistas viram os nomes romanizados do **Deezer** (아이유 → IU, 김동률 → Kim Dong Ryul) e depois os **nomes já usados no site** (aceitando uma ou duas letras de diferença). Títulos com o nome em inglês entre parênteses, como "미워 (Ego)", viram o título já cadastrado ("Ego").
+- O que o site não reconhece fica **destacado em laranja** para conferir (artista novo, ou música nova daquele artista; títulos em coreano, como "이런 엔딩", podem precisar ser trocados pelo nome usado no site, como "Ending Scene").
+- Também preenche o **convidado** (se vazio, com a grafia já usada em outros episódios, como "BTOB Lee Changsub") e a **data do vídeo**.
+- **Nada é salvo sozinho.** Os capítulos às vezes não trazem músicas curtas cantadas fora das apresentações principais (no EP.30 e no EP.238, faltavam 1 e 2 músicas): confira e complete antes de salvar.
+
+**Configurar (uma vez):** a busca usa a API oficial do YouTube, que precisa de uma chave gratuita.
+
+1. Em [console.cloud.google.com](https://console.cloud.google.com), crie um projeto (ou use um existente).
+2. Em **APIs e serviços → Biblioteca**, ative a **YouTube Data API v3**.
+3. Em **APIs e serviços → Credenciais → Criar credenciais → Chave de API**. Em "Restringir chave", limite à YouTube Data API v3.
+4. Na Vercel, em **Settings → Environment Variables**, crie `YOUTUBE_API_KEY` com a chave e faça um **Redeploy**.
+5. Opcional: `YOUTUBE_CHANNEL_ID` com o ID do canal oficial, para a busca olhar só nele.
+
+A cota gratuita é de 10.000 unidades por dia e cada busca gasta cerca de 100, ou seja, uns 100 episódios por dia. Cada resultado fica guardado por uma semana, então puxar o mesmo episódio de novo não gasta cota. A rota (`/api/youtube`) exige a senha de edição. O código fica em `api/youtube.js`, `api/_youtube.js` (leitura dos capítulos, com testes em `tests/youtube.test.mjs`) e `js/youtube-fill.js`.
 
 ## Guia de maratona e convidados
 

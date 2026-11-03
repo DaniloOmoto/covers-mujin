@@ -204,3 +204,9 @@ body.can-edit .ro-only { display: none !important; }
 .panel.pn-closed > .panel-head .hint, .panel.pn-closed > .panel-head p { display: none; }
 @media (prefers-reduced-motion: reduce) { .pn-toggle svg { transition: none; } }
 .panel.pn-closed { align-self: start; }
+
+/* episode form: "Puxar do YouTube" (js/youtube-fill.js) */
+.f-yt { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.f-yt .btn { flex: none; }
+.f-yt .hint { flex: 1 1 260px; }
+.cover-row.f-check { background: var(--amber-soft); border-radius: 8px; box-shadow: inset 3px 0 0 var(--amber); }
