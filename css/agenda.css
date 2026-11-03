@@ -307,3 +307,12 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
 .agh-shot-foot { display: flex; justify-content: space-between; margin: 22px 0 0; font-size: 13px; color: var(--muted); }
 :root[data-iu] .agh-shot { --accent: #b79bff; --accent-soft: #2a1f47; }
 
+.panel.ag-links { margin-bottom: 18px; }
+/* phone: the links sit at the top of the page, so they take two compact columns (no address under the name) */
+@media (max-width: 600px) {
+  .ag-linklist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .ag-linklist a { min-height: 44px; padding: 6px 8px; gap: 8px; }
+  .ag-linklist a > svg, .ag-linklist small { display: none; }
+  .ag-linklist b { font-size: 12.5px; }
+  .ag-li { width: 26px; height: 26px; }
+}
