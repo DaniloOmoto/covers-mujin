@@ -33,7 +33,14 @@ const pollWhen = (iso) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/
 const pollDay = (iso) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit" }).format(new Date(iso));
 // <input type="datetime-local"> works in the browser's time: convert both ways
 const toLocalInput = (iso) => { if (!iso) return ""; const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
-const pollGo = (dir) => { location.hash = dir ? "enquetes/" + encodeURIComponent(dir) : "enquetes"; };
+// open a card (or the list, dir = null). Changes the screen right away: setting the same address again fires no
+// "hashchange", e.g. after coming back from another tab while a card was open.
+function pollGo(dir) {
+  const P = pollState(), target = "#" + (dir ? "enquetes/" + encodeURIComponent(dir) : "enquetes");
+  P.dir = dir || null;
+  if (location.hash !== target) { try { history.pushState(null, "", target); } catch (e) { location.hash = target.slice(1); return; } }
+  renderPolls(); window.scrollTo && window.scrollTo(0, 0);
+}
 
 const pollIco = {
   link: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
