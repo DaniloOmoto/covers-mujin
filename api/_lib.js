@@ -171,8 +171,17 @@ export function cleanMarathon(m) {
 }
 
 // Live calendar ("Agenda"): the week's schedule, official links and the list of contents being watched.
-// { week: [7 × { date, off, start, end, items[] }], links: [{ label, url }], contents: [{ id, type, name, status, progress, img?, total?, started?, finished?, last?, seen? }] }
+// { week: [7 × { date, off, start, end, items[] }], links: [{ label, url }], contents: [{ id, type, name, status, progress, img?, total?, started?, finished?, last?, seen?, seenD? }] }
 const AG_STATUS = ["watching", "todo", "done", "paused"];
+// episodes seen per day ("YYYY-MM-DD": n), for the week and month filters; the last 1000 days are kept
+function cleanSeenDays(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const out = {};
+  for (const k of Object.keys(v).filter((k) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(k)).sort().slice(-1000)) {
+    const n = Number(v[k]); if (Number.isInteger(n) && n > 0 && n < 10000) out[k] = n;
+  }
+  return Object.keys(out).length ? out : null;
+}
 function cleanSeen(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const out = {};
@@ -203,6 +212,7 @@ export function cleanAgenda(a) {
     ...(date(c && c.finished) ? { finished: date(c.finished) } : {}),
     ...(date(c && c.last) ? { last: date(c.last) } : {}),
     ...(cleanSeen(c && c.seen) ? { seen: cleanSeen(c.seen) } : {}),
+    ...(cleanSeenDays(c && c.seenD) ? { seenD: cleanSeenDays(c.seenD) } : {}),
   })).filter((c) => c.id && c.name && !seen.has(c.id) && seen.add(c.id));
   return { week, links, contents };
 }
