@@ -13,7 +13,7 @@ function vaPageview(v) {
 function switchView(v) {
   vaPageview(v);
   // a share window belongs to the page it was opened on
-  closeShareCard(); agImgClose();
+  closeShareCard(); agImgClose(); closeReveal();
   const tabFor = v === "artista" ? "ranking" : v === "convidado" ? "episodios" : v;
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.view === tabFor));
   for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== "v-" + v;

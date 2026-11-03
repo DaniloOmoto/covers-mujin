@@ -105,6 +105,7 @@ Imagens e áudio ficam guardados por 1 dia (com atualização em segundo plano p
 | `explorer.js` | Explorador musical |
 | `episode-tools.js` | Títulos oficiais, reordenar músicas, filtro de autocovers |
 | `marathon.js` | Guia de maratona e grupo x grupo |
+| `reveal.js` | Revelação do ranking (▶ Ranking em cada episódio) |
 | `ui-extras.js` | Menu dos convidados, juntar músicas, card do artista, "voltar ao topo", compartilhar |
 | `guest.js` | Novo episódio (rascunho), página do convidado, revisão de dados |
 | `agenda.js` | Agenda da live: calendário da semana, editor, status da live, eventos da aba |
@@ -217,6 +218,10 @@ Se um título novo parecer um erro de digitação de uma música já cadastrada 
 Se a música ainda não foi cantada no programa, a lista também mostra o **título oficial** da faixa (♫), buscado no Deezer (e no iTunes, se precisar) só entre as músicas daquele artista. Isso evita erros de digitação. A busca começa sozinha quando você para de digitar e fica guardada por alguns dias.
 
 Para mudar a ordem das músicas, use **↑** e **↓** na linha (ou Alt+↑ / Alt+↓ com o cursor na linha). Os feats vão junto com a música.
+
+## Revelação do ranking
+
+Cada episódio tem o botão **▶ Ranking**, que abre uma tela cheia escura (boa para mostrar na live): primeiro o top 10 de artistas como estava **antes** do episódio, e depois de um segundo as linhas se movem para onde ficaram **depois** dele, com ▲/▼, "novo" e a nova contagem. Os artistas cantados no episódio ficam destacados, inclusive os que estão abaixo do top 10. **▶ De novo** repete a animação; Esc ou × fecham. A conta é a mesma do Ranking (covers com feats, empates dividem a posição). Código em `js/reveal.js`.
 
 ## Tela para o OBS
 
