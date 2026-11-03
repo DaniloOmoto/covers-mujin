@@ -280,13 +280,6 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
 .agh-col:nth-last-child(-n+3) .agh-tip { left: auto; right: 0; transform: none; }
 .agh-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .agh-lists h3 { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 6px; }
-.agh-lists ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.agh-lists li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; align-items: baseline; }
-.agh-lists li b { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agh-type { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--muted); align-self: center; }
-.agh-when { grid-column: 2 / 4; font-size: 12px; color: var(--muted); }
-.agh-n { font-family: var(--f-mono); font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
-.agh-n small { font-family: var(--f-sans); font-size: 11.5px; font-weight: 400; color: var(--muted); margin-left: 3px; }
 .agh-head .agh-export { margin-left: auto; }
 
 /* the history as an image ("Exportar imagem"): drawn off screen, dark like the other share cards */
@@ -316,3 +309,55 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
   .ag-linklist b { font-size: 12.5px; }
   .ag-li { width: 26px; height: 26px; }
 }
+
+/* history: filters, numbers of the period, the chart you can click, and list rows that line up */
+.agh-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.agh-filters .seg { flex-wrap: wrap; }
+.agh-filters .chips { margin: 0; }
+.agh-filters .u-chip { cursor: pointer; font: inherit; font-size: 12px; color: var(--ink); }
+.agh-filters .u-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.agh-picked { font-size: 12.5px; color: var(--ink); background: var(--accent-soft); padding: 3px 10px; border-radius: 99px; }
+.agh-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.agh-tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.agh-tile b { font-size: 20px; font-weight: 700; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agh-tile small { font-size: 11.5px; color: var(--muted); }
+.agh-tile:last-child b { font-size: 15px; line-height: 1.55; }
+button.agh-col { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.agh-chart.picked .agh-col:not(.on) .agh-bar { opacity: .35; }
+.agh-col.on .agh-bar { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.agh-col.future small { opacity: .5; }
+.agh-tip-hint { font-size: 11px; color: var(--accent) !important; margin-top: 3px; }
+.agh-listtools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.agh-listtools input[type="search"] { flex: 1 1 200px; max-width: 320px; height: 32px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.agh-listtools label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.agh-listtools select { height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; padding: 0 6px; }
+.agh-lists h3 small { font-family: var(--f-mono); font-weight: 500; margin-left: 4px; }
+.agh-lists ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.agh-lists li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name n" "when n"; column-gap: 12px; row-gap: 2px; align-items: center; padding: 8px 12px 8px 14px; border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 8px; background: var(--surface); font-size: 13.5px; }
+.agh-lists li.k-anime { border-left-color: var(--gen1); }
+.agh-lists li.k-drama { border-left-color: var(--gen2); }
+.agh-lists li.k-movie { border-left-color: var(--gen3); }
+.agh-lists li.k-game { border-left-color: var(--gen4); }
+.agh-lists li.k-reality { border-left-color: var(--gen6); }
+.agh-lists li b { grid-area: name; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agh-when { grid-area: when; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agh-type { font-weight: 650; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+.agh-lists li.k-anime .agh-type { color: var(--gen1); }
+.agh-lists li.k-drama .agh-type { color: var(--gen2); }
+.agh-lists li.k-movie .agh-type { color: var(--gen3); }
+.agh-lists li.k-game .agh-type { color: var(--gen4); }
+.agh-lists li.k-reality .agh-type { color: var(--gen6); }
+.agh-n { grid-area: n; font-family: var(--f-mono); font-size: 18px; font-weight: 700; color: var(--ink); white-space: nowrap; text-align: right; min-width: 52px; }
+.agh-n small { font-family: var(--f-sans); font-size: 11.5px; font-weight: 400; color: var(--muted); margin-left: 3px; }
+.agh-shot-sub { margin: 6px 0 0 !important; font-size: 15px !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--muted); }
+.agh-shot .agh-lists li { background: rgba(255, 255, 255, .03); }
+@media (max-width: 600px) {
+  .agh-tile b { font-size: 17px; }
+  .agh-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .agh-tile:last-child { grid-column: 1 / -1; }
+  .agh-listtools input[type="search"] { max-width: none; }
+  .agh-chart { gap: 3px; }
+  .agh-col:nth-child(even) small { visibility: hidden; } /* month names would run into each other */
+}
+
+.agh-shot .agh-head .hint { display: none; } /* the image says the filters under its title */

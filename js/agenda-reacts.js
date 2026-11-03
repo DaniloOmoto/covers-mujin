@@ -161,44 +161,117 @@ function agWhenHtml(c, cls) {
 const AG_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 // episodes counted in the history for one content (all months)
 const agSeenTotal = (c) => Object.values(c.seen || {}).reduce((s, n) => s + n, 0);
+// filters of the history (kept while the page is open): period "12m" | "2026" | "all", type, a month picked on the
+// chart, the order of the lists and a name search
+state.agh = state.agh || { period: "12m", type: "", month: "", sort: "recent", q: "" };
+const aghMonthsOf = (c) => [...Object.keys(c.seen || {}), c.started, c.finished, c.last].filter(Boolean).map((d) => d.slice(0, 7));
+// the months shown on the chart for the chosen period
+function aghMonths(a, period) {
+  const now = agNow().date.slice(0, 7), [y0, m0] = now.split("-").map(Number);
+  const back = (n) => Array.from({ length: n }, (_, i) => new Date(Date.UTC(y0, m0 - 1 - (n - 1 - i), 1)).toISOString().slice(0, 7));
+  if (/^\d{4}$/.test(period)) return Array.from({ length: 12 }, (_, i) => `${period}-${String(i + 1).padStart(2, "0")}`);
+  if (period === "all") {
+    const first = a.contents.flatMap(aghMonthsOf).sort()[0] || now;
+    const [y1, m1] = first.split("-").map(Number), n = (y0 - y1) * 12 + (m0 - m1) + 1;
+    return back(Math.min(36, Math.max(12, n)));
+  }
+  return back(12);
+}
+function aghLabel(f) {
+  return [f.period === "12m" ? "últimos 12 meses" : f.period === "all" ? "todo o histórico" : f.period, f.type, f.month && AG_MONTHS[Number(f.month.slice(5)) - 1] + "/" + f.month.slice(0, 4), f.q && `“${f.q}”`].filter(Boolean).join(" · ");
+}
 function agHistoryHtml(a, shot) {
-  const now = agNow().date, [y0, m0] = now.split("-").map(Number);
-  const months = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(y0, m0 - 1 - (11 - i), 1)).toISOString().slice(0, 7));
+  const f = state.agh, now = agNow().date.slice(0, 7);
+  const months = aghMonths(a, f.period), inPeriod = new Set(f.month ? [f.month] : months);
+  const pool = a.contents.filter((c) => (!f.type || c.type === f.type) && (!f.q || normText(c.name).includes(normText(f.q))));
+  const epsIn = (c) => [...inPeriod].reduce((n, m) => n + ((c.seen || {})[m] || 0), 0);
+  // ---- chart: episodes per month for the type chosen (the month picked stays highlighted)
   const cols = months.map((m) => {
-    const parts = a.contents.filter((c) => c.seen && c.seen[m]).map((c) => ({ name: c.name, n: c.seen[m] })).sort((x, y) => y.n - x.n);
+    const parts = pool.filter((c) => c.seen && c.seen[m]).map((c) => ({ name: c.name, n: c.seen[m] })).sort((x, y) => y.n - x.n);
     return { m, n: parts.reduce((s, x) => s + x.n, 0), parts };
   });
   const total = cols.reduce((s, c) => s + c.n, 0), max = Math.max(1, ...cols.map((c) => c.n)), peak = cols.reduce((b, c) => (c.n > b.n ? c : b), cols[0]);
-  const mLabel = (m) => AG_MONTHS[Number(m.slice(5)) - 1] + (m.slice(5) === "01" || m === months[0] ? "/" + m.slice(2, 4) : "");
+  const mLabel = (m, i) => AG_MONTHS[Number(m.slice(5)) - 1] + (m.slice(5) === "01" || i === 0 ? "/" + m.slice(2, 4) : "");
   const chart = total
-    ? `<div class="agh-chart" role="img" aria-label="Episódios vistos por mês nos últimos 12 meses: ${esc(cols.filter((c) => c.n).map((c) => `${mLabel(c.m)} ${c.n}`).join(", "))}">${cols.map((c) => {
-        const tip = `<b>${AG_MONTHS[Number(c.m.slice(5)) - 1]}/${c.m.slice(0, 4)}: ${plural(c.n, "episódio", "episódios")}</b>${c.parts.slice(0, 6).map((x) => `<span>${esc(x.name)} <i>${x.n}</i></span>`).join("")}${c.parts.length > 6 ? `<span>+ ${c.parts.length - 6}</span>` : ""}`;
-        const label = c.n && (c === peak || c.m === months[11]) ? `<em>${c.n}</em>` : "";
-        return `<div class="agh-col"${c.n ? ' tabindex="0"' : ""}>${label}<span class="agh-bar${c.n ? "" : " zero"}" style="height:${c.n ? Math.max(3, Math.round((c.n / max) * 100)) : 0}%"></span><small>${mLabel(c.m)}</small>${c.n ? `<div class="agh-tip" role="tooltip">${tip}</div>` : ""}</div>`;
+    ? `<div class="agh-chart${f.month ? " picked" : ""}" style="grid-template-columns:repeat(${cols.length}, minmax(0, 1fr))" role="img" aria-label="Episódios vistos por mês: ${esc(cols.filter((c) => c.n).map((c, i) => `${mLabel(c.m, i)} ${c.n}`).join(", "))}">${cols.map((c, i) => {
+        const tip = `<b>${AG_MONTHS[Number(c.m.slice(5)) - 1]}/${c.m.slice(0, 4)}: ${plural(c.n, "episódio", "episódios")}</b>${c.parts.slice(0, 6).map((x) => `<span>${esc(x.name)} <i>${x.n}</i></span>`).join("")}${c.parts.length > 6 ? `<span>+ ${c.parts.length - 6}</span>` : ""}${shot ? "" : `<span class="agh-tip-hint">Clique para ver só este mês</span>`}`;
+        const label = c.n && (c === peak || c.m === now || c.m === f.month) ? `<em>${c.n}</em>` : "";
+        const tag = c.n && !shot ? "button" : "div";
+        return `<${tag} class="agh-col${c.m === f.month ? " on" : ""}${c.m > now ? " future" : ""}"${tag === "button" ? ` type="button" data-agh="month" data-v="${c.m}" aria-pressed="${c.m === f.month}"` : ""}>${label}<span class="agh-bar${c.n ? "" : " zero"}" style="height:${c.n ? Math.max(3, Math.round((c.n / max) * 100)) : 0}%"></span><small>${cols.length > 18 && i % 2 ? "" : mLabel(c.m, i)}</small>${c.n ? `<div class="agh-tip" role="tooltip">${tip}</div>` : ""}</${tag}>`;
       }).join("")}</div>`
-    : `<p class="hint">Ainda não há episódios contados. A partir de agora, cada avanço (+1 ep. ou o episódio editado) entra no mês em que foi visto.</p>`;
-  const done = a.contents.filter((c) => c.status === "done" && c.finished).sort((x, y) => y.finished.localeCompare(x.finished));
-  const going = a.contents.filter((c) => (c.status === "watching" || c.status === "paused") && (c.started || c.last || agSeenTotal(c)))
-    .sort((x, y) => (y.last || y.started || "").localeCompare(x.last || x.started || "") || agSeenTotal(y) - agSeenTotal(x));
-  // the count on the right: episodes seen in the history (or the % of a game)
-  const count = (c) => { const t = agSeenTotal(c), pc = agPct(c.progress); return t ? `<span class="agh-n">${t}<small>${t === 1 ? "ep." : "eps."}</small></span>` : pc !== null && agIsGame(c.type) ? `<span class="agh-n">${pc}<small>%</small></span>` : ""; };
-  const row = (c, right) => `<li><span class="agh-type">${esc(c.type)}</span><b>${esc(c.name)}</b>${count(c)}<span class="agh-when">${right}</span></li>`;
-  const where = (c) => agPct(c.progress) === null && agNum(c.progress) ? "no " + esc(c.progress) : "";
+    : `<p class="hint">${a.contents.some((c) => agSeenTotal(c)) ? "Nenhum episódio contado com estes filtros." : "Ainda não há episódios contados. A partir de agora, cada avanço (+1 ep. ou o episódio editado) entra no mês em que foi visto."}</p>`;
+  // ---- lists: in progress (with something in the period) and finished (in the period)
+  const active = (c) => epsIn(c) > 0 || [c.started, c.last].some((d) => d && inPeriod.has(d.slice(0, 7)));
+  let going = pool.filter((c) => (c.status === "watching" || c.status === "paused") && (f.period === "12m" && !f.month ? c.started || c.last || agSeenTotal(c) : active(c)));
+  let done = pool.filter((c) => c.status === "done" && c.finished && inPeriod.has(c.finished.slice(0, 7)));
+  const recent = (c) => c.finished || c.last || c.started || "";
+  const order = f.sort === "eps" ? (x, y) => epsIn(y) - epsIn(x) || agSeenTotal(y) - agSeenTotal(x) || byName(x.name, y.name)
+    : f.sort === "az" ? (x, y) => byName(x.name, y.name)
+    : (x, y) => recent(y).localeCompare(recent(x)) || agSeenTotal(y) - agSeenTotal(x);
+  going = going.sort(order); done = done.sort(order);
+  // ---- numbers of the period
+  const seenIn = pool.filter((c) => epsIn(c) > 0);
+  const durations = done.filter((c) => c.started).map((c) => Math.max(1, agDaysBetween(c.started, c.finished) + 1));
+  const top = seenIn.slice().sort((x, y) => epsIn(y) - epsIn(x))[0];
+  const tile = (big, small, title) => `<div class="agh-tile"${title ? ` title="${esc(title)}"` : ""}><b>${big}</b><small>${small}</small></div>`;
+  const tiles = `<div class="agh-tiles">${tile(String(seenIn.reduce((n, c) => n + epsIn(c), 0)), "episódios vistos")}${tile(String(seenIn.length), seenIn.length === 1 ? "conteúdo assistido" : "conteúdos assistidos")}${tile(String(done.length), done.length === 1 ? "finalizado" : "finalizados")}${tile(durations.length ? plural(Math.round(durations.reduce((a, b) => a + b, 0) / durations.length), "dia", "dias") : "—", "em média até terminar")}${tile(top ? esc(top.name) : "—", top ? `o mais visto · ${plural(epsIn(top), "ep.", "eps.")}` : "o mais visto", top ? top.name : "")}</div>`;
+  // the count on the right: episodes seen in the period (or the % of a game)
+  const count = (c) => { const t = epsIn(c), pc = agPct(c.progress); return t ? `<span class="agh-n" title="${plural(agSeenTotal(c), "episódio contado", "episódios contados")} no total">${t}<small>${t === 1 ? "ep." : "eps."}</small></span>` : pc !== null && agIsGame(c.type) ? `<span class="agh-n">${pc}<small>%</small></span>` : ""; };
+  // a colored bar for the type (same colors as the Reacts cards), the name, then the type and the progress below
+  const row = (c, right) => `<li class="k-${agTypeCls(c.type)}"><b>${esc(c.name)}</b>${count(c)}<span class="agh-when"><span class="agh-type">${esc(c.type)}</span>${right ? " · " + right : ""}</span></li>`;
+  const where = (c) => agPct(c.progress) === null && agNum(c.progress) ? "no " + esc(c.progress) + (c.total ? ` de ${c.total}` : "") : "";
   const span = (c) => c.started ? `${agShortDate(c.started)} → ${agShortDate(c.finished)} · ${plural(Math.max(1, agDaysBetween(c.started, c.finished) + 1), "dia", "dias")}` : `terminou em ${agShortDate(c.finished)}`;
+  // ---- filters (not on the exported image, which says them in its title instead)
+  const years = [...new Set(a.contents.flatMap(aghMonthsOf).map((m) => m.slice(0, 4)))].sort().reverse();
+  const types = [...new Set(a.contents.filter((c) => aghMonthsOf(c).length).map((c) => c.type))].sort(byName);
+  const pBtn = (v, l) => `<button type="button" data-agh="period" data-v="${v}" aria-pressed="${f.period === v}">${l}</button>`;
+  const filters = shot ? "" : `<div class="agh-filters">
+      <div class="seg" role="group" aria-label="Período">${pBtn("12m", "12 meses")}${years.map((y) => pBtn(y, y)).join("")}${pBtn("all", "Tudo")}</div>
+      ${types.length > 1 ? `<div class="chips" role="group" aria-label="Tipo">${["", ...types].map((t) => `<button class="u-chip${f.type === t ? " on" : ""}" type="button" data-agh="type" data-v="${esc(t)}">${t ? esc(t) : "Todos os tipos"}</button>`).join("")}</div>` : ""}
+      ${f.month ? `<span class="agh-picked">Só ${AG_MONTHS[Number(f.month.slice(5)) - 1]}/${f.month.slice(0, 4)} · <button class="linkish" type="button" data-agh="month" data-v="${f.month}">mostrar o período</button></span>` : ""}
+    </div>`;
+  const listTools = shot ? "" : `<div class="agh-listtools"><input type="search" id="agh-q" placeholder="Buscar nas listas" aria-label="Buscar nas listas do histórico" value="${esc(f.q)}">
+      <label>Ordenar <select id="agh-sort"><option value="recent"${f.sort === "recent" ? " selected" : ""}>Mais recentes</option><option value="eps"${f.sort === "eps" ? " selected" : ""}>Mais episódios</option><option value="az"${f.sort === "az" ? " selected" : ""}>A–Z</option></select></label>
+      ${f.type || f.month || f.q || f.period !== "12m" || f.sort !== "recent" ? `<button class="linkish" type="button" data-agh="clear">Limpar filtros</button>` : ""}</div>`;
   return `<section class="agh" aria-label="Histórico dos Reacts">
-    <div class="agh-head"><b>Episódios vistos por mês</b><span class="hint">${total ? plural(total, "episódio", "episódios") + " nos últimos 12 meses" : ""}</span>${shot ? "" : `<button class="btn sm ghost agh-export" type="button" data-ag="hist-img"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Exportar imagem</button>`}</div>
+    <div class="agh-head"><b>Episódios vistos por mês</b><span class="hint">${esc(aghLabel(f))}</span>${shot ? "" : `<button class="btn sm ghost agh-export" type="button" data-ag="hist-img"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Exportar imagem</button>`}</div>
+    ${filters}
+    ${tiles}
     ${chart}
+    ${listTools}
     <div class="agh-lists">
-      <div><h3>Em andamento</h3>${going.length ? `<ul>${going.map((c) => row(c, [where(c), c.started && "desde " + agShortDate(c.started), c.last && (agIsGame(c.type) ? "jogado " : "visto ") + agAgo(c.last)].filter(Boolean).join(" · "))).join("")}</ul>` : `<p class="hint">Nada com data ainda.</p>`}</div>
-      <div><h3>Finalizados</h3>${done.length ? `<ul>${done.slice(0, 30).map((c) => row(c, span(c))).join("")}</ul>` : `<p class="hint">Nenhum finalizado com data ainda.</p>`}</div>
+      <div><h3>Em andamento <small>${going.length || ""}</small></h3>${going.length ? `<ul>${going.map((c) => row(c, [where(c), c.started && "desde " + agShortDate(c.started), c.last && (agIsGame(c.type) ? "jogado " : "visto ") + agAgo(c.last)].filter(Boolean).join(" · "))).join("")}</ul>` : `<p class="hint">Nada em andamento com estes filtros.</p>`}</div>
+      <div><h3>Finalizados <small>${done.length || ""}</small></h3>${done.length ? `<ul>${done.slice(0, shot ? 12 : 60).map((c) => row(c, span(c))).join("")}</ul>` : `<p class="hint">Nenhum finalizado com estes filtros.</p>`}</div>
     </div>
     ${shot ? "" : `<p class="hint">As datas começam a ser registradas agora. Conteúdos antigos ganham data quando o andamento muda, ou pelo formulário (Editar).</p>`}
   </section>`;
 }
+// filters: redraw only the history, so the rest of the page (and the search field) stays where it is
+function aghRefresh(focusId) {
+  const el = document.querySelector("#v-agenda .agh"); if (!el) return;
+  el.outerHTML = agHistoryHtml(agData());
+  if (focusId) { const f = document.getElementById(focusId); if (f) { f.focus(); if (f.setSelectionRange && f.value) f.setSelectionRange(f.value.length, f.value.length); } }
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest && ev.target.closest("[data-agh]"); if (!b) return;
+  const f = state.agh, v = b.dataset.v || "";
+  if (b.dataset.agh === "period") { f.period = v; f.month = ""; }
+  else if (b.dataset.agh === "type") f.type = v;
+  else if (b.dataset.agh === "month") f.month = f.month === v ? "" : v;
+  else if (b.dataset.agh === "clear") state.agh = { period: "12m", type: "", month: "", sort: "recent", q: "" };
+  aghRefresh();
+});
+document.addEventListener("change", (ev) => { if (ev.target.id === "agh-sort") { state.agh.sort = ev.target.value; aghRefresh("agh-sort"); } });
+let aghQT = null;
+document.addEventListener("input", (ev) => {
+  if (ev.target.id !== "agh-q") return;
+  clearTimeout(aghQT); const v = ev.target.value;
+  aghQT = setTimeout(() => { state.agh.q = v.trim(); aghRefresh("agh-q"); }, 220);
+});
 // the history as an image, in the dark look of the other cards (colors set on .agh-shot, see agenda.css)
 function agMakeHistImage(a) {
   const now = agNow().date, f = now.slice(8, 10) + "-" + now.slice(5, 7) + "-" + now.slice(0, 4);
-  const html = `<div class="agh-shot-head"><div><p>Central do Tohr</p><h1>Histórico dos Reacts do Incentive</h1></div><img src="/assets/img/tohr.jpg" alt="" width="52" height="52"></div>
+  const html = `<div class="agh-shot-head"><div><p>Central do Tohr</p><h1>Histórico dos Reacts do Incentive</h1><p class="agh-shot-sub">${esc(aghLabel(state.agh))}</p></div><img src="/assets/img/tohr.jpg" alt="" width="52" height="52"></div>
     ${agHistoryHtml(a, true)}<p class="agh-shot-foot"><span>Atualizado em ${fmtDate(now)}</span><span>central-do-tohr.vercel.app/#agenda</span></p>`;
   return agShot("agh-shot", html, `Historico dos Reacts ${f}.png`, "#121418");
 }
