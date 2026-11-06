@@ -37,13 +37,15 @@ function renderLog() {
     if (d !== day) { if (day) html += "</ol>"; day = d; html += `<h3 class="log-day">${esc(logDayLabel(d))}</h3><ol class="log-list">`; }
     const det = e.details || [], shown = det.slice(0, 4);
     html += `<li class="log-item a-${esc(e.area)}"><time datetime="${esc(e.at)}" title="${esc(new Date(e.at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }))}">${esc(logTime(e.at))}</time>
-      <div><p><span class="log-area">${esc((LOG_AREAS.find((a) => a[0] === e.area) || [, e.area])[1])}</span><b>${esc(e.title)}</b> <span class="log-action">${esc(e.action)}</span>${e.who ? ` <span class="log-who">por ${esc(e.who)}</span>` : ""}</p>
+      <div><p><span class="log-area">${esc((LOG_AREAS.find((a) => a[0] === e.area) || [, e.area])[1])}</span><b>${esc(e.title)}</b> <span class="log-action">${esc(e.action)}</span>${e.who ? ` <span class="log-who">por ${esc(e.who)}</span>` : ""}${e.canUndo ? (L.undoArm === e.id
+        ? ` <span class="log-undo-ask"><button class="btn sm danger-solid" type="button" data-log="undo" data-id="${esc(e.id)}"${L.undoing ? " disabled" : ""}>${L.undoing ? "Desfazendo…" : "Confirmar: desfazer"}</button><button class="btn sm ghost" type="button" data-log="undo-no">Cancelar</button></span>`
+        : ` <button class="log-undo" type="button" data-log="undo" data-id="${esc(e.id)}" title="Voltar como estava antes desta modificação">↶ Desfazer</button>`) : ""}</p>
       ${shown.length ? `<ul>${shown.map((x) => `<li class="${/^\+ /.test(x) ? "add" : /^− /.test(x) ? "rem" : ""}">${esc(x)}</li>`).join("")}</ul>${det.length > shown.length ? `<details><summary>mais ${det.length - shown.length}</summary><ul>${det.slice(4).map((x) => `<li class="${/^\+ /.test(x) ? "add" : /^− /.test(x) ? "rem" : ""}">${esc(x)}</li>`).join("")}</ul></details>` : ""}` : ""}</div></li>`;
   }
   if (day) html += "</ol>";
   const sc = el.querySelector(".log-scroll"), top = sc ? sc.scrollTop : 0; // keep the place when more are loaded
   el.innerHTML = `<div class="panel-head"><h2>Modificações</h2><button class="btn sm ghost" type="button" data-log="reload"${L.loading ? " disabled" : ""}>Atualizar</button></div>
-    <p class="hint">Tudo o que foi salvo no site, do mais novo para o mais antigo, com o horário de Brasília. Ficam as 1.000 modificações mais recentes.</p>
+    <p class="hint">Tudo o que foi salvo no site, do mais novo para o mais antigo, com o horário de Brasília. Ficam as 1.000 modificações mais recentes. Durante 30 dias dá para <b>desfazer</b> uma modificação, desde que aquilo não tenha sido alterado de novo depois (nesse caso, desfaça antes as mais recentes).</p>
     <div class="log-tools">
       <label class="field log-name"><span>Seu nome <small>(aparece nas suas modificações, só neste navegador)</small></span><input type="text" id="log-editor" maxlength="40" value="${esc(editorName())}" placeholder="Ex.: Danilo"></label>
       <div class="chips" role="group" aria-label="Área">${LOG_AREAS.map(([v, l]) => `<button class="u-chip${(L.area || "") === v ? " on" : ""}" type="button" data-log="area" data-v="${v}">${l}</button>`).join("")}</div>
@@ -59,6 +61,8 @@ document.addEventListener("click", (ev) => {
   const b = ev.target.closest && ev.target.closest("[data-log]"); if (!b) return;
   if (b.dataset.log === "reload") loadLog();
   else if (b.dataset.log === "more") loadLog(true);
+  else if (b.dataset.log === "undo-no") { state.log.undoArm = null; renderLog(); }
+  else if (b.dataset.log === "undo") logUndo(b.dataset.id);
   else if (b.dataset.log === "area") { state.log = { ...(state.log || { entries: [] }), area: b.dataset.v || "" }; loadLog(); }
 });
 document.addEventListener("change", (ev) => { if (ev.target.id === "log-editor") { lsSet("mujin_editor", ev.target.value.trim().slice(0, 40)); toast(ev.target.value.trim() ? "Nome salvo neste navegador." : "Nome apagado."); } });
@@ -71,3 +75,19 @@ document.addEventListener("input", (ev) => {
     const f = $("#log-q"); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
   }, 200);
 });
+// "Desfazer": first click asks, second does it; then the part of the site it touched is loaded again
+async function logUndo(id) {
+  const L = state.log; if (!L || L.undoing) return;
+  if (L.undoArm !== id) { L.undoArm = id; renderLog(); return; }
+  L.undoing = true; renderLog();
+  try {
+    const r = await api("/api/log?undo=" + encodeURIComponent(id), { method: "POST" });
+    toast("Modificação desfeita.");
+    if (r.area === "episodios") { await loadEpisodes(); if (typeof loadMarathon === "function") loadMarathon(true); }
+    else if (r.area === "grupos") await loadGroups(true);
+    else if (r.area === "agenda") await loadAgenda();
+    else if (r.area === "enquetes" && state.polls) await loadPolls();
+  } catch (e) { toast(e.message || "Não foi possível desfazer agora."); }
+  L.undoing = false; L.undoArm = null;
+  await loadLog();
+}

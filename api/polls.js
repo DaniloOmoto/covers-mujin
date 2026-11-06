@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { redis, send, checkAuth, isEditor, readBody, requireDb } from "./_lib.js";
 import { captureError } from "./_sentry.js";
-import { logChange } from "./_log.js";
+import { logChange, fieldOp } from "./_log.js";
 import { POLL_KEY, FOLDER_KEY, voteKey, IP_LIMIT, cleanPoll, cleanFolder, withVotes, forPublic } from "./_polls.js";
 
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
@@ -61,19 +61,21 @@ export default async function handler(req, res) {
       if (req.method === "PUT") {
         const body = (await readBody(req)) || {};
         const f = cleanFolder({ ...(body.folder || {}), id: fid }, prev);
-        if (!f) return send(res, 400, { error: "A pasta precisa de um nome." });
+        if (!f) return send(res, 400, { error: "O card precisa de um nome." });
         await db.hset(FOLDER_KEY, { [fid]: JSON.stringify(f) });
         const d = !prev ? [f.desc || "", f.results === "hidden" && "Resultado escondido do público"] : [prev.name !== f.name && `Nome: ${prev.name} → ${f.name}`, (prev.desc || "") !== (f.desc || "") && "Descrição alterada",
           (prev.results || "") !== (f.results || "") && (f.results === "hidden" ? "Resultado escondido do público" : "Resultado visível para o público")];
-        await logChange(req, { area: "enquetes", action: prev ? "pasta editada" : "pasta criada", title: f.name, details: d.filter(Boolean) });
+        await logChange(req, { area: "enquetes", action: prev ? "card editado" : "card criado", title: f.name, details: d.filter(Boolean), undo: [fieldOp(FOLDER_KEY, fid, prev, f)] });
         return send(res, 200, { folder: f });
       }
       if (req.method === "DELETE") {
         const all = (await db.hgetall(POLL_KEY)) || {};
         const inside = Object.entries(all).map(([k, v]) => [k, parse(v)]).filter(([, p]) => p && p.folder === fid);
+        const undo = [fieldOp(FOLDER_KEY, fid, prev, null)];
+        for (const [k, p] of inside) undo.push(fieldOp(POLL_KEY, k, p, null), { key: voteKey(k), hash: true, before: (await db.hgetall(voteKey(k))) || {}, after: {} });
         for (const [k] of inside) { await db.hdel(POLL_KEY, k); await db.del(voteKey(k)); }
         await db.hdel(FOLDER_KEY, fid);
-        if (prev) await logChange(req, { area: "enquetes", action: "pasta excluída", title: prev.name, details: inside.map(([, p]) => "− " + p.question) });
+        if (prev) await logChange(req, { area: "enquetes", action: "card excluído", title: prev.name, details: inside.map(([, p]) => "− " + p.question), undo });
         return send(res, 200, { ok: true, removed: inside.map(([k]) => k) });
       }
       return send(res, 405, { error: "Método não permitido." });
@@ -84,7 +86,7 @@ export default async function handler(req, res) {
       const p = cleanPoll({ ...(body.poll || {}), id }, prev);
       if (!p) return send(res, 400, { error: "A enquete precisa de uma pergunta e de pelo menos duas opções." });
       await db.hset(POLL_KEY, { [id]: JSON.stringify(p) });
-      if (p.folder && !(await db.hget(FOLDER_KEY, p.folder))) return send(res, 400, { error: "Essa pasta não existe mais." });
+      if (p.folder && !(await db.hget(FOLDER_KEY, p.folder))) return send(res, 400, { error: "Esse card não existe mais." });
       const fname = async (f) => { const x = f && parse(await db.hget(FOLDER_KEY, f)); return x ? x.name : "—"; };
       const d = !prev ? [p.question, ...(p.folder ? ["Pasta: " + (await fname(p.folder))] : []), ...p.options.map((o) => "+ " + o.text)]
         : [prev.question !== p.question && `Pergunta: ${p.question}`, !!prev.closed !== !!p.closed && (p.closed ? "Encerrada" : "Reaberta"),
@@ -93,13 +95,13 @@ export default async function handler(req, res) {
           (prev.closesAt || "") !== (p.closesAt || "") && (p.closesAt ? "Encerra em " + new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(p.closesAt)) : "Sem data para encerrar"),
           ...p.options.filter((o) => !prev.options.some((x) => x.text === o.text)).map((o) => "+ " + o.text),
           ...prev.options.filter((o) => !p.options.some((x) => x.text === o.text)).map((o) => "− " + o.text)].filter(Boolean);
-      await logChange(req, { area: "enquetes", action: prev ? "editada" : "criada", title: p.question, details: d.length ? d : ["Salva sem mudanças"] });
+      await logChange(req, { area: "enquetes", action: prev ? "editada" : "criada", title: p.question, details: d.length ? d : ["Salva sem mudanças"], undo: [fieldOp(POLL_KEY, id, prev, p)] });
       return send(res, 200, { poll: await pub(db, req, await load(db, id)) });
     }
     if (req.method === "DELETE") {
-      const prev = parse(await db.hget(POLL_KEY, id));
+      const prev = parse(await db.hget(POLL_KEY, id)), votes = (await db.hgetall(voteKey(id))) || {};
       await db.hdel(POLL_KEY, id); await db.del(voteKey(id));
-      if (prev) await logChange(req, { area: "enquetes", action: "excluída", title: prev.question, details: [] });
+      if (prev) await logChange(req, { area: "enquetes", action: "excluída", title: prev.question, details: [], undo: [fieldOp(POLL_KEY, id, prev, null), { key: voteKey(id), hash: true, before: votes, after: {} }] });
       return send(res, 200, { ok: true });
     }
     return send(res, 405, { error: "Método não permitido." });

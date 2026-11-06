@@ -5,7 +5,7 @@
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
 // PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
 import { redis, send, checkAuth, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda } from "./_lib.js";
-import { logChange, describeAgenda, describeMarathon } from "./_log.js";
+import { logChange, describeAgenda, describeMarathon, withUndo, fieldOp } from "./_log.js";
 import { captureError } from "./_sentry.js";
 
 // favorite episodes of the editor mode: kept out of the browser so they follow the password to any device.
@@ -67,16 +67,16 @@ export default async function handler(req, res) {
       if (body.agenda !== undefined) {
         const ag = cleanAgenda(body.agenda);
         if (!ag) return send(res, 400, { error: "Agenda inválida." });
-        const before = cleanAgenda(parse(await db.hget(SETTINGS_KEY, "agenda")));
+        const raw = await db.hget(SETTINGS_KEY, "agenda"), before = cleanAgenda(parse(raw));
         await db.hset(SETTINGS_KEY, { agenda: JSON.stringify(ag) });
-        await logChange(req, describeAgenda(before, ag));
+        await logChange(req, withUndo(describeAgenda(before, ag), [fieldOp(SETTINGS_KEY, "agenda", raw, ag)]));
         return send(res, 200, { agenda: ag });
       }
       const m = cleanMarathon(body.marathon);
       if (!m) return send(res, 400, { error: "Configuração inválida." });
-      const before = cleanMarathon(parse(await db.hget(SETTINGS_KEY, "marathon")));
+      const raw = await db.hget(SETTINGS_KEY, "marathon"), before = cleanMarathon(parse(raw));
       await db.hset(SETTINGS_KEY, { marathon: JSON.stringify(m) });
-      await logChange(req, describeMarathon(before, m));
+      await logChange(req, withUndo(describeMarathon(before, m), [fieldOp(SETTINGS_KEY, "marathon", raw, m)]));
       return send(res, 200, { marathon: m });
     }
     return send(res, 405, { error: "Método não permitido." });

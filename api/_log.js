@@ -1,10 +1,15 @@
 // Change log ("Modificações"): every write to the site is written down with the time, who did it (the name
 // typed in the browser, if any), what part of the site it touched and what changed, in plain Portuguese.
 // The describe* functions are pure (tested in tests/log.test.mjs); logChange stores one entry.
+import { randomBytes } from "node:crypto";
 import { redis } from "./_lib.js";
 
 export const LOG_KEY = "mujin:log"; // list, newest first
 export const LOG_MAX = 1000;        // the oldest entries go away after this
+// Undo: a change can carry what it did, as "ops" ({ key, field, before, after }: one field of a hash, as objects,
+// null = absent; or { key, hash: true, before, after }: a whole hash, e.g. a poll's votes). They are kept apart
+// (they can be large, e.g. the agenda) for UNDO_DAYS, under UNDO_PREFIX + the entry's id.
+export const UNDO_PREFIX = "mujin:undo:", UNDO_DAYS = 30;
 
 const fmt = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "—");
 const epLabel = (e) => (e ? (e.num != null ? "Ep. " + e.num : "Episódio especial") + (e.guest ? " · " + e.guest : "") : "Episódio");
@@ -112,9 +117,44 @@ const clip = (s, n) => String(s || "").slice(0, n);
 export async function logChange(req, e) {
   if (!e) return;
   try {
-    const entry = { at: new Date().toISOString(), who: (() => { try { return decodeURIComponent(who(req)); } catch { return who(req); } })(), area: e.area, action: e.action, title: clip(e.title, 120), details: (e.details || []).slice(0, 25).map((x) => clip(x, 200)) };
+    const entry = { id: randomBytes(6).toString("hex"), at: new Date().toISOString(), who: (() => { try { return decodeURIComponent(who(req)); } catch { return who(req); } })(), area: e.area, action: e.action, title: clip(e.title, 120), details: (e.details || []).slice(0, 25).map((x) => clip(x, 200)) };
     const db = redis();
+    const ops = (e.undo || []).filter(Boolean);
+    if (ops.length) {
+      await db.set(UNDO_PREFIX + entry.id, JSON.stringify({ area: entry.area, title: entry.title, at: entry.at, ops }), { ex: UNDO_DAYS * 86400 });
+      entry.undo = true;
+    }
     await db.lpush(LOG_KEY, JSON.stringify(entry));
     await db.ltrim(LOG_KEY, 0, LOG_MAX - 1);
   } catch (err) { console.error("log", err && err.message); }
+}
+
+// ---------------------------------------------------------------- undo
+const asObj = (v) => { if (v == null) return null; if (typeof v !== "string") return v; try { return JSON.parse(v); } catch { return v; } };
+const same = (a, b) => JSON.stringify(asObj(a)) === JSON.stringify(asObj(b));
+// one field written by a route: what was there and what is there now
+// a described change (or null: nothing to write) with what undoes it
+export const withUndo = (d, ops) => (d ? { ...d, undo: ops } : d);
+export const fieldOp = (key, field, before, after) => ({ key, field, before: asObj(before), after: asObj(after) });
+// Put things back as they were before change `id`. Refused (409) when something it touched changed again
+// afterwards: undoing then would also throw away the newer change. Writes its own entry, which can be undone too.
+export async function undoChange(req, id) {
+  if (!/^[0-9a-f]{12}$/.test(String(id || ""))) return { status: 400, error: "Modificação inválida." };
+  const db = redis();
+  const snap = asObj(await db.get(UNDO_PREFIX + id));
+  if (!snap || !Array.isArray(snap.ops)) return { status: 410, error: `Não dá mais para desfazer esta modificação (ela fica disponível por ${UNDO_DAYS} dias e só uma vez).` };
+  for (const op of snap.ops) {
+    if (op.hash) continue; // whole hashes (votes) keep changing on their own: not a conflict
+    if (!same(await db.hget(op.key, op.field), op.after)) return { status: 409, error: "Isso foi alterado de novo depois desta modificação. Desfaça primeiro as modificações mais recentes dele." };
+  }
+  for (const op of snap.ops) {
+    if (op.hash) { await db.del(op.key); if (op.before && Object.keys(op.before).length) await db.hset(op.key, op.before); }
+    else if (op.before == null) await db.hdel(op.key, op.field);
+    else await db.hset(op.key, { [op.field]: JSON.stringify(op.before) });
+  }
+  await db.del(UNDO_PREFIX + id);
+  const when = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(snap.at));
+  await logChange(req, { area: snap.area, action: "desfeito", title: snap.title, details: ["Voltou como estava antes da modificação de " + when],
+    undo: snap.ops.map((op) => ({ ...op, before: op.after, after: op.before })) });
+  return { status: 200, area: snap.area };
 }

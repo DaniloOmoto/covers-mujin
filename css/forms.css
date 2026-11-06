@@ -247,3 +247,6 @@ body.can-edit .ro-only { display: none !important; }
 .log-scroll .log-day { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 8px 0 6px; margin: 0; }
 .log-scroll > .hint { margin: 10px 0 2px; }
 .log-scroll .log-more { margin-top: 10px; }
+.log-undo { font: inherit; font-size: 12px; font-weight: 600; color: var(--accent); background: none; border: 1px solid transparent; border-radius: 6px; padding: 0 6px; margin-left: auto; cursor: pointer; }
+.log-undo:hover { border-color: var(--accent); background: var(--accent-soft); }
+.log-undo-ask { display: inline-flex; gap: 4px; margin-left: auto; }

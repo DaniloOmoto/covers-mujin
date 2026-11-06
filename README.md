@@ -356,6 +356,8 @@ Na aba **Planilha** (com a senha), o quadro **Modificações** lista tudo o que 
 - **Grupos:** criado, editado (integrantes, outros nomes, estreia, geração) ou excluído; grupos sugeridos carregados.
 - **Backups:** feito agora ou restaurado.
 
+**Desfazer:** cada modificação de episódio, grupo, agenda/Reacts, guia de maratona, enquete ou card tem o botão **↶ Desfazer** (pede confirmação) durante **30 dias**. Ele volta aquilo exatamente como estava antes, inclusive uma exclusão (uma enquete excluída volta com os votos). Para não apagar trabalho mais novo, o desfazer é recusado se aquilo foi alterado de novo depois: aí é preciso desfazer antes as modificações mais recentes. Cada modificação só pode ser desfeita uma vez, e o próprio desfazer aparece na lista ("desfeito") com o botão para refazer. Importações de planilha e backups não têm desfazer (backups têm o próprio Restaurar). O "antes" fica guardado à parte no Redis (`mujin:undo:<id>`, expira em 30 dias); código em `api/_log.js` (`undoChange`), rota `POST /api/log?undo=<id>`, testes em `tests/undo.test.mjs`.
+
 Cada pessoa pode escrever **Seu nome** no quadro: ele fica salvo naquele navegador e aparece como "por Fulano" nas modificações que ela fizer. Dá para filtrar por área e buscar. Ficam as **1.000 modificações mais recentes** (lista `mujin:log` no Redis). Só quem tem a senha vê. Código: `api/_log.js` (o que mudou, com testes em `tests/log.test.mjs`), `api/log.js` e `js/changelog.js`.
 
 ## Enquetes
