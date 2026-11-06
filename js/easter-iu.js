@@ -15,7 +15,8 @@
 //  • type "wlgt", "wlgyt" or "tangerines" (When Life Gives You Tangerines, 폭싹 속았수다, 2025, set on Jeju) -> it rains tangerines
 //  • hold the mouse on her photo -> days left until her birthday
 //  • the search understands 아이유, 이지은, Lee Ji-eun and dlwlrma as IU, and those names (not "iu") add a hidden result:
-//    every IU song sung on the show, by whom and in which episode
+//    the "Arquivo da IU" (her numbers on the show, every IU song sung and by whom, the polls with her, her dramas in the
+//    Reacts, and a 5-question "Quiz da IU": some questions come from the show's data) with a card to share as an image. In lilac mode it also opens from "Arquivo da IU" beside the badge
 //  • in lilac mode, IU's songs get a 💜 beside the title (css)
 //  • a message in the browser console
 const IU_ALIASES = ["아이유", "이지은", "lee ji eun", "lee jieun", "dlwlrma", "이지금", "uaena", "유애나"];
@@ -112,8 +113,10 @@ function iuMode(on) {
   if (on && !b) {
     b = document.createElement("button"); b.type = "button"; b.className = "iu-mode"; b.textContent = "💜 Modo UAENA";
     b.title = "Clique para desligar"; b.addEventListener("click", () => iuMode(false));
-    const crumbs = $(".crumbs"); if (crumbs) crumbs.insertBefore(b, $("#gs-open"));
-  } else if (!on && b) b.remove();
+    const a = document.createElement("button"); a.type = "button"; a.className = "iu-mode iu-arch-open"; a.textContent = "Arquivo da IU";
+    a.title = "Tudo da IU no site"; a.addEventListener("click", () => iuOpenAll());
+    const crumbs = $(".crumbs"); if (crumbs) { crumbs.insertBefore(b, $("#gs-open")); crumbs.insertBefore(a, $("#gs-open")); }
+  } else if (!on && b) { b.remove(); const a = document.querySelector(".iu-arch-open"); if (a) a.remove(); }
   return on;
 }
 
@@ -243,7 +246,7 @@ function iuSecretItem(q) {
   const rows = iuSongs();
   if (!rows.length) return null;
   const guests = new Set(rows.flatMap((r) => r.uses.map((u) => u.ep.guest)));
-  return { kind: "secret", label: "💜 Tudo da IU no Mujin", sub: `${plural(rows.length, "música", "músicas")} · ${plural(guests.size, "convidado", "convidados")}`, open: iuOpenAll };
+  return { kind: "secret", label: "💜 Arquivo da IU", sub: `${plural(rows.length, "música", "músicas")} · ${plural(guests.size, "convidado", "convidados")}`, open: iuOpenAll };
 }
 function iuSongs() {
   const m = new Map();
@@ -256,20 +259,164 @@ function iuSongs() {
   }
   return [...m.values()].sort((a, b) => b.uses.length - a.uses.length || byName(a.song, b.song));
 }
-function iuOpenAll() {
+// her dramas and films, to find them in the Reacts (names as they may be typed there)
+const IU_WORKS = ["hotel del luna", "호텔 델루나", "my mister", "나의 아저씨", "when life gives you tangerines", "폭싹 속았수다",
+  "moon lovers", "scarlet heart ryeo", "달의 연인", "dream high", "드림하이", "persona", "페르소나", "broker", "브로커",
+  "the producers", "프로듀사", "you are the best", "bel ami", "pretty man", "the miracle"];
+// everything the archive and its card show
+function iuStats() {
   const rows = iuSongs();
+  const uses = rows.flatMap((r) => r.uses.map((u) => ({ ep: u.ep, song: r.song, artist: r.artist, feat: r.feat })));
+  const guests = new Map();
+  for (const u of uses) { const g = u.ep.guest || "Sem convidado"; guests.set(g, (guests.get(g) || 0) + 1); }
+  const order = uses.slice().sort((x, y) => (x.ep.seq || 0) - (y.ep.seq || 0));
+  const arts = aggregateArtists(), me = arts.find((x) => x.key === "iu"), n = me ? me.main + me.feat : 0;
+  const allPerf = allEpisodes().reduce((t, ep) => t + performances(ep).length, 0);
+  const works = IU_WORKS.map((w) => normText(w));
+  const reacts = ((state.agenda && state.agenda.contents) || []).filter((c) => { const t = normText(c.name || ""); return works.some((w) => t.includes(w)); });
+  return {
+    rows, total: uses.length, songs: rows.length, eps: new Set(uses.map((u) => u.ep.id)).size, share: allPerf ? uses.length / allPerf : 0,
+    guests: [...guests].sort((x, y) => y[1] - x[1] || byName(x[0], y[0])), first: order[0], last: order[order.length - 1],
+    rank: me ? 1 + arts.filter((x) => x.main + x.feat > n).length : null, artists: arts.length, reacts, polls: iuPollsCache,
+  };
+}
+// polls with IU among the options (loaded once, when the archive opens)
+let iuPollsCache = null;
+const IU_IN = /(^|[^a-z])iu([^a-z]|$)|아이유/i;
+async function iuLoadPolls() {
+  if (iuPollsCache) return iuPollsCache;
+  try {
+    const j = await (await fetch("/api/polls", { cache: "no-store" })).json();
+    iuPollsCache = (j.polls || []).map((p) => {
+      const o = p.options.find((x) => IU_IN.test(x.text)); if (!o) return null;
+      const counts = p.total != null, max = counts ? Math.max(...p.options.map((x) => x.votes)) : 0;
+      return { id: p.id, question: p.question, option: o.text, open: p.open, counts, pct: counts && p.total ? Math.round((o.votes / p.total) * 100) : null, top: counts && o.votes > 0 && o.votes === max };
+    }).filter(Boolean);
+  } catch (e) { iuPollsCache = []; }
+  return iuPollsCache;
+}
+const iuWhen = (u) => u ? `${u.song}, por ${u.ep.guest || "sem convidado"} (${epLabel(u.ep)})` : "";
+
+function iuOpenAll() {
+  iuCloseAll(); iuQuiz = null;
+  const S = iuStats();
   const m = document.createElement("div"); m.id = "iu-all"; m.className = "sc-back";
+  const pct = (x) => (x * 100).toFixed(x < 0.1 ? 1 : 0).replace(".", ",") + "%";
   m.innerHTML = `<div class="sc-box iu-all-box" role="dialog" aria-modal="true" aria-labelledby="iu-all-title">
-    <div class="a-card-head"><h2 id="iu-all-title">💜 Tudo da IU no Mujin</h2><button class="icon-btn a-card-x" type="button" data-iu-all="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
-    <ul class="iu-all-list">${rows.map((r) => `<li><div><b>${spotifyLink(r.song, r.artist)}</b>${r.feat ? ` <small>feat. na música de ${esc(r.artist)}</small>` : ""}<span class="iu-all-n">${r.uses.length}×</span></div>
+    <div class="a-card-head"><h2 id="iu-all-title">💜 Arquivo da IU</h2><button class="icon-btn a-card-x" type="button" data-iu-all="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
+    ${S.total ? `<div class="iu-arch-nums">
+      <div><b>${S.total}</b><small>${S.total === 1 ? "cover" : "covers"}</small></div>
+      <div><b>${S.songs}</b><small>${S.songs === 1 ? "música" : "músicas"}</small></div>
+      <div><b>${S.guests.length}</b><small>${S.guests.length === 1 ? "convidado" : "convidados"}</small></div>
+      <div><b>${S.rank ? "#" + S.rank : "—"}</b><small>no ranking</small></div></div>
+    <p class="iu-arch-line">${pct(S.share)} de todos os covers do programa, em ${plural(S.eps, "episódio", "episódios")}.<br>
+      Primeira vez: ${esc(iuWhen(S.first))}.${S.last && S.last !== S.first ? `<br>Mais recente: ${esc(iuWhen(S.last))}.` : ""}</p>` : `<p class="hint">Nenhuma música da IU foi cantada no programa ainda.</p>`}
+    <div class="iu-arch-acts">
+      <button class="btn sm primary" type="button" data-iu-all="card"${S.total ? "" : " disabled"}>💜 Gerar card</button>
+      <a class="btn sm" href="#artista/IU" data-iu-all="go">Página da IU</a></div>
+    ${S.guests.length ? `<h3 class="iu-arch-h">${S.guests[0][1] > 1 ? "Quem mais cantou IU" : "Quem cantou IU"}</h3><p class="iu-arch-guests">${S.guests.slice(0, 12).map(([g, c]) => `<a href="#convidado/${esc(encodeURIComponent(g))}" data-iu-all="go">${esc(g)} <small>${c}×</small></a>`).join("")}</p>` : ""}
+    <div class="iu-quiz" data-iu-quiz>${iuQuizHtml()}</div>
+    <div data-iu-polls>${iuPollsHtml(S.polls)}</div>
+    ${S.reacts.length ? `<h3 class="iu-arch-h">Nos Reacts do Incentive</h3><p class="iu-arch-guests">${S.reacts.map((c) => `<a href="#agenda" data-iu-all="go">${esc(c.name)} <small>${esc(c.status === "done" ? "visto" : c.status === "watching" ? "vendo" : "na lista")}</small></a>`).join("")}</p>` : ""}
+    ${S.rows.length ? `<h3 class="iu-arch-h">Todas as músicas</h3>` : ""}
+    <ul class="iu-all-list">${S.rows.map((r) => `<li><div><b>${spotifyLink(r.song, r.artist)}</b>${r.feat ? ` <small>feat. na música de ${esc(r.artist)}</small>` : ""}<span class="iu-all-n">${r.uses.length}×</span></div>
       <p>${r.uses.map((u) => `<a href="#episodio/${esc(encodeURIComponent(u.ep.id))}" data-iu-all="go">${esc(u.ep.guest || "Sem convidado")} <small>${esc(epLabel(u.ep))}</small></a>`).join("")}</p></li>`).join("")}</ul>
   </div>`;
   document.body.appendChild(m); document.documentElement.classList.add("sc-open");
   m.querySelector('[data-iu-all="close"]').focus();
+  if (!iuPollsCache) iuLoadPolls().then((ps) => { const box = m.querySelector("[data-iu-polls]"); if (box && document.body.contains(m)) box.innerHTML = iuPollsHtml(ps); });
+}
+function iuPollsHtml(ps) {
+  if (!ps || !ps.length) return "";
+  return `<h3 class="iu-arch-h">Nas enquetes</h3><ul class="iu-arch-polls">${ps.map((p) => `<li><a href="#enquete/${esc(encodeURIComponent(p.id))}" data-iu-all="go">${esc(p.question)}</a>
+    <small>${esc(p.option)}${p.pct != null ? ` · ${p.pct}%` : ""}${p.top ? (p.open ? " · liderando" : " · venceu 🏆") : ""}${p.open ? "" : p.top ? "" : " · encerrada"}</small></li>`).join("")}</ul>`;
+}
+// ---------------------------------------------------------------- Quiz da IU (5 questions, some from the show's data)
+const IU_QUIZ_FIXED = [
+  ["Qual é o nome do fandom da IU?", "UAENA (유애나)", ["Blink", "Once", "Dear"]],
+  ["Em que ano a IU estreou?", "2008", ["2005", "2010", "2012"]],
+  ["Qual música tem o famoso \"3단 고음\" (as três notas altas)?", "Good Day (좋은 날)", ["Palette", "Blueming", "Celebrity"]],
+  ["Qual drama com a IU se passa em Jeju?", "When Life Gives You Tangerines", ["Hotel del Luna", "My Mister", "Moon Lovers"]],
+  ["Em qual drama a IU comanda um hotel para fantasmas?", "Hotel del Luna", ["Dream High", "Persona", "My Mister"]],
+  ["O que é \"dlwlrma\"?", "O nome dela (이지금) digitado num teclado em inglês", ["O nome de um álbum", "O nome da gravadora", "Uma música de 2019"]],
+  ["Em que dia é o aniversário da IU?", "16 de maio", ["18 de setembro", "24 de dezembro", "1º de março"]],
+  ["Qual cor representa a IU e o fandom?", "Lilás (roxo)", ["Verde-limão", "Laranja", "Azul-celeste"]],
+];
+const iuShuffle = (a) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+function iuQuizMake() {
+  const S = iuStats(), qs = [];
+  // from the show: only when there is enough to ask (and a clear answer)
+  if (S.rows.length >= 4 && S.rows[0].uses.length > S.rows[1].uses.length)
+    qs.push(["Qual música da IU foi a mais cantada no Lee Mujin Service?", S.rows[0].song, iuShuffle(S.rows.slice(1).map((r) => r.song)).slice(0, 3)]);
+  if (S.guests.length >= 4 && S.guests[0][1] > S.guests[1][1])
+    qs.push(["Quem mais cantou músicas da IU no programa?", S.guests[0][0], iuShuffle(S.guests.slice(1).map((g) => g[0])).slice(0, 3)]);
+  if (S.first && S.guests.length >= 4) {
+    const other = iuShuffle(S.guests.map((g) => g[0]).filter((g) => g !== (S.first.ep.guest || "Sem convidado"))).slice(0, 3);
+    if (other.length === 3) qs.push(["Quem foi o primeiro convidado a cantar IU no programa?", S.first.ep.guest || "Sem convidado", other]);
+  }
+  if (S.songs >= 3) { const n = S.songs, w = iuShuffle([...new Set([n - 2, n + 1, n + 3, n - 1, n + 2].filter((x) => x > 0 && x !== n))]).slice(0, 3); qs.push([`Quantas músicas diferentes da IU já foram cantadas no programa?`, String(n), w.map(String)]); }
+  const picked = iuShuffle(qs).slice(0, 2).concat(iuShuffle(IU_QUIZ_FIXED)).slice(0, 5);
+  return iuShuffle(picked).map(([q, a, w]) => ({ q, a, opts: iuShuffle([a, ...w]) }));
+}
+let iuQuiz = null; // { qs, i, score, picked }
+const iuQuizBest = () => Number(lsGet("mujin_iu_quiz", "0")) || 0;
+function iuQuizHtml() {
+  const Q = iuQuiz, best = iuQuizBest();
+  if (!Q) return `<h3 class="iu-arch-h">Quiz da IU</h3><p class="iu-quiz-intro">5 perguntas sobre a IU e sobre ela no programa.${best ? ` Seu recorde: <b>${best}/5</b>.` : ""}</p><button class="btn sm" type="button" data-iu-all="quiz">Fazer o quiz</button>`;
+  if (Q.i >= Q.qs.length) {
+    const msg = Q.score === 5 ? "UAENA de verdade! 💜" : Q.score >= 3 ? "Muito bem!" : "Dá para melhorar: tente de novo.";
+    return `<h3 class="iu-arch-h">Quiz da IU</h3><p class="iu-quiz-end"><b>${Q.score}/5</b> ${esc(msg)}${best ? ` <small>Recorde: ${best}/5</small>` : ""}</p><button class="btn sm" type="button" data-iu-all="quiz">Jogar de novo</button>`;
+  }
+  const q = Q.qs[Q.i], done = Q.picked != null;
+  return `<h3 class="iu-arch-h">Quiz da IU · ${Q.i + 1} de ${Q.qs.length}</h3><p class="iu-quiz-q">${esc(q.q)}</p>
+    <div class="iu-quiz-opts">${q.opts.map((o) => `<button type="button" class="iu-quiz-opt${done ? (o === q.a ? " right" : o === Q.picked ? " wrong" : "") : ""}" data-iu-all="qa" data-v="${esc(o)}"${done ? " disabled" : ""}>${esc(o)}</button>`).join("")}</div>
+    ${done ? `<button class="btn sm primary" type="button" data-iu-all="qnext">${Q.i + 1 < Q.qs.length ? "Próxima" : "Ver resultado"}</button>` : ""}`;
+}
+function iuQuizRender() { const b = document.querySelector("#iu-all [data-iu-quiz]"); if (b) b.innerHTML = iuQuizHtml(); }
+function iuQuizAct(act, v) {
+  if (act === "quiz") iuQuiz = { qs: iuQuizMake(), i: 0, score: 0, picked: null };
+  else if (act === "qa" && iuQuiz && iuQuiz.picked == null) { iuQuiz.picked = v; if (v === iuQuiz.qs[iuQuiz.i].a) iuQuiz.score++; }
+  else if (act === "qnext" && iuQuiz) {
+    iuQuiz.i++; iuQuiz.picked = null;
+    if (iuQuiz.i >= iuQuiz.qs.length) {
+      if (iuQuiz.score > iuQuizBest()) lsSet("mujin_iu_quiz", String(iuQuiz.score));
+      if (iuQuiz.score === 5) iuFloat(["💜", "🤍", "💜", "✨"], window.innerWidth / 2, window.innerHeight * 0.6, 18);
+    }
+  }
+  iuQuizRender();
+  const f = document.querySelector("#iu-all [data-iu-quiz] button:not(:disabled)"); if (f && act !== "qa") f.focus();
+}
+// the archive as an image, lilac on dark like the other share images (drawn by agShot, agenda-export.js)
+function iuCardParts() {
+  const S = iuStats(), today = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short" }).format(new Date());
+  const polls = (S.polls || []).filter((p) => p.counts), wins = polls.filter((p) => p.top).length;
+  const html = `<div class="agh-shot-head"><div><p>Central do Tohr · Arquivo da IU</p><h1>IU no Lee Mujin Service</h1><p class="agh-shot-sub">💜 아이유 · desde ${esc(S.first ? epLabel(S.first.ep) : "—")}</p></div><span class="iu-shot-mono">아이유</span></div>
+    <div class="iu-shot-nums"><div><b>${S.total}</b><small>covers</small></div><div><b>${S.songs}</b><small>músicas</small></div><div><b>${S.guests.length}</b><small>convidados</small></div><div><b>${S.rank ? "#" + S.rank : "—"}</b><small>no ranking</small></div></div>
+    <div class="iu-shot-cols">
+      <div><h3>${S.rows[0] && S.rows[0].uses.length > 1 ? "Mais cantadas" : "Músicas"}</h3><ol>${S.rows.slice(0, 5).map((r) => `<li><span>${esc(r.song)}</span><b>${r.uses.length}×</b></li>`).join("")}</ol></div>
+      <div><h3>${S.guests[0] && S.guests[0][1] > 1 ? "Quem mais cantou" : "Quem cantou"}</h3><ol>${S.guests.slice(0, 5).map(([g, c]) => `<li><span>${esc(g)}</span><b>${c}×</b></li>`).join("")}</ol></div>
+    </div>
+    <p class="iu-shot-line">Primeira vez: ${esc(iuWhen(S.first))}${S.last && S.last !== S.first ? `<br>Mais recente: ${esc(iuWhen(S.last))}` : ""}${polls.length ? `<br>Nas enquetes: ${plural(polls.length, "enquete", "enquetes")}${wins ? `, na frente em ${wins}` : ""}` : ""}${S.reacts.length ? `<br>Nos Reacts: ${esc(S.reacts.map((c) => c.name).join(", "))}` : ""}${iuQuizBest() ? `<br>Meu recorde no Quiz da IU: ${iuQuizBest()}/5` : ""}</p>
+    <p class="agh-shot-foot"><span>${esc(today)}</span><span>central-do-tohr.vercel.app</span></p>`;
+  return { html, name: "Arquivo da IU.png", caption: `💜 A IU no Lee Mujin Service: ${plural(S.total, "cover", "covers")}, ${plural(S.songs, "música", "músicas")} e ${plural(S.guests.length, "convidado", "convidados")}`, url: location.origin + "/#artista/IU" };
+}
+async function iuShareCard(btn) {
+  await iuLoadPolls();
+  const parts = iuCardParts(), make = () => agShot("agh-shot iu-shot", parts.html, parts.name, "#17121f");
+  if (!isTouch()) { iuCloseAll(); agImgOpen(null, btn, { make, title: "Card da IU", alt: "Arquivo da IU no Lee Mujin Service", caption: parts.caption, url: parts.url }); return; }
+  btn.disabled = true; toast("Gerando a imagem…");
+  try {
+    const img = await make();
+    if (agCanShareFile(img.file)) { try { await navigator.share({ files: [img.file], text: parts.caption + "\n" + parts.url }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    agDownload(img); toast("Imagem salva.");
+  } catch (e) { toast("Não foi possível gerar a imagem agora. Tente de novo."); }
+  finally { btn.disabled = false; }
 }
 function iuCloseAll() { const m = $("#iu-all"); if (m) { m.remove(); document.documentElement.classList.remove("sc-open"); } }
 document.addEventListener("click", (ev) => {
   const m = $("#iu-all"); if (!m) return;
+  const card = ev.target.closest && ev.target.closest('[data-iu-all="card"]'); if (card) { iuShareCard(card); return; }
+  const qz = ev.target.closest && ev.target.closest('[data-iu-all="quiz"], [data-iu-all="qa"], [data-iu-all="qnext"]'); if (qz) { iuQuizAct(qz.dataset.iuAll, qz.dataset.v); return; }
   if (ev.target === m || (ev.target.closest && ev.target.closest('[data-iu-all="close"], [data-iu-all="go"]'))) iuCloseAll();
 });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#iu-all")) { ev.stopPropagation(); iuCloseAll(); } }, true);

@@ -144,6 +144,7 @@ function setAuth(pw) {
   try { if (pw) localStorage.setItem("mujin_pw", pw); else localStorage.removeItem("mujin_pw"); } catch (e) {}
   renderAuth(); render();
   if (typeof renderPolls === "function") renderPolls();
+  if (pw && typeof favSync === "function") favSync(); // the editor mode's favorites live on the server
   try { if (window.Sentry) window.Sentry.setUser({ id: state.canEdit ? "editor" : "viewer" }); } catch (e) {}
   if (pw && !$("#v-planilha").hidden) loadBackups();
 }

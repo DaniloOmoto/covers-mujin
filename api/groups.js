@@ -4,7 +4,7 @@
 // POST   /api/groups  { groups, replace }  -> bulk (suggested list)   (password)
 import { redis, send, checkAuth, readBody, cleanGroup, validId, GROUP_KEY, requireDb } from "./_lib.js";
 import { captureError } from "./_sentry.js";
-import { logChange, describeGroup } from "./_log.js";
+import { logChange, describeGroup, withUndo, fieldOp } from "./_log.js";
 
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
 
@@ -25,14 +25,14 @@ export default async function handler(req, res) {
       if (!g) return send(res, 400, { error: "Grupo inválido." });
       const before = parse(await db.hget(GROUP_KEY, g.id));
       await db.hset(GROUP_KEY, { [g.id]: JSON.stringify(g) });
-      await logChange(req, describeGroup(before, g));
+      await logChange(req, withUndo(describeGroup(before, g), [fieldOp(GROUP_KEY, g.id, before, g)]));
       return send(res, 200, { group: g });
     }
     if (req.method === "DELETE") {
       if (!validId(id)) return send(res, 400, { error: "Grupo inválido." });
       const before = parse(await db.hget(GROUP_KEY, id));
       await db.hdel(GROUP_KEY, id);
-      if (before) await logChange(req, describeGroup(before, null));
+      if (before) await logChange(req, withUndo(describeGroup(before, null), [fieldOp(GROUP_KEY, id, before, null)]));
       return send(res, 200, { ok: true });
     }
     if (req.method === "POST") {

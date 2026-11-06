@@ -212,6 +212,7 @@ routeFromLocation();
 renderAuth();
 render();
 loadEpisodes();
+favSync(); // opened already in the editor mode: bring its favorites
 loadGroups();
 loadAgenda();
 checkLive();

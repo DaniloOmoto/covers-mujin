@@ -278,7 +278,7 @@ Há easter eggs sobre a IU escondidos no site (código em `js/easter-iu.js`):
 - **mymister** ou **my mister** (나의 아저씨, 2018, uma história de inverno): a tela escurece e cai uma neve lenta por alguns segundos.
 - **wlgt**, **wlgyt** ou **tangerines** (When Life Gives You Tangerines / 폭싹 속았수다, 2025, que se passa em Jeju): chove tangerina.
 - **Segurar o mouse na foto dela**: quantos dias faltam para o aniversário.
-- Buscar **uaena**, **아이유**, **이지은** ou **dlwlrma** (não "iu") mostra um resultado a mais, **💜 Tudo da IU no Mujin**: todas as músicas dela cantadas no programa, por quem e em que episódio.
+- Buscar **uaena**, **아이유**, **이지은** ou **dlwlrma** (não "iu") mostra um resultado a mais, **💜 Arquivo da IU**. No modo UAENA ele também abre pelo botão **Arquivo da IU**, ao lado do selo. O arquivo mostra os números dela no programa (covers, músicas, convidados, posição no ranking, a primeira e a mais recente vez), quem cantou, as enquetes com a IU entre as opções, os dramas dela nos Reacts e todas as músicas com episódio. Tem também o **Quiz da IU**, com 5 perguntas sorteadas: parte delas vem dos dados do programa e algumas dão pistas dos outros segredos. O recorde fica no navegador, e acertar as 5 solta corações. O botão **💜 Gerar card** faz uma imagem lilás para compartilhar (mesma janela das outras imagens).
 - No modo lilás, as músicas da IU no ranking ganham um 💜 ao lado do título.
 - Nenhum segredo mostra aviso na tela: o próprio efeito é a resposta.
 - Uma mensagem no console do navegador dá a primeira dica.
@@ -295,7 +295,9 @@ O botão **Buscar** no topo (ou **Ctrl+K**, **⌘K** no Mac, ou a tecla **/**) a
 
 ## Episódios favoritos
 
-Cada episódio tem uma **estrela** no canto: toque para favoritar. O botão **Favoritos**, ao lado da busca na aba Episódios, mostra só os favoritos (com a quantidade) e combina com a busca e a ordenação. Os favoritos ficam salvos **só neste navegador** (não precisam de senha e cada pessoa tem os seus).
+Cada episódio tem uma **estrela** no canto: toque para favoritar. O botão **Favoritos**, ao lado da busca na aba Episódios, mostra só os favoritos (com a quantidade) e combina com a busca e a ordenação. Para quem visita, os favoritos ficam salvos **só neste navegador** (não precisam de senha e cada pessoa tem os seus).
+
+**No modo editor** (com a senha), os favoritos ficam salvos **no servidor** (`mujin:settings`, campo `favs`, pela rota `/api/settings`): aparecem em qualquer aparelho ou navegador em que se entre com a senha, e marcar ou desmarcar num aparelho vale para os outros. Ao entrar com a senha num navegador que já tinha estrelas, elas são juntadas às do servidor. O navegador guarda uma cópia, que continua lá depois de sair. Estrelas não aparecem em Modificações.
 
 ## Puxar o episódio do YouTube
 
@@ -353,6 +355,8 @@ Na aba **Planilha** (com a senha), o quadro **Modificações** lista tudo o que 
 - **Agenda e Reacts:** andamento ("Naruto: Ep. 18 → Ep. 19"), mudanças de status, conteúdos novos ou removidos, dias da semana alterados, links.
 - **Grupos:** criado, editado (integrantes, outros nomes, estreia, geração) ou excluído; grupos sugeridos carregados.
 - **Backups:** feito agora ou restaurado.
+
+**Desfazer:** cada modificação de episódio, grupo, agenda/Reacts, guia de maratona, enquete ou card tem o botão **↶ Desfazer** (pede confirmação) durante **30 dias**. Ele volta aquilo exatamente como estava antes, inclusive uma exclusão (uma enquete excluída volta com os votos). Para não apagar trabalho mais novo, o desfazer é recusado se aquilo foi alterado de novo depois: aí é preciso desfazer antes as modificações mais recentes. Cada modificação só pode ser desfeita uma vez, e o próprio desfazer aparece na lista ("desfeito") com o botão para refazer. Importações de planilha e backups não têm desfazer (backups têm o próprio Restaurar). O "antes" fica guardado à parte no Redis (`mujin:undo:<id>`, expira em 30 dias); código em `api/_log.js` (`undoChange`), rota `POST /api/log?undo=<id>`, testes em `tests/undo.test.mjs`.
 
 Cada pessoa pode escrever **Seu nome** no quadro: ele fica salvo naquele navegador e aparece como "por Fulano" nas modificações que ela fizer. Dá para filtrar por área e buscar. Ficam as **1.000 modificações mais recentes** (lista `mujin:log` no Redis). Só quem tem a senha vê. Código: `api/_log.js` (o que mudou, com testes em `tests/log.test.mjs`), `api/log.js` e `js/changelog.js`.
 
