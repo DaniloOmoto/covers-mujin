@@ -295,7 +295,9 @@ O botão **Buscar** no topo (ou **Ctrl+K**, **⌘K** no Mac, ou a tecla **/**) a
 
 ## Episódios favoritos
 
-Cada episódio tem uma **estrela** no canto: toque para favoritar. O botão **Favoritos**, ao lado da busca na aba Episódios, mostra só os favoritos (com a quantidade) e combina com a busca e a ordenação. Os favoritos ficam salvos **só neste navegador** (não precisam de senha e cada pessoa tem os seus).
+Cada episódio tem uma **estrela** no canto: toque para favoritar. O botão **Favoritos**, ao lado da busca na aba Episódios, mostra só os favoritos (com a quantidade) e combina com a busca e a ordenação. Para quem visita, os favoritos ficam salvos **só neste navegador** (não precisam de senha e cada pessoa tem os seus).
+
+**No modo editor** (com a senha), os favoritos ficam salvos **no servidor** (`mujin:settings`, campo `favs`, pela rota `/api/settings`): aparecem em qualquer aparelho ou navegador em que se entre com a senha, e marcar ou desmarcar num aparelho vale para os outros. Ao entrar com a senha num navegador que já tinha estrelas, elas são juntadas às do servidor. O navegador guarda uma cópia, que continua lá depois de sair. Estrelas não aparecem em Modificações.
 
 ## Puxar o episódio do YouTube
 

@@ -2,10 +2,22 @@
 // GET /api/settings?live=1             -> { live: true | false | null }   is tohr streaming on Twitch right now (cached 60 s)
 // PUT /api/settings  { marathon }      -> saves the marathon guide settings                      (password)
 // PUT /api/settings  { agenda }        -> saves the live calendar (week, links, contents)        (password)
+// GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
+// PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
 import { redis, send, checkAuth, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda } from "./_lib.js";
 import { logChange, describeAgenda, describeMarathon } from "./_log.js";
 import { captureError } from "./_sentry.js";
 
+// favorite episodes of the editor mode: kept out of the browser so they follow the password to any device.
+// Changes come as add/remove lists (not the whole list), so two devices saving at once don't undo each other.
+const FAV_ID = /^[\w-]{1,80}$/, FAV_MAX = 2000;
+export function applyFavs(cur, change) {
+  const set = new Set((Array.isArray(cur) ? cur : []).filter((x) => typeof x === "string" && FAV_ID.test(x)));
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && FAV_ID.test(x)).slice(0, FAV_MAX) : []);
+  for (const id of list(change && change.add)) set.add(id);
+  for (const id of list(change && change.remove)) set.delete(id);
+  return [...set].slice(-FAV_MAX);
+}
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
 
 // Live or not, without an API key: Twitch's own preview image exists only while the channel is live
@@ -35,6 +47,10 @@ export default async function handler(req, res) {
       if (live !== null) await db.set(LIVE_KEY, JSON.stringify({ live }), { ex: 60 }).catch(() => {});
       return send(res, 200, { live }, live === null ? { "Cache-Control": "no-store" } : LIVE_CACHE);
     }
+    if (req.method === "GET" && (req.query ? req.query.favs : new URL(req.url, "http://x").searchParams.get("favs"))) {
+      if (!checkAuth(req, res)) return;
+      return send(res, 200, { favs: applyFavs(parse(await db.hget(SETTINGS_KEY, "favs")), null) }, { "Cache-Control": "no-store" });
+    }
     if (req.method === "GET") {
       const all = (await db.hgetall(SETTINGS_KEY)) || {};
       return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)) }, { "Cache-Control": "no-store" });
@@ -43,6 +59,11 @@ export default async function handler(req, res) {
     if (!requireDb(res)) return;
     if (req.method === "PUT") {
       const body = (await readBody(req)) || {};
+      if (body.favs !== undefined) { // not in "Modificações": a star is not an edit of the site
+        const favs = applyFavs(parse(await db.hget(SETTINGS_KEY, "favs")), body.favs);
+        await db.hset(SETTINGS_KEY, { favs: JSON.stringify(favs) });
+        return send(res, 200, { favs });
+      }
       if (body.agenda !== undefined) {
         const ag = cleanAgenda(body.agenda);
         if (!ag) return send(res, 400, { error: "Agenda inválida." });
