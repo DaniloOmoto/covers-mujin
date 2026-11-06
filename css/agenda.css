@@ -177,7 +177,7 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
 .btn.ghost.ag-edit-btn { color: var(--ink); padding: 3px 8px; }
 .ag-edit-btn span { font-size: 13px; color: var(--muted); }
 .ag-linklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
-@media (max-width: 860px) { #t-agenda + .nav-group-covers + #t-ranking { margin-left: 6px; position: relative; } #t-agenda + .nav-group-covers + #t-ranking::before { content: ""; position: absolute; left: -6px; top: 7px; bottom: 7px; width: 1px; background: var(--line-strong); } }
+@media (max-width: 860px) { #t-enquetes + .nav-group-covers + #t-ranking { margin-left: 6px; position: relative; } #t-enquetes + .nav-group-covers + #t-ranking::before { content: ""; position: absolute; left: -6px; top: 7px; bottom: 7px; width: 1px; background: var(--line-strong); } }
 @media (max-width: 560px) {
   .ag-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
   .ag-seg { display: flex; }
