@@ -151,9 +151,9 @@ function setAuth(pw) {
 function renderAuth() {
   document.body.classList.toggle("can-edit", state.canEdit);
   const el = $("#auth");
-  if (state.canEdit) el.innerHTML = `<span class="auth-state on">Editando</span><button class="btn sm ghost" type="button" data-act="logout">Sair</button>`;
+  if (state.canEdit) el.innerHTML = `<span class="auth-state on">Editando</span><button class="btn sm ghost" type="button" data-act="logout" title="Sair do modo editor">Sair</button>`;
   else if (state.loginOpen) el.innerHTML = `<form id="login-form" class="login"><input type="password" id="login-pw" placeholder="Senha" aria-label="Senha para editar" autocomplete="current-password"><button class="btn sm primary" type="submit">Entrar</button><button class="btn sm ghost" type="button" data-act="login-cancel">Cancelar</button><span class="err" id="login-err"></span></form>`;
-  else el.innerHTML = `<span class="auth-state">Somente leitura</span><button class="btn sm" type="button" data-act="login">Entrar para editar</button>`;
+  else el.innerHTML = `<span class="auth-state">Somente leitura</span><button class="btn sm" type="button" data-act="login" title="Entrar para editar"><svg class="i auth-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="auth-long">Entrar para editar</span><span class="auth-short">Entrar</span></button>`;
 }
 async function doLogin(pw) {
   const prev = state.pw; state.pw = pw;

@@ -17,7 +17,8 @@ function switchView(v) {
   const tabFor = v === "artista" ? "ranking" : v === "convidado" ? "episodios" : v;
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.view === tabFor));
   for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== "v-" + v;
-  const crumb = $("#crumb"), tab = $("#t-" + v); if (crumb && tab) crumb.textContent = tab.textContent.replace(/\d+$/, "").trim();
+  const crumb = $("#crumb"), tab = $("#t-" + v);
+  navReveal(tab); if (crumb && tab) crumb.textContent = tab.textContent.replace(/\d+$/, "").trim();
   // the live calendar is its own area: no covers numbers or covers database notice there
   const live = v === "agenda" || v === "enquetes";
   document.body.dataset.area = live ? "live" : "covers";
@@ -206,6 +207,20 @@ function routeFromHash() {
   if (["ranking", "episodios", "grupos", "conexoes", "agenda", "planilha"].includes(h)) switchView(h);
   else if (!h) switchView("agenda"); // the site opens on the live calendar
 }
+// phone header: the tabs scroll sideways; a fade on the edge shows there is more, and the open tab is kept in view
+const navEl = $(".nav");
+function navFade() {
+  if (!navEl) return;
+  const over = navEl.scrollWidth > navEl.clientWidth + 2;
+  navEl.classList.toggle("fade-r", over && navEl.scrollLeft + navEl.clientWidth < navEl.scrollWidth - 4);
+  navEl.classList.toggle("fade-l", over && navEl.scrollLeft > 4);
+}
+function navReveal(tab) {
+  if (!navEl || !tab || navEl.scrollWidth <= navEl.clientWidth + 2) return;
+  const l = tab.offsetLeft - navEl.offsetLeft, r = l + tab.offsetWidth;
+  if (l < navEl.scrollLeft + 24 || r > navEl.scrollLeft + navEl.clientWidth - 24) navEl.scrollTo({ left: Math.max(0, l - 24), behavior: "smooth" });
+}
+if (navEl) { navEl.addEventListener("scroll", navFade, { passive: true }); window.addEventListener("resize", navFade); setTimeout(navFade, 0); }
 window.addEventListener("hashchange", routeFromHash);
 window.addEventListener("popstate", routeFromLocation);
 routeFromLocation();
