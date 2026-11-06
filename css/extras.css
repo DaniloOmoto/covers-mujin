@@ -178,14 +178,6 @@ html.sc-open { overflow: hidden; }
 /* lilac mode: a heart beside IU's songs (song avatars carry the original artist) */
 :root[data-iu] .av[data-type="song"][data-artist="IU" i] + .who-text b::after { content: " 💜"; }
 .iu-all-box { width: min(620px, 100%); }
-.iu-all-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.iu-all-list li { padding: 9px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
-.iu-all-list li > div { display: flex; align-items: baseline; gap: 8px; }
-.iu-all-list li small { color: var(--muted); font-size: 12px; }
-.iu-all-n { margin-left: auto; font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
-.iu-all-list p { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
-.iu-all-list p a { color: var(--accent); text-decoration: none; }
-.iu-all-list p a:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .iu-moon, .iu-celeb .av { animation: none; } }
 .iu-rain { position: fixed; z-index: 90; top: -48px; pointer-events: none; animation: iu-fall linear forwards; will-change: transform; }
 @keyframes iu-fall { from { transform: translateY(0) rotate(0); } to { transform: translateY(calc(100vh + 96px)) rotate(var(--spin, 180deg)); } }
@@ -223,21 +215,9 @@ html.sc-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .rk-row, .rk-move { transition: none; } }
 /* Arquivo da IU */
 .iu-arch-open { margin-left: 6px; background: none; border: 1px solid var(--accent); }
-.iu-arch-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.iu-arch-nums > div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; background: var(--accent-soft); }
-.iu-arch-nums b { font-size: 22px; color: var(--accent); font-variant-numeric: tabular-nums; }
-.iu-arch-nums small { font-size: 12px; color: var(--muted); }
-.iu-arch-line { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
 .iu-arch-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .iu-arch-h { margin: 6px 0 0; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-.iu-arch-guests { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
-.iu-arch-guests a, .iu-arch-polls a { color: var(--accent); text-decoration: none; }
-.iu-arch-guests a:hover, .iu-arch-polls a:hover { text-decoration: underline; }
-.iu-arch-guests small, .iu-arch-polls small { color: var(--muted); font-size: 12px; }
-.iu-arch-polls { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.iu-arch-polls li { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
 .iu-all-box { display: flex; flex-direction: column; gap: 10px; max-height: min(86vh, 900px); overflow-y: auto; }
-@media (max-width: 520px) { .iu-arch-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* the card image (off screen; .agh-shot gives the position and base layout) */
 .agh-shot.iu-shot { --bg: #17121f; --surface: #17121f; --ink: #f4effb; --muted: #b7a9cc; --line: #3a2d4f; --accent: #c4a7ff; --accent-soft: #2c2142;
   width: 1120px; background-color: #17121f; background-image: radial-gradient(circle at 92% 0%, rgba(196, 167, 255, .32), rgba(23, 18, 31, 0) 50%), radial-gradient(circle at 0% 100%, rgba(244, 114, 182, .14), rgba(23, 18, 31, 0) 45%); }
@@ -268,3 +248,24 @@ html.sc-open { overflow: hidden; }
 .iu-quiz-end small { color: var(--muted); margin-left: 6px; }
 @media (max-width: 520px) { .iu-quiz-opts { grid-template-columns: 1fr; } }
 .iu-arch-acts a.btn { text-decoration: none; }
+.iu-arch-hero { display: flex; gap: 12px; align-items: center; }
+.iu-arch-hero p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.iu-arch-mono { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px; }
+.iu-arch-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); }
+.iu-arch-tabs button { font: inherit; font-size: 13.5px; font-weight: 500; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 7px 10px; cursor: pointer; }
+.iu-arch-tabs button:hover { color: var(--ink); }
+.iu-arch-tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.iu-arch-body { display: flex; flex-direction: column; gap: 10px; min-height: 200px; }
+.iu-arch-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.iu-arch-list li { display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
+.iu-arch-list li:first-child { border-top: 0; }
+.iu-arch-list li > div { display: flex; flex-direction: column; min-width: 0; }
+.iu-arch-list b { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.iu-arch-list small { font-size: 12.5px; color: var(--muted); }
+.iu-arch-y { flex: none; width: 40px; font-family: var(--f-mono); font-size: 12.5px; color: var(--accent); padding-top: 2px; }
+.iu-arch-chips { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; }
+.iu-arch-chips small { color: var(--muted); font-size: 12px; }
+.iu-arch-facts { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 7px; font-size: 13.5px; line-height: 1.45; }
+.iu-arch-facts li::marker { color: var(--accent); }
+.agh-shot.iu-shot .iu-shot-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.agh-shot.iu-shot .iu-shot-3 ol li { font-size: 16px; }

@@ -15,8 +15,7 @@
 //  • type "wlgt", "wlgyt" or "tangerines" (When Life Gives You Tangerines, 폭싹 속았수다, 2025, set on Jeju) -> it rains tangerines
 //  • hold the mouse on her photo -> days left until her birthday
 //  • the search understands 아이유, 이지은, Lee Ji-eun and dlwlrma as IU, and those names (not "iu") add a hidden result:
-//    the "Arquivo da IU" (her numbers on the show, every IU song sung and by whom, the polls with her, her dramas in the
-//    Reacts, and a 5-question "Quiz da IU": some questions come from the show's data) with a card to share as an image. In lilac mode it also opens from "Arquivo da IU" beside the badge
+//    the "Arquivo da IU" (her discography, acting, trivia and a 5-question "Quiz da IU") with a profile card to share. In lilac mode it also opens from "Arquivo da IU" beside the badge
 //  • in lilac mode, IU's songs get a 💜 beside the title (css)
 //  • a message in the browser console
 const IU_ALIASES = ["아이유", "이지은", "lee ji eun", "lee jieun", "dlwlrma", "이지금", "uaena", "유애나"];
@@ -239,136 +238,126 @@ function iuNightMoon() {
 }
 window.addEventListener("hashchange", iuNightMoon);
 
-// search: her other names add a hidden result with every IU song sung on the show
+// search: her other names add a hidden result, the "Arquivo da IU" (about her: discography, acting, trivia, quiz)
 function iuSecretItem(q) {
   const t = normText(q).trim();
   if (!t || t === "iu" || iuAlias(q) !== "iu") return null;
-  const rows = iuSongs();
-  if (!rows.length) return null;
-  const guests = new Set(rows.flatMap((r) => r.uses.map((u) => u.ep.guest)));
-  return { kind: "secret", label: "💜 Arquivo da IU", sub: `${plural(rows.length, "música", "músicas")} · ${plural(guests.size, "convidado", "convidados")}`, open: iuOpenAll };
+  return { kind: "secret", label: "💜 Arquivo da IU", sub: "Discografia, atuação, curiosidades e quiz", open: iuOpenAll };
 }
-function iuSongs() {
-  const m = new Map();
-  for (const ep of allEpisodes()) for (const p of performances(ep)) {
-    const main = artistKey(p.main.artist) === "iu", feat = p.feats.some((f) => artistKey(f.artist) === "iu");
-    if (!main && !feat) continue;
-    const k = songKey(p.song) + "|" + artistKey(p.main.artist);
-    const r = m.get(k) || { song: p.song, artist: p.main.artist, feat: !main, uses: [] };
-    r.uses.push({ ep }); m.set(k, r);
-  }
-  return [...m.values()].sort((a, b) => b.uses.length - a.uses.length || byName(a.song, b.song));
-}
-// her dramas and films, to find them in the Reacts (names as they may be typed there)
-const IU_WORKS = ["hotel del luna", "호텔 델루나", "my mister", "나의 아저씨", "when life gives you tangerines", "폭싹 속았수다",
-  "moon lovers", "scarlet heart ryeo", "달의 연인", "dream high", "드림하이", "persona", "페르소나", "broker", "브로커",
-  "the producers", "프로듀사", "you are the best", "bel ami", "pretty man", "the miracle"];
-// everything the archive and its card show
-function iuStats() {
-  const rows = iuSongs();
-  const uses = rows.flatMap((r) => r.uses.map((u) => ({ ep: u.ep, song: r.song, artist: r.artist, feat: r.feat })));
-  const guests = new Map();
-  for (const u of uses) { const g = u.ep.guest || "Sem convidado"; guests.set(g, (guests.get(g) || 0) + 1); }
-  const order = uses.slice().sort((x, y) => (x.ep.seq || 0) - (y.ep.seq || 0));
-  const arts = aggregateArtists(), me = arts.find((x) => x.key === "iu"), n = me ? me.main + me.feat : 0;
-  const allPerf = allEpisodes().reduce((t, ep) => t + performances(ep).length, 0);
-  const works = IU_WORKS.map((w) => normText(w));
-  const reacts = ((state.agenda && state.agenda.contents) || []).filter((c) => { const t = normText(c.name || ""); return works.some((w) => t.includes(w)); });
-  return {
-    rows, total: uses.length, songs: rows.length, eps: new Set(uses.map((u) => u.ep.id)).size, share: allPerf ? uses.length / allPerf : 0,
-    guests: [...guests].sort((x, y) => y[1] - x[1] || byName(x[0], y[0])), first: order[0], last: order[order.length - 1],
-    rank: me ? 1 + arts.filter((x) => x.main + x.feat > n).length : null, artists: arts.length, reacts, polls: iuPollsCache,
-  };
-}
-// polls with IU among the options (loaded once, when the archive opens)
-let iuPollsCache = null;
-const IU_IN = /(^|[^a-z])iu([^a-z]|$)|아이유/i;
-async function iuLoadPolls() {
-  if (iuPollsCache) return iuPollsCache;
-  try {
-    const j = await (await fetch("/api/polls", { cache: "no-store" })).json();
-    iuPollsCache = (j.polls || []).map((p) => {
-      const o = p.options.find((x) => IU_IN.test(x.text)); if (!o) return null;
-      const counts = p.total != null, max = counts ? Math.max(...p.options.map((x) => x.votes)) : 0;
-      return { id: p.id, question: p.question, option: o.text, open: p.open, counts, pct: counts && p.total ? Math.round((o.votes / p.total) * 100) : null, top: counts && o.votes > 0 && o.votes === max };
-    }).filter(Boolean);
-  } catch (e) { iuPollsCache = []; }
-  return iuPollsCache;
-}
-const iuWhen = (u) => u ? `${u.song}, por ${u.ep.guest || "sem convidado"} (${epLabel(u.ep)})` : "";
 
+// ---------------------------------------------------------------- Arquivo da IU: about her, not about the site
+// [year, title, kind, highlight track]
+const IU_DISCO = [
+  ["2008", "Lost and Found", "Mini-álbum", "Lost Child (미아)"],
+  ["2009", "Growing Up", "Álbum", "Boo"],
+  ["2009", "IU...IM", "Mini-álbum", "Marshmallow"],
+  ["2010", "Real", "Mini-álbum", "Good Day (좋은 날)"],
+  ["2011", "Real+", "Mini-álbum", "Only I Didn't Know (나만 몰랐던 이야기)"],
+  ["2011", "Last Fantasy", "Álbum", "You and I (너랑 나)"],
+  ["2012", "Spring of a Twenty Year Old (스무 살의 봄)", "Single", "Every End of the Day (하루 끝)"],
+  ["2013", "Modern Times", "Álbum", "The Red Shoes (분홍신)"],
+  ["2014", "A Flower Bookmark (꽃갈피)", "Regravações", "My Old Story (나의 옛날이야기)"],
+  ["2015", "Chat-Shire", "Mini-álbum", "Twenty-three (스물셋)"],
+  ["2017", "Palette", "Álbum", "Palette (feat. G-Dragon)"],
+  ["2017", "A Flower Bookmark 2 (꽃갈피 둘)", "Regravações", "Autumn Morning (가을 아침)"],
+  ["2019", "Love Poem", "Mini-álbum", "Blueming"],
+  ["2021", "Lilac", "Álbum", "Lilac"],
+  ["2024", "The Winning", "Mini-álbum", "Shopper"],
+  ["2025", "A Flower Bookmark 3 (꽃갈피 셋)", "Regravações", ""],
+];
+const IU_SINGLES = [
+  ["2017", "Through the Night (밤편지)"], ["2018", "BBIBBI (삐삐)"], ["2020", "Eight (feat. SUGA)"],
+  ["2021", "Celebrity"], ["2021", "Strawberry Moon"], ["2024", "Love wins all"],
+];
+// [year, title, kind, role]
+const IU_ACTING = [
+  ["2011", "Dream High (드림하이)", "Drama", "Kim Pil-suk"],
+  ["2013", "You're the Best, Lee Soon-shin (최고다 이순신)", "Drama", "Lee Soon-shin"],
+  ["2013", "Bel Ami (예쁜 남자)", "Drama", "Kim Bo-tong"],
+  ["2015", "The Producers (프로듀사)", "Drama", "Cindy"],
+  ["2016", "Moon Lovers: Scarlet Heart Ryeo (달의 연인)", "Drama", "Hae Soo"],
+  ["2018", "My Mister (나의 아저씨)", "Drama", "Lee Ji-an"],
+  ["2019", "Persona (페르소나)", "Filme (Netflix)", "quatro curtas com ela"],
+  ["2019", "Hotel del Luna (호텔 델루나)", "Drama", "Jang Man-wol"],
+  ["2022", "Broker (브로커)", "Filme", "Moon So-young"],
+  ["2023", "Dream (드림)", "Filme", "Lee So-min"],
+  ["2025", "When Life Gives You Tangerines (폭싹 속았수다)", "Série (Netflix)", "Oh Ae-sun jovem e Yang Geum-myeong"],
+];
+const IU_FACTS = [
+  "O nome dela é Lee Ji-eun (이지은). Nasceu em 16 de maio de 1993, em Seul.",
+  "\"IU\" vem de \"I and You\": eu e você nos tornamos um pela música.",
+  "Estreou aos 15 anos, em 18 de setembro de 2008, com \"Lost Child\" (미아).",
+  "As três notas altas (3단 고음) de \"Good Day\" (2010) viraram a marca dela e a fizeram ser chamada de \"a irmãzinha da nação\" (국민 여동생).",
+  "\"dlwlrma\" é 이지금 (Lee Ji-geum) digitado num teclado em inglês, e é o nome do Instagram dela.",
+  "O fandom se chama UAENA (유애나), e o roxo (lilás) é a cor ligada a ela e aos fãs.",
+  "Escreve as letras de muitas das próprias músicas, como \"Twenty-three\", \"Palette\" e \"Blueming\".",
+  "\"Eight\" (2020) foi produzida por SUGA, do BTS, que também canta na música.",
+  "Foi a primeira cantora solo a fazer show no Estádio Olímpico de Seul (turnê \"The Golden Hour\", 2022) e, em 2024, no Estádio da Copa do Mundo de Seul (turnê \"HER\").",
+  "Costuma fazer doações no aniversário e no aniversário de estreia.",
+  "Estreou pela LOEN Entertainment (hoje Kakao Entertainment) e desde 2019 está na EDAM Entertainment.",
+  "Em \"When Life Gives You Tangerines\" (2025), passado na ilha de Jeju, ela faz duas personagens: a jovem Ae-sun e a filha dela, Geum-myeong.",
+];
+let iuTab = "disco";
 function iuOpenAll() {
   iuCloseAll(); iuQuiz = null;
-  const S = iuStats();
   const m = document.createElement("div"); m.id = "iu-all"; m.className = "sc-back";
-  const pct = (x) => (x * 100).toFixed(x < 0.1 ? 1 : 0).replace(".", ",") + "%";
   m.innerHTML = `<div class="sc-box iu-all-box" role="dialog" aria-modal="true" aria-labelledby="iu-all-title">
     <div class="a-card-head"><h2 id="iu-all-title">💜 Arquivo da IU</h2><button class="icon-btn a-card-x" type="button" data-iu-all="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
-    ${S.total ? `<div class="iu-arch-nums">
-      <div><b>${S.total}</b><small>${S.total === 1 ? "cover" : "covers"}</small></div>
-      <div><b>${S.songs}</b><small>${S.songs === 1 ? "música" : "músicas"}</small></div>
-      <div><b>${S.guests.length}</b><small>${S.guests.length === 1 ? "convidado" : "convidados"}</small></div>
-      <div><b>${S.rank ? "#" + S.rank : "—"}</b><small>no ranking</small></div></div>
-    <p class="iu-arch-line">${pct(S.share)} de todos os covers do programa, em ${plural(S.eps, "episódio", "episódios")}.<br>
-      Primeira vez: ${esc(iuWhen(S.first))}.${S.last && S.last !== S.first ? `<br>Mais recente: ${esc(iuWhen(S.last))}.` : ""}</p>` : `<p class="hint">Nenhuma música da IU foi cantada no programa ainda.</p>`}
-    <div class="iu-arch-acts">
-      <button class="btn sm primary" type="button" data-iu-all="card"${S.total ? "" : " disabled"}>💜 Gerar card</button>
-      <a class="btn sm" href="#artista/IU" data-iu-all="go">Página da IU</a></div>
-    ${S.guests.length ? `<h3 class="iu-arch-h">${S.guests[0][1] > 1 ? "Quem mais cantou IU" : "Quem cantou IU"}</h3><p class="iu-arch-guests">${S.guests.slice(0, 12).map(([g, c]) => `<a href="#convidado/${esc(encodeURIComponent(g))}" data-iu-all="go">${esc(g)} <small>${c}×</small></a>`).join("")}</p>` : ""}
-    <div class="iu-quiz" data-iu-quiz>${iuQuizHtml()}</div>
-    <div data-iu-polls>${iuPollsHtml(S.polls)}</div>
-    ${S.reacts.length ? `<h3 class="iu-arch-h">Nos Reacts do Incentive</h3><p class="iu-arch-guests">${S.reacts.map((c) => `<a href="#agenda" data-iu-all="go">${esc(c.name)} <small>${esc(c.status === "done" ? "visto" : c.status === "watching" ? "vendo" : "na lista")}</small></a>`).join("")}</p>` : ""}
-    ${S.rows.length ? `<h3 class="iu-arch-h">Todas as músicas</h3>` : ""}
-    <ul class="iu-all-list">${S.rows.map((r) => `<li><div><b>${spotifyLink(r.song, r.artist)}</b>${r.feat ? ` <small>feat. na música de ${esc(r.artist)}</small>` : ""}<span class="iu-all-n">${r.uses.length}×</span></div>
-      <p>${r.uses.map((u) => `<a href="#episodio/${esc(encodeURIComponent(u.ep.id))}" data-iu-all="go">${esc(u.ep.guest || "Sem convidado")} <small>${esc(epLabel(u.ep))}</small></a>`).join("")}</p></li>`).join("")}</ul>
+    <div class="iu-arch-hero"><span class="iu-arch-mono">아이유</span><div><b>IU · Lee Ji-eun (이지은)</b>
+      <p>Cantora, compositora e atriz. Nasceu em 16/05/1993 e estreou em 18/09/2008. Fandom: UAENA (유애나).</p></div></div>
+    <div class="iu-arch-acts"><button class="btn sm primary" type="button" data-iu-all="card">💜 Gerar card</button><a class="btn sm" href="#artista/IU" data-iu-all="go">IU no Lee Mujin Service</a></div>
+    <div class="iu-arch-tabs" role="tablist">${[["disco", "Discografia"], ["acting", "Atuação"], ["facts", "Curiosidades"], ["quiz", "Quiz"]]
+      .map(([v, l]) => `<button type="button" role="tab" data-iu-all="tab" data-v="${v}" aria-selected="${iuTab === v}">${l}</button>`).join("")}</div>
+    <div class="iu-arch-body" data-iu-body>${iuTabHtml()}</div>
   </div>`;
   document.body.appendChild(m); document.documentElement.classList.add("sc-open");
   m.querySelector('[data-iu-all="close"]').focus();
-  if (!iuPollsCache) iuLoadPolls().then((ps) => { const box = m.querySelector("[data-iu-polls]"); if (box && document.body.contains(m)) box.innerHTML = iuPollsHtml(ps); });
 }
-function iuPollsHtml(ps) {
-  if (!ps || !ps.length) return "";
-  return `<h3 class="iu-arch-h">Nas enquetes</h3><ul class="iu-arch-polls">${ps.map((p) => `<li><a href="#enquete/${esc(encodeURIComponent(p.id))}" data-iu-all="go">${esc(p.question)}</a>
-    <small>${esc(p.option)}${p.pct != null ? ` · ${p.pct}%` : ""}${p.top ? (p.open ? " · liderando" : " · venceu 🏆") : ""}${p.open ? "" : p.top ? "" : " · encerrada"}</small></li>`).join("")}</ul>`;
+function iuTabHtml() {
+  if (iuTab === "acting") return `<ol class="iu-arch-list">${IU_ACTING.map(([y, t, k, r]) => `<li><span class="iu-arch-y">${y}</span><div><b>${esc(t)}</b><small>${esc(k)} · ${esc(r)}</small></div></li>`).join("")}</ol>`;
+  if (iuTab === "facts") return `<ul class="iu-arch-facts">${IU_FACTS.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>`;
+  if (iuTab === "quiz") return `<div class="iu-quiz" data-iu-quiz>${iuQuizHtml()}</div>`;
+  return `<ol class="iu-arch-list">${IU_DISCO.map(([y, t, k, h]) => `<li><span class="iu-arch-y">${y}</span><div><b>${esc(t)}</b><small>${esc(k)}${h ? ` · destaque: ${spotifyLink(h.replace(/ \(.*\)$/, ""), "IU")}` : ""}</small></div></li>`).join("")}</ol>
+    <h3 class="iu-arch-h">Singles marcantes</h3><p class="iu-arch-chips">${IU_SINGLES.map(([y, t]) => `<span>${spotifyLink(t.replace(/ \(.*\)$/, ""), "IU")} <small>${y}</small></span>`).join("")}</p>`;
 }
-// ---------------------------------------------------------------- Quiz da IU (5 questions, some from the show's data)
-const IU_QUIZ_FIXED = [
+function iuTabSet(v) {
+  iuTab = v; const m = $("#iu-all"); if (!m) return;
+  for (const b of m.querySelectorAll('[data-iu-all="tab"]')) b.setAttribute("aria-selected", String(b.dataset.v === v));
+  m.querySelector("[data-iu-body]").innerHTML = iuTabHtml();
+}
+
+// ---------------------------------------------------------------- Quiz da IU (5 questions drawn from these)
+const IU_QUIZ = [
+  ["Qual é o nome verdadeiro da IU?", "Lee Ji-eun (이지은)", ["Lee Ji-geum", "Kim Ji-eun", "Park Ji-eun"]],
   ["Qual é o nome do fandom da IU?", "UAENA (유애나)", ["Blink", "Once", "Dear"]],
   ["Em que ano a IU estreou?", "2008", ["2005", "2010", "2012"]],
+  ["Qual foi a música de estreia da IU?", "Lost Child (미아)", ["Good Day", "Boo", "Marshmallow"]],
   ["Qual música tem o famoso \"3단 고음\" (as três notas altas)?", "Good Day (좋은 날)", ["Palette", "Blueming", "Celebrity"]],
-  ["Qual drama com a IU se passa em Jeju?", "When Life Gives You Tangerines", ["Hotel del Luna", "My Mister", "Moon Lovers"]],
-  ["Em qual drama a IU comanda um hotel para fantasmas?", "Hotel del Luna", ["Dream High", "Persona", "My Mister"]],
+  ["De onde vem o nome \"IU\"?", "De \"I and You\"", ["Das iniciais do nome dela", "De \"I Understand\"", "Do nome de uma música"]],
   ["O que é \"dlwlrma\"?", "O nome dela (이지금) digitado num teclado em inglês", ["O nome de um álbum", "O nome da gravadora", "Uma música de 2019"]],
   ["Em que dia é o aniversário da IU?", "16 de maio", ["18 de setembro", "24 de dezembro", "1º de março"]],
-  ["Qual cor representa a IU e o fandom?", "Lilás (roxo)", ["Verde-limão", "Laranja", "Azul-celeste"]],
+  ["Qual drama com a IU se passa em Jeju?", "When Life Gives You Tangerines", ["Hotel del Luna", "My Mister", "Moon Lovers"]],
+  ["Em qual drama a IU comanda um hotel para fantasmas?", "Hotel del Luna", ["Dream High", "The Producers", "My Mister"]],
+  ["Em \"My Mister\", qual é a personagem da IU?", "Lee Ji-an", ["Jang Man-wol", "Hae Soo", "Kim Pil-suk"]],
+  ["Qual cantor do BTS produziu e canta em \"Eight\"?", "SUGA", ["RM", "Jin", "V"]],
+  ["Com quem a IU canta em \"Palette\"?", "G-Dragon", ["SUGA", "Crush", "Taeyeon"]],
+  ["Qual álbum de 2021 tem o nome de uma flor?", "Lilac", ["Palette", "Love Poem", "Modern Times"]],
+  ["Qual é o nome dos álbuns de regravações da IU?", "A Flower Bookmark (꽃갈피)", ["Love Poem", "Chat-Shire", "Real"]],
+  ["Qual filme de Hirokazu Kore-eda tem a IU no elenco?", "Broker", ["Parasita", "Dream", "Persona"]],
 ];
 const iuShuffle = (a) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
-function iuQuizMake() {
-  const S = iuStats(), qs = [];
-  // from the show: only when there is enough to ask (and a clear answer)
-  if (S.rows.length >= 4 && S.rows[0].uses.length > S.rows[1].uses.length)
-    qs.push(["Qual música da IU foi a mais cantada no Lee Mujin Service?", S.rows[0].song, iuShuffle(S.rows.slice(1).map((r) => r.song)).slice(0, 3)]);
-  if (S.guests.length >= 4 && S.guests[0][1] > S.guests[1][1])
-    qs.push(["Quem mais cantou músicas da IU no programa?", S.guests[0][0], iuShuffle(S.guests.slice(1).map((g) => g[0])).slice(0, 3)]);
-  if (S.first && S.guests.length >= 4) {
-    const other = iuShuffle(S.guests.map((g) => g[0]).filter((g) => g !== (S.first.ep.guest || "Sem convidado"))).slice(0, 3);
-    if (other.length === 3) qs.push(["Quem foi o primeiro convidado a cantar IU no programa?", S.first.ep.guest || "Sem convidado", other]);
-  }
-  if (S.songs >= 3) { const n = S.songs, w = iuShuffle([...new Set([n - 2, n + 1, n + 3, n - 1, n + 2].filter((x) => x > 0 && x !== n))]).slice(0, 3); qs.push([`Quantas músicas diferentes da IU já foram cantadas no programa?`, String(n), w.map(String)]); }
-  const picked = iuShuffle(qs).slice(0, 2).concat(iuShuffle(IU_QUIZ_FIXED)).slice(0, 5);
-  return iuShuffle(picked).map(([q, a, w]) => ({ q, a, opts: iuShuffle([a, ...w]) }));
-}
+const iuQuizMake = () => iuShuffle(IU_QUIZ).slice(0, 5).map(([q, a, w]) => ({ q, a, opts: iuShuffle([a, ...w]) }));
 let iuQuiz = null; // { qs, i, score, picked }
 const iuQuizBest = () => Number(lsGet("mujin_iu_quiz", "0")) || 0;
 function iuQuizHtml() {
   const Q = iuQuiz, best = iuQuizBest();
-  if (!Q) return `<h3 class="iu-arch-h">Quiz da IU</h3><p class="iu-quiz-intro">5 perguntas sobre a IU e sobre ela no programa.${best ? ` Seu recorde: <b>${best}/5</b>.` : ""}</p><button class="btn sm" type="button" data-iu-all="quiz">Fazer o quiz</button>`;
+  if (!Q) return `<p class="iu-quiz-intro">5 perguntas sorteadas sobre a IU: música, dramas e curiosidades.${best ? ` Seu recorde: <b>${best}/5</b>.` : ""}</p><button class="btn sm primary" type="button" data-iu-all="quiz">Fazer o quiz</button>`;
   if (Q.i >= Q.qs.length) {
-    const msg = Q.score === 5 ? "UAENA de verdade! 💜" : Q.score >= 3 ? "Muito bem!" : "Dá para melhorar: tente de novo.";
-    return `<h3 class="iu-arch-h">Quiz da IU</h3><p class="iu-quiz-end"><b>${Q.score}/5</b> ${esc(msg)}${best ? ` <small>Recorde: ${best}/5</small>` : ""}</p><button class="btn sm" type="button" data-iu-all="quiz">Jogar de novo</button>`;
+    const msg = Q.score === 5 ? "UAENA de verdade! 💜" : Q.score >= 3 ? "Muito bem!" : "Dá para melhorar: veja as Curiosidades e tente de novo.";
+    return `<p class="iu-quiz-end"><b>${Q.score}/5</b> ${esc(msg)}${best ? ` <small>Recorde: ${best}/5</small>` : ""}</p><button class="btn sm" type="button" data-iu-all="quiz">Jogar de novo</button>`;
   }
   const q = Q.qs[Q.i], done = Q.picked != null;
-  return `<h3 class="iu-arch-h">Quiz da IU · ${Q.i + 1} de ${Q.qs.length}</h3><p class="iu-quiz-q">${esc(q.q)}</p>
+  return `<h3 class="iu-arch-h">Pergunta ${Q.i + 1} de ${Q.qs.length}</h3><p class="iu-quiz-q">${esc(q.q)}</p>
     <div class="iu-quiz-opts">${q.opts.map((o) => `<button type="button" class="iu-quiz-opt${done ? (o === q.a ? " right" : o === Q.picked ? " wrong" : "") : ""}" data-iu-all="qa" data-v="${esc(o)}"${done ? " disabled" : ""}>${esc(o)}</button>`).join("")}</div>
     ${done ? `<button class="btn sm primary" type="button" data-iu-all="qnext">${Q.i + 1 < Q.qs.length ? "Próxima" : "Ver resultado"}</button>` : ""}`;
 }
@@ -386,24 +375,24 @@ function iuQuizAct(act, v) {
   iuQuizRender();
   const f = document.querySelector("#iu-all [data-iu-quiz] button:not(:disabled)"); if (f && act !== "qa") f.focus();
 }
-// the archive as an image, lilac on dark like the other share images (drawn by agShot, agenda-export.js)
+
+// the archive as an image: a profile of her, lilac on dark like the other share images (drawn by agShot, agenda-export.js)
 function iuCardParts() {
-  const S = iuStats(), today = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short" }).format(new Date());
-  const polls = (S.polls || []).filter((p) => p.counts), wins = polls.filter((p) => p.top).length;
-  const html = `<div class="agh-shot-head"><div><p>Central do Tohr · Arquivo da IU</p><h1>IU no Lee Mujin Service</h1><p class="agh-shot-sub">💜 아이유 · desde ${esc(S.first ? epLabel(S.first.ep) : "—")}</p></div><span class="iu-shot-mono">아이유</span></div>
-    <div class="iu-shot-nums"><div><b>${S.total}</b><small>covers</small></div><div><b>${S.songs}</b><small>músicas</small></div><div><b>${S.guests.length}</b><small>convidados</small></div><div><b>${S.rank ? "#" + S.rank : "—"}</b><small>no ranking</small></div></div>
-    <div class="iu-shot-cols">
-      <div><h3>${S.rows[0] && S.rows[0].uses.length > 1 ? "Mais cantadas" : "Músicas"}</h3><ol>${S.rows.slice(0, 5).map((r) => `<li><span>${esc(r.song)}</span><b>${r.uses.length}×</b></li>`).join("")}</ol></div>
-      <div><h3>${S.guests[0] && S.guests[0][1] > 1 ? "Quem mais cantou" : "Quem cantou"}</h3><ol>${S.guests.slice(0, 5).map(([g, c]) => `<li><span>${esc(g)}</span><b>${c}×</b></li>`).join("")}</ol></div>
+  const albums = IU_DISCO.filter((d) => d[2] === "Álbum"), best = iuQuizBest();
+  const html = `<div class="agh-shot-head"><div><p>Central do Tohr · Arquivo da IU</p><h1>IU · 아이유</h1><p class="agh-shot-sub">Lee Ji-eun (이지은) · nascida em 16/05/1993 · estreia em 18/09/2008 · fandom UAENA</p></div><span class="iu-shot-mono">아이유</span></div>
+    <div class="iu-shot-nums"><div><b>${new Date().getFullYear() - 2008}</b><small>anos de carreira</small></div><div><b>${albums.length}</b><small>álbuns de estúdio</small></div><div><b>${IU_DISCO.length - albums.length}</b><small>EPs, singles e regravações</small></div><div><b>${IU_ACTING.length}</b><small>trabalhos como atriz</small></div></div>
+    <div class="iu-shot-cols iu-shot-3">
+      <div><h3>Álbuns</h3><ol>${albums.map(([y, t]) => `<li><span>${esc(t)}</span><b>${y}</b></li>`).join("")}</ol></div>
+      <div><h3>Músicas marcantes</h3><ol>${[["2010", "Good Day"], ...IU_SINGLES.filter(([, t]) => /Night|Eight|Celebrity|Strawberry/.test(t))].slice(0, 5).map(([y, t]) => `<li><span>${esc(t.replace(/ \(.*\)$/, ""))}</span><b>${y}</b></li>`).join("")}</ol></div>
+      <div><h3>Como atriz</h3><ol>${IU_ACTING.filter(([, t]) => /Dream High|Moon Lovers|My Mister|Hotel del Luna|Tangerines/.test(t)).map(([y, t]) => `<li><span>${esc(t.replace(/ \(.*\)$/, "").replace(/:.*$/, ""))}</span><b>${y}</b></li>`).join("")}</ol></div>
     </div>
-    <p class="iu-shot-line">Primeira vez: ${esc(iuWhen(S.first))}${S.last && S.last !== S.first ? `<br>Mais recente: ${esc(iuWhen(S.last))}` : ""}${polls.length ? `<br>Nas enquetes: ${plural(polls.length, "enquete", "enquetes")}${wins ? `, na frente em ${wins}` : ""}` : ""}${S.reacts.length ? `<br>Nos Reacts: ${esc(S.reacts.map((c) => c.name).join(", "))}` : ""}${iuQuizBest() ? `<br>Meu recorde no Quiz da IU: ${iuQuizBest()}/5` : ""}</p>
-    <p class="agh-shot-foot"><span>${esc(today)}</span><span>central-do-tohr.vercel.app</span></p>`;
-  return { html, name: "Arquivo da IU.png", caption: `💜 A IU no Lee Mujin Service: ${plural(S.total, "cover", "covers")}, ${plural(S.songs, "música", "músicas")} e ${plural(S.guests.length, "convidado", "convidados")}`, url: location.origin + "/#artista/IU" };
+    <p class="iu-shot-line">\"IU\" vem de \"I and You\": eu e você nos tornamos um pela música.${best ? `<br>Meu recorde no Quiz da IU: ${best}/5` : ""}</p>
+    <p class="agh-shot-foot"><span>💜 UAENA</span><span>central-do-tohr.vercel.app</span></p>`;
+  return { html, name: "Arquivo da IU.png", caption: "💜 IU (아이유): discografia, dramas e curiosidades no Arquivo da IU", url: location.origin + "/#artista/IU" };
 }
 async function iuShareCard(btn) {
-  await iuLoadPolls();
   const parts = iuCardParts(), make = () => agShot("agh-shot iu-shot", parts.html, parts.name, "#17121f");
-  if (!isTouch()) { iuCloseAll(); agImgOpen(null, btn, { make, title: "Card da IU", alt: "Arquivo da IU no Lee Mujin Service", caption: parts.caption, url: parts.url }); return; }
+  if (!isTouch()) { iuCloseAll(); agImgOpen(null, btn, { make, title: "Card da IU", alt: "Arquivo da IU: perfil da IU", caption: parts.caption, url: parts.url }); return; }
   btn.disabled = true; toast("Gerando a imagem…");
   try {
     const img = await make();
@@ -417,6 +406,7 @@ document.addEventListener("click", (ev) => {
   const m = $("#iu-all"); if (!m) return;
   const card = ev.target.closest && ev.target.closest('[data-iu-all="card"]'); if (card) { iuShareCard(card); return; }
   const qz = ev.target.closest && ev.target.closest('[data-iu-all="quiz"], [data-iu-all="qa"], [data-iu-all="qnext"]'); if (qz) { iuQuizAct(qz.dataset.iuAll, qz.dataset.v); return; }
+  const tb = ev.target.closest && ev.target.closest('[data-iu-all="tab"]'); if (tb) { iuTabSet(tb.dataset.v); return; }
   if (ev.target === m || (ev.target.closest && ev.target.closest('[data-iu-all="close"], [data-iu-all="go"]'))) iuCloseAll();
 });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#iu-all")) { ev.stopPropagation(); iuCloseAll(); } }, true);
