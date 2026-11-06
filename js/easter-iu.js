@@ -252,22 +252,33 @@ const IU_DISCO = [
   ["2009", "Growing Up", "Álbum", "Boo"],
   ["2009", "IU...IM", "Mini-álbum", "Marshmallow"],
   ["2010", "Real", "Mini-álbum", "Good Day (좋은 날)"],
-  ["2011", "Real+", "Mini-álbum", "Only I Didn't Know (나만 몰랐던 이야기)"],
+  ["2011", "Real+", "Single álbum", "Only I Didn't Know (나만 몰랐던 이야기)"],
   ["2011", "Last Fantasy", "Álbum", "You and I (너랑 나)"],
-  ["2012", "Spring of a Twenty Year Old (스무 살의 봄)", "Single", "Every End of the Day (하루 끝)"],
+  ["2011", "I□U", "Mini-álbum japonês", ""],
+  ["2012", "Good Day", "Single japonês", ""],
+  ["2012", "Spring of a Twenty Year Old (스무 살의 봄)", "Single álbum", "Every End of the Day (하루 끝)"],
+  ["2012", "You & I", "Single japonês", ""],
+  ["2013", "Can You Hear Me?", "Mini-álbum japonês", ""],
+  ["2013", "Monday Afternoon", "Single japonês", ""],
   ["2013", "Modern Times", "Álbum", "The Red Shoes (분홍신)"],
+  ["2013", "Modern Times – Epilogue", "Álbum", "Friday (금요일에 만나요)"],
   ["2014", "A Flower Bookmark (꽃갈피)", "Regravações", "My Old Story (나의 옛날이야기)"],
   ["2015", "Chat-Shire", "Mini-álbum", "Twenty-three (스물셋)"],
+  ["2016", "Smash Hits", "Coletânea (Taiwan)", ""],
   ["2017", "Palette", "Álbum", "Palette (feat. G-Dragon)"],
   ["2017", "A Flower Bookmark 2 (꽃갈피 둘)", "Regravações", "Autumn Morning (가을 아침)"],
+  ["2018", "Smash Hits 2 – The Stories Between U & I", "Coletânea (Taiwan)", ""],
   ["2019", "Love Poem", "Mini-álbum", "Blueming"],
   ["2021", "Lilac", "Álbum", "Lilac"],
+  ["2021", "Pieces", "Mini-álbum (digital)", "Winter Sleep (겨울잠)"],
   ["2024", "The Winning", "Mini-álbum", "Shopper"],
-  ["2025", "A Flower Bookmark 3 (꽃갈피 셋)", "Regravações", ""],
+  ["2025", "A Flower Bookmark 3 (꽃갈피 셋)", "Regravações", "Never Ending Story"],
 ];
 const IU_SINGLES = [
-  ["2017", "Through the Night (밤편지)"], ["2018", "BBIBBI (삐삐)"], ["2020", "Eight (feat. SUGA)"],
-  ["2021", "Celebrity"], ["2021", "Strawberry Moon"], ["2024", "Love wins all"],
+  ["2010", "Nagging (잔소리, com Seulong)"], ["2017", "Through the Night (밤편지)"], ["2017", "Can't Love You Anymore (사랑이 잘, com Oh Hyuk)"],
+  ["2018", "BBIBBI (삐삐)"], ["2019", "Love poem"], ["2020", "Eight (feat. SUGA)"], ["2021", "Celebrity"], ["2021", "Coin"],
+  ["2021", "Strawberry Moon"], ["2024", "Love wins all"], ["2024", "Holssi (홀씨)"], ["2025", "Bye, Summer"],
+  ["2026", "Unknown Planet"], ["2026", "Dear My Crazy Soulmate"],
 ];
 // [year, title, kind, role]
 const IU_ACTING = [
@@ -405,7 +416,7 @@ function iuQuizAct(act, v) {
 function iuCardParts() {
   const albums = IU_DISCO.filter((d) => d[2] === "Álbum"), best = iuQuizBest();
   const html = `<div class="agh-shot-head"><div><p>Central do Tohr · Arquivo da IU</p><h1>IU · 아이유</h1><p class="agh-shot-sub">Lee Ji-eun (이지은) · nascida em 16/05/1993 · estreia em 18/09/2008 · fandom UAENA</p></div><span class="iu-shot-mono">아이유</span></div>
-    <div class="iu-shot-nums"><div><b>${new Date().getFullYear() - 2008}</b><small>anos de carreira</small></div><div><b>${albums.length}</b><small>álbuns de estúdio</small></div><div><b>${IU_DISCO.length - albums.length}</b><small>EPs, singles e regravações</small></div><div><b>${IU_ACTING.length}</b><small>trabalhos como atriz</small></div></div>
+    <div class="iu-shot-nums"><div><b>${new Date().getFullYear() - 2008}</b><small>anos de carreira</small></div><div><b>${albums.length}</b><small>álbuns de estúdio</small></div><div><b>${IU_DISCO.length - albums.length}</b><small>EPs, singles e outros discos</small></div><div><b>${IU_ACTING.length}</b><small>trabalhos como atriz</small></div></div>
     <div class="iu-shot-cols iu-shot-3">
       <div><h3>Álbuns</h3><ol>${albums.map(([y, t]) => `<li><span>${esc(t)}</span><b>${y}</b></li>`).join("")}</ol></div>
       <div><h3>Músicas marcantes</h3><ol>${[["2010", "Good Day"], ...IU_SINGLES.filter(([, t]) => /Night|Eight|Celebrity|Strawberry/.test(t))].slice(0, 5).map(([y, t]) => `<li><span>${esc(t.replace(/ \(.*\)$/, ""))}</span><b>${y}</b></li>`).join("")}</ol></div>
