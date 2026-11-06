@@ -278,7 +278,7 @@ Há easter eggs sobre a IU escondidos no site (código em `js/easter-iu.js`):
 - **mymister** ou **my mister** (나의 아저씨, 2018, uma história de inverno): a tela escurece e cai uma neve lenta por alguns segundos.
 - **wlgt**, **wlgyt** ou **tangerines** (When Life Gives You Tangerines / 폭싹 속았수다, 2025, que se passa em Jeju): chove tangerina.
 - **Segurar o mouse na foto dela**: quantos dias faltam para o aniversário.
-- Buscar **uaena**, **아이유**, **이지은** ou **dlwlrma** (não "iu") mostra um resultado a mais, **💜 Tudo da IU no Mujin**: todas as músicas dela cantadas no programa, por quem e em que episódio.
+- Buscar **uaena**, **아이유**, **이지은** ou **dlwlrma** (não "iu") mostra um resultado a mais, **💜 Arquivo da IU**. No modo UAENA ele também abre pelo botão **Arquivo da IU**, ao lado do selo. O arquivo mostra os números dela no programa (covers, músicas, convidados, posição no ranking, a primeira e a mais recente vez), quem cantou, as enquetes com a IU entre as opções, os dramas dela nos Reacts e todas as músicas com episódio. Tem também o **Quiz da IU**, com 5 perguntas sorteadas: parte delas vem dos dados do programa e algumas dão pistas dos outros segredos. O recorde fica no navegador, e acertar as 5 solta corações. O botão **💜 Gerar card** faz uma imagem lilás para compartilhar (mesma janela das outras imagens).
 - No modo lilás, as músicas da IU no ranking ganham um 💜 ao lado do título.
 - Nenhum segredo mostra aviso na tela: o próprio efeito é a resposta.
 - Uma mensagem no console do navegador dá a primeira dica.
