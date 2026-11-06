@@ -252,22 +252,33 @@ const IU_DISCO = [
   ["2009", "Growing Up", "Álbum", "Boo"],
   ["2009", "IU...IM", "Mini-álbum", "Marshmallow"],
   ["2010", "Real", "Mini-álbum", "Good Day (좋은 날)"],
-  ["2011", "Real+", "Mini-álbum", "Only I Didn't Know (나만 몰랐던 이야기)"],
+  ["2011", "Real+", "Single álbum", "Only I Didn't Know (나만 몰랐던 이야기)"],
   ["2011", "Last Fantasy", "Álbum", "You and I (너랑 나)"],
-  ["2012", "Spring of a Twenty Year Old (스무 살의 봄)", "Single", "Every End of the Day (하루 끝)"],
+  ["2011", "I□U", "Mini-álbum japonês", ""],
+  ["2012", "Good Day", "Single japonês", ""],
+  ["2012", "Spring of a Twenty Year Old (스무 살의 봄)", "Single álbum", "Every End of the Day (하루 끝)"],
+  ["2012", "You & I", "Single japonês", ""],
+  ["2013", "Can You Hear Me?", "Mini-álbum japonês", ""],
+  ["2013", "Monday Afternoon", "Single japonês", ""],
   ["2013", "Modern Times", "Álbum", "The Red Shoes (분홍신)"],
+  ["2013", "Modern Times – Epilogue", "Álbum", "Friday (금요일에 만나요)"],
   ["2014", "A Flower Bookmark (꽃갈피)", "Regravações", "My Old Story (나의 옛날이야기)"],
   ["2015", "Chat-Shire", "Mini-álbum", "Twenty-three (스물셋)"],
+  ["2016", "Smash Hits", "Coletânea (Taiwan)", ""],
   ["2017", "Palette", "Álbum", "Palette (feat. G-Dragon)"],
   ["2017", "A Flower Bookmark 2 (꽃갈피 둘)", "Regravações", "Autumn Morning (가을 아침)"],
+  ["2018", "Smash Hits 2 – The Stories Between U & I", "Coletânea (Taiwan)", ""],
   ["2019", "Love Poem", "Mini-álbum", "Blueming"],
   ["2021", "Lilac", "Álbum", "Lilac"],
+  ["2021", "Pieces", "Mini-álbum (digital)", "Winter Sleep (겨울잠)"],
   ["2024", "The Winning", "Mini-álbum", "Shopper"],
-  ["2025", "A Flower Bookmark 3 (꽃갈피 셋)", "Regravações", ""],
+  ["2025", "A Flower Bookmark 3 (꽃갈피 셋)", "Regravações", "Never Ending Story"],
 ];
 const IU_SINGLES = [
-  ["2017", "Through the Night (밤편지)"], ["2018", "BBIBBI (삐삐)"], ["2020", "Eight (feat. SUGA)"],
-  ["2021", "Celebrity"], ["2021", "Strawberry Moon"], ["2024", "Love wins all"],
+  ["2010", "Nagging (잔소리, com Seulong)"], ["2017", "Through the Night (밤편지)"], ["2017", "Can't Love You Anymore (사랑이 잘, com Oh Hyuk)"],
+  ["2018", "BBIBBI (삐삐)"], ["2019", "Love poem"], ["2020", "Eight (feat. SUGA)"], ["2021", "Celebrity"], ["2021", "Coin"],
+  ["2021", "Strawberry Moon"], ["2024", "Love wins all"], ["2024", "Holssi (홀씨)"], ["2025", "Bye, Summer"],
+  ["2026", "Unknown Planet"], ["2026", "Dear My Crazy Soulmate"],
 ];
 // [year, title, kind, role]
 const IU_ACTING = [
@@ -286,16 +297,18 @@ const IU_ACTING = [
 const IU_FACTS = [
   "O nome dela é Lee Ji-eun (이지은). Nasceu em 16 de maio de 1993, em Seul.",
   "\"IU\" vem de \"I and You\": eu e você nos tornamos um pela música.",
-  "Estreou aos 15 anos, em 18 de setembro de 2008, com \"Lost Child\" (미아).",
+  "Foi reprovada em cerca de 20 audições, uma delas na JYP, e chegou a cair em golpes de agências falsas antes de entrar na LOEN.",
+  "Treinou só cerca de 10 meses antes de estrear. Assinou com a LOEN aos 14 anos, em 2007.",
+  "A estreia foi dura: em 18/09/2008, no M Countdown, com \"Lost Child\" (미아). Ela contou que ouviu alguém da plateia xingá-la logo no primeiro verso.",
+  "A primeira vitória num programa musical não foi \"Good Day\", e sim \"Nagging\" (잔소리), dueto com Seulong, do 2AM, no Inkigayo, em 27/06/2010.",
   "As três notas altas (3단 고음) de \"Good Day\" (2010) viraram a marca dela e a fizeram ser chamada de \"a irmãzinha da nação\" (국민 여동생).",
+  "UAENA (유애나) quer dizer \"U\" (você, o fã) + 애 (amor) + 나 (eu). Vem do nome do antigo fancafe dela e vale nos dois sentidos: os fãs amam a IU, e a IU ama os fãs.",
+  "O fã-clube oficial só abriu em 2017, quase 9 anos depois da estreia. Até então, ela fazia fanmeetings sem ter fã-clube oficial.",
+  "As doações que ela faz no aniversário e no aniversário de estreia saem no nome \"아이유애나\" (IU + UAENA), em nome dos fãs. Em 2025 foram 200 milhões de wons.",
+  "Tem uma trilogia da idade: \"Twenty-three\" (aos 23, 2015), \"Palette\" (aos 25, 2017) e \"Eight\" (aos 28, 2020). Depois, \"Lilac\" (2021) foi a despedida dos 20 anos.",
   "\"dlwlrma\" é 이지금 (Lee Ji-geum) digitado num teclado em inglês, e é o nome do Instagram dela.",
-  "O fandom se chama UAENA (유애나), e o roxo (lilás) é a cor ligada a ela e aos fãs.",
-  "Escreve as letras de muitas das próprias músicas, como \"Twenty-three\", \"Palette\" e \"Blueming\".",
-  "\"Eight\" (2020) foi produzida por SUGA, do BTS, que também canta na música.",
-  "Foi a primeira cantora solo a fazer show no Estádio Olímpico de Seul (turnê \"The Golden Hour\", 2022) e, em 2024, no Estádio da Copa do Mundo de Seul (turnê \"HER\").",
-  "Costuma fazer doações no aniversário e no aniversário de estreia.",
-  "Estreou pela LOEN Entertainment (hoje Kakao Entertainment) e desde 2019 está na EDAM Entertainment.",
-  "Em \"When Life Gives You Tangerines\" (2025), passado na ilha de Jeju, ela faz duas personagens: a jovem Ae-sun e a filha dela, Geum-myeong.",
+  "Na turnê \"The Golden Hour\" (2022), cantou dentro de um balão de ar quente no Estádio Olímpico de Seul, onde foi a primeira cantora solo a fazer show.",
+  "Não tem nenhum senso de direção: já se perdeu no próprio show e no Golden Disc Awards de 2022.",
 ];
 let iuTab = "disco";
 function iuOpenAll() {
@@ -303,7 +316,7 @@ function iuOpenAll() {
   const m = document.createElement("div"); m.id = "iu-all"; m.className = "sc-back";
   m.innerHTML = `<div class="sc-box iu-all-box" role="dialog" aria-modal="true" aria-labelledby="iu-all-title">
     <div class="a-card-head"><h2 id="iu-all-title">💜 Arquivo da IU</h2><button class="icon-btn a-card-x" type="button" data-iu-all="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
-    <div class="iu-arch-hero"><span class="iu-arch-mono">아이유</span><div><b>IU · Lee Ji-eun (이지은)</b>
+    <div class="iu-arch-hero"><span class="iu-arch-photo">${avatarHtml({ type: "artist", name: "IU", label: "IU" })}</span><div><b>IU · Lee Ji-eun (이지은)</b>
       <p>Cantora, compositora e atriz. Nasceu em 16/05/1993 e estreou em 18/09/2008. Fandom: UAENA (유애나).</p></div></div>
     <div class="iu-arch-acts"><button class="btn sm primary" type="button" data-iu-all="card">💜 Gerar card</button><a class="btn sm" href="#artista/IU" data-iu-all="go">IU no Lee Mujin Service</a></div>
     <div class="iu-arch-tabs" role="tablist">${[["disco", "Discografia"], ["acting", "Atuação"], ["facts", "Curiosidades"], ["quiz", "Quiz"]]
@@ -312,18 +325,36 @@ function iuOpenAll() {
   </div>`;
   document.body.appendChild(m); document.documentElement.classList.add("sc-open");
   m.querySelector('[data-iu-all="close"]').focus();
+  iuTabPaint();
+}
+// covers come from the site's image cache (album = the cover of its highlight track, iTunes); posters from /api/artwork
+const iuTitle = (t) => t.replace(/ \(.*\)$/, "").replace(/:.*$/, "");
+const iuPosters = {}; // title -> url | null
+function iuPosterKind(k) { return /Filme/.test(k) ? "Filme" : /Série/.test(k) ? "Série" : "K-drama"; }
+function iuTabPaint() {
+  if (typeof hydrateArt === "function") hydrateArt();
+  if (iuTab !== "acting") return;
+  for (const [, t, k] of IU_ACTING) {
+    const name = iuTitle(t); if (name in iuPosters) continue;
+    iuPosters[name] = undefined;
+    fetch("/api/artwork?" + new URLSearchParams({ poster: "1", kind: iuPosterKind(k), name }))
+      .then((r) => (r.ok ? r.json() : null)).then((j) => { iuPosters[name] = j && j.url ? j.url : null; }, () => { delete iuPosters[name]; })
+      .finally(() => { const el = document.querySelector(`#iu-all [data-iu-poster="${CSS.escape(name)}"]`); if (el && iuPosters[name]) el.innerHTML = `<img src="${esc(iuPosters[name])}" alt="" loading="lazy">`; });
+  }
 }
 function iuTabHtml() {
-  if (iuTab === "acting") return `<ol class="iu-arch-list">${IU_ACTING.map(([y, t, k, r]) => `<li><span class="iu-arch-y">${y}</span><div><b>${esc(t)}</b><small>${esc(k)} · ${esc(r)}</small></div></li>`).join("")}</ol>`;
+  if (iuTab === "acting") return `<ol class="iu-arch-list iu-arch-pics">${IU_ACTING.map(([y, t, k, r]) => { const n = iuTitle(t), u = iuPosters[n];
+    return `<li><span class="iu-arch-poster" data-iu-poster="${esc(n)}">${u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<i>${esc(initials(n))}</i>`}</span><div><span class="iu-arch-y">${y}</span><b>${esc(t)}</b><small>${esc(k)} · ${esc(r)}</small></div></li>`; }).join("")}</ol>`;
   if (iuTab === "facts") return `<ul class="iu-arch-facts">${IU_FACTS.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>`;
   if (iuTab === "quiz") return `<div class="iu-quiz" data-iu-quiz>${iuQuizHtml()}</div>`;
-  return `<ol class="iu-arch-list">${IU_DISCO.map(([y, t, k, h]) => `<li><span class="iu-arch-y">${y}</span><div><b>${esc(t)}</b><small>${esc(k)}${h ? ` · destaque: ${spotifyLink(h.replace(/ \(.*\)$/, ""), "IU")}` : ""}</small></div></li>`).join("")}</ol>
+  return `<ol class="iu-arch-list iu-arch-pics">${IU_DISCO.map(([y, t, k, h]) => `<li><span class="iu-arch-cover">${avatarHtml({ type: "song", name: h ? iuTitle(h) : iuTitle(t), artist: "IU", label: iuTitle(t) })}</span><div><span class="iu-arch-y">${y}</span><b>${esc(t)}</b><small>${esc(k)}${h ? ` · destaque: ${spotifyLink(iuTitle(h), "IU")}` : ""}</small></div></li>`).join("")}</ol>
     <h3 class="iu-arch-h">Singles marcantes</h3><p class="iu-arch-chips">${IU_SINGLES.map(([y, t]) => `<span>${spotifyLink(t.replace(/ \(.*\)$/, ""), "IU")} <small>${y}</small></span>`).join("")}</p>`;
 }
 function iuTabSet(v) {
   iuTab = v; const m = $("#iu-all"); if (!m) return;
   for (const b of m.querySelectorAll('[data-iu-all="tab"]')) b.setAttribute("aria-selected", String(b.dataset.v === v));
   m.querySelector("[data-iu-body]").innerHTML = iuTabHtml();
+  iuTabPaint();
 }
 
 // ---------------------------------------------------------------- Quiz da IU (5 questions drawn from these)
@@ -344,6 +375,11 @@ const IU_QUIZ = [
   ["Qual álbum de 2021 tem o nome de uma flor?", "Lilac", ["Palette", "Love Poem", "Modern Times"]],
   ["Qual é o nome dos álbuns de regravações da IU?", "A Flower Bookmark (꽃갈피)", ["Love Poem", "Chat-Shire", "Real"]],
   ["Qual filme de Hirokazu Kore-eda tem a IU no elenco?", "Broker", ["Parasita", "Dream", "Persona"]],
+  ["Qual foi a primeira vitória da IU num programa musical?", "Nagging (com Seulong)", ["Good Day", "Lost Child", "You and I"]],
+  ["Em que ano o fã-clube oficial da IU abriu?", "2017", ["2008", "2010", "2013"]],
+  ["Que música fecha a trilogia da idade, depois de \"Twenty-three\" e \"Palette\"?", "Eight", ["Lilac", "Celebrity", "Blueming"]],
+  ["O que quer dizer \"애\" em UAENA (유애나)?", "Amor", ["Você", "Eu", "Sempre"]],
+  ["Em que ela cantou no Estádio Olímpico de Seul em 2022?", "Num balão de ar quente", ["Num barco", "Num piano gigante", "Numa roda-gigante"]],
 ];
 const iuShuffle = (a) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const iuQuizMake = () => iuShuffle(IU_QUIZ).slice(0, 5).map(([q, a, w]) => ({ q, a, opts: iuShuffle([a, ...w]) }));
@@ -380,7 +416,7 @@ function iuQuizAct(act, v) {
 function iuCardParts() {
   const albums = IU_DISCO.filter((d) => d[2] === "Álbum"), best = iuQuizBest();
   const html = `<div class="agh-shot-head"><div><p>Central do Tohr · Arquivo da IU</p><h1>IU · 아이유</h1><p class="agh-shot-sub">Lee Ji-eun (이지은) · nascida em 16/05/1993 · estreia em 18/09/2008 · fandom UAENA</p></div><span class="iu-shot-mono">아이유</span></div>
-    <div class="iu-shot-nums"><div><b>${new Date().getFullYear() - 2008}</b><small>anos de carreira</small></div><div><b>${albums.length}</b><small>álbuns de estúdio</small></div><div><b>${IU_DISCO.length - albums.length}</b><small>EPs, singles e regravações</small></div><div><b>${IU_ACTING.length}</b><small>trabalhos como atriz</small></div></div>
+    <div class="iu-shot-nums"><div><b>${new Date().getFullYear() - 2008}</b><small>anos de carreira</small></div><div><b>${albums.length}</b><small>álbuns de estúdio</small></div><div><b>${IU_DISCO.length - albums.length}</b><small>EPs, singles e outros discos</small></div><div><b>${IU_ACTING.length}</b><small>trabalhos como atriz</small></div></div>
     <div class="iu-shot-cols iu-shot-3">
       <div><h3>Álbuns</h3><ol>${albums.map(([y, t]) => `<li><span>${esc(t)}</span><b>${y}</b></li>`).join("")}</ol></div>
       <div><h3>Músicas marcantes</h3><ol>${[["2010", "Good Day"], ...IU_SINGLES.filter(([, t]) => /Night|Eight|Celebrity|Strawberry/.test(t))].slice(0, 5).map(([y, t]) => `<li><span>${esc(t.replace(/ \(.*\)$/, ""))}</span><b>${y}</b></li>`).join("")}</ol></div>
@@ -390,8 +426,18 @@ function iuCardParts() {
     <p class="agh-shot-foot"><span>💜 UAENA</span><span>central-do-tohr.vercel.app</span></p>`;
   return { html, name: "Arquivo da IU.png", caption: "💜 IU (아이유): discografia, dramas e curiosidades no Arquivo da IU", url: location.origin + "/#artista/IU" };
 }
+// her photo as a data url (a picture from another site can't be drawn into the image otherwise); null if it fails
+async function iuPhotoData() {
+  const cur = typeof art !== "undefined" && art.get(artKey({ type: "artist", name: "IU" }));
+  if (!cur || !cur.url) return null;
+  try {
+    const bl = await (await fetch(cur.url, { mode: "cors" })).blob();
+    return await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(null); fr.readAsDataURL(bl); });
+  } catch (e) { return null; }
+}
 async function iuShareCard(btn) {
-  const parts = iuCardParts(), make = () => agShot("agh-shot iu-shot", parts.html, parts.name, "#17121f");
+  const parts = iuCardParts(), photo = iuPhotoData();
+  const make = async () => { const ph = await photo; return agShot("agh-shot iu-shot", ph ? parts.html.replace('<span class="iu-shot-mono">아이유</span>', `<img class="iu-shot-photo" src="${ph}" alt="">`) : parts.html, parts.name, "#17121f"); };
   if (!isTouch()) { iuCloseAll(); agImgOpen(null, btn, { make, title: "Card da IU", alt: "Arquivo da IU: perfil da IU", caption: parts.caption, url: parts.url }); return; }
   btn.disabled = true; toast("Gerando a imagem…");
   try {
