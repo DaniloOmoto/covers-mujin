@@ -123,6 +123,7 @@ function palFormHtml(id, v, meta) {
     ${meta ? `<div class="pal-form-row">
       ${isNew ? `<label class="field"><span>Número</span><input name="num" type="number" min="1" max="999" required value="${palNextNum()}"></label>` : ""}
       <label class="field"><span>Data</span><input name="date" type="date" required value="${esc(v.date || "")}"></label></div>
+    ${isNew ? `<label class="check"><input type="checkbox" name="special"> Episódio especial, sem número (ex.: Mini Palette)</label>` : ""}
     <label class="field"><span>Convidado</span><input name="name" maxlength="80" required placeholder="Ex.: 우즈 (WOODZ)" value="${esc(v.name || "")}"></label>
     <label class="field"><span>Título do episódio <small>(opcional)</small></span><input name="title" maxlength="150" value="${esc(v.title || "")}"></label>
     <label class="field"><span>Nome para buscar a foto <small>(opcional, em inglês)</small></span><input name="art" maxlength="80" placeholder="Ex.: WOODZ" value="${esc(v.art || "")}"></label>` : ""}
@@ -166,13 +167,16 @@ document.addEventListener("submit", async (ev) => {
   let ep = f.dataset.palForm;
   const data = { iu: f.iu.value, iuDuet: f.iuDuet.checked, guest: f.guest.value, guestDuet: f.guestDuet.checked, yt: f.yt.value.trim() };
   if (f.name) { data.name = f.name.value.trim(); data.date = f.date.value; data.title = f.title.value; data.art = f.art.value.trim(); if (!data.name) { toast("Escreva o convidado."); return; } }
-  if (ep === "new") {
+  if (ep === "new" && f.special.checked) { // specials are "sp1", "sp2"…: they show as "Especial" and take no number
+    let k = 1; while (palEpisodes().some((e) => String(e[0]) === "sp" + k)) k++;
+    ep = "sp" + k;
+  } else if (ep === "new") {
     ep = String(Number(f.num.value) || 0);
     if (ep === "0") { toast("Escreva o número do episódio."); return; }
     if (palEpisodes().some((e) => String(e[0]) === ep)) { toast(`O Ep. ${ep} já existe. Use outro número ou edite o card dele.`); return; }
   }
   if (data.yt && !palYtId(data.yt)) { toast("Cole um link do YouTube (youtube.com/watch?v=… ou youtu.be/…)."); return; }
-  try { const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ palette: { ep, data } }) }); state.pal.data = j.palette; state.pal.edit = null; const added = state.pal.adding; state.pal.adding = false; toast(added ? `Ep. ${ep} adicionado.` : "Episódio salvo."); }
+  try { const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ palette: { ep, data } }) }); state.pal.data = j.palette; state.pal.edit = null; const added = state.pal.adding; state.pal.adding = false; toast(added ? (ep.startsWith("sp") ? "Episódio especial adicionado." : `Ep. ${ep} adicionado.`) : "Episódio salvo."); }
   catch (e) { toast(errMsg(e)); }
   renderPalette();
 });
@@ -189,3 +193,9 @@ async function palDelete(id) {
   catch (e) { toast(errMsg(e)); }
   state.pal.delArm = null; renderPalette();
 }
+// a special takes no number: the number field is set aside while the box is ticked
+document.addEventListener("change", (ev) => {
+  if (ev.target.name !== "special" || !ev.target.closest("[data-pal-form]")) return;
+  const n = ev.target.form.num; if (!n) return;
+  n.disabled = ev.target.checked; n.required = !ev.target.checked;
+});
