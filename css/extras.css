@@ -386,3 +386,4 @@ html.sc-open { overflow: hidden; }
 .pal-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pal-form-act .spacer { flex: 1; }
 .pal-form-act .danger { color: var(--danger); }
+#v-artista .a-hero .av, #v-artista .a-hero .av img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
