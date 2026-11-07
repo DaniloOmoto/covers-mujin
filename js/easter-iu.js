@@ -14,7 +14,8 @@
 //  • type "celebrity" (2021) -> the photos on screen shine for a few seconds
 //  • type "mymister" or "my mister" (나의 아저씨, 2018, a quiet winter story) -> the screen dims and slow snow falls
 //  • type "wlgt", "wlgyt" or "tangerines" (When Life Gives You Tangerines, 폭싹 속았수다, 2025, set on Jeju) -> it rains tangerines
-//  • hold the mouse on her photo -> days left until her birthday
+//  • hold the mouse (or a finger) on her photo -> days left until her birthday
+//  • on a phone (no keyboard outside a text field), the secret words also work typed whole in the site's search
 //  • the search understands 아이유, 이지은, Lee Ji-eun and dlwlrma as IU, and those names (not "iu") add a hidden result:
 //    the "Arquivo da IU" (her discography, acting, trivia and a 5-question "Quiz da IU") with a profile card to share. In lilac mode it also opens from "Arquivo da IU" beside the badge
 //  • lilac mode also unlocks the "IU's Palette" tab (js/iu-palette.js): every episode of her talk show and its Color Switch
@@ -71,11 +72,9 @@ function iuWinterNight() {
 
 // words typed outside of the text fields
 let iuTyped = "";
-document.addEventListener("keydown", (ev) => {
-  if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.key.length !== 1) return;
-  if (/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "") || (ev.target && ev.target.isContentEditable)) return;
-  if (ev.key === " " && iuTyped.endsWith("my")) ev.preventDefault(); // "my mister": the space would scroll the page
-  iuTyped = (iuTyped + ev.key.toLowerCase()).slice(-12);
+// the secret words: typed anywhere on a computer, or in the site's search on a phone (where there is no keyboard
+// outside a text field). True when one was found.
+function iuFire() {
   if (iuTyped.endsWith("dlwlrma")) {
     iuTyped = "";
     iuFloat(["💜", "🤍", "💜", "✨"], window.innerWidth / 2, window.innerHeight * 0.7, 22);
@@ -104,6 +103,26 @@ document.addEventListener("keydown", (ev) => {
     const on = iuMode(!document.documentElement.hasAttribute("data-iu"));
     if (on) iuFloat(word === "lilac" ? ["🌸", "💜", "🌸"] : ["💜"], window.innerWidth / 2, window.innerHeight * 0.7, word === "lilac" ? 16 : 10);
   }
+  else return false;
+  return true;
+}
+// phone (and computer too): a secret word typed whole in the site's search does the same. "iu" is left out (it is
+// what people search for), and the search stays open: several of these are song titles people may be looking for.
+const IU_SEARCH_WORDS = new Set(["dlwlrma", "palette", "blueming", "luna", "mymister", "my mister", "wlgt", "wlgyt", "tangerines", "celebrity", "uaena", "lilac"]);
+let iuSearchLast = "";
+document.addEventListener("input", (ev) => {
+  if (ev.target.id !== "gs-in") return;
+  const v = ev.target.value.toLowerCase().trim().replace(/\s+/g, " ");
+  if (!IU_SEARCH_WORDS.has(v) || v === iuSearchLast) { if (!IU_SEARCH_WORDS.has(v)) iuSearchLast = ""; return; }
+  iuSearchLast = v; iuTyped = v; iuFire(); iuTyped = "";
+});
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.key.length !== 1) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "") || (ev.target && ev.target.isContentEditable)) return;
+  if (ev.key === " " && iuTyped.endsWith("my")) ev.preventDefault(); // "my mister": the space would scroll the page
+  iuTyped = (iuTyped + ev.key.toLowerCase()).slice(-12);
+  iuFire();
 });
 
 // the IU's Palette tab: shown in lilac mode, or for good once "palette" was typed (data-pal, kept in this browser)
@@ -195,31 +214,40 @@ document.addEventListener("keydown", (ev) => {
   iuUps = [...iuUps.filter((t) => now - t < 1500), now];
   if (iuUps.length >= 3) { iuUps = []; iuSing(av); }
 });
-// her page: hold the mouse on the photo for the days until her birthday (16/05)
+// her page: hold the mouse (or a finger, on a phone) on the photo for the days until her birthday (16/05)
 let iuHoldT = null;
+const iuHeroPhoto = (t) => t && t.closest && t.closest("#v-artista .a-hero .av");
+function iuBdayShow(av) {
+  if (document.querySelector(".iu-bday")) return;
+  const now = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()); // YYYY-MM-DD
+  const y = Number(now.slice(0, 4)), today = Date.parse(now + "T12:00:00Z");
+  let next = Date.parse(`${y}-05-16T12:00:00Z`); if (next < today) next = Date.parse(`${y + 1}-05-16T12:00:00Z`);
+  const days = Math.round((next - today) / 864e5);
+  const tip = document.createElement("span"); tip.className = "iu-bday"; tip.setAttribute("aria-hidden", "true");
+  tip.textContent = days === 0 ? "🎂 hoje!" : `🎂 ${days} ${days === 1 ? "dia" : "dias"}`;
+  // on the page, not inside the photo (which hides what goes past its edge)
+  const r = av.getBoundingClientRect();
+  tip.style.left = Math.round(r.left + r.width / 2) + "px"; tip.style.top = Math.round(r.bottom + 8) + "px";
+  document.body.appendChild(tip);
+}
+const iuBdayHide = () => { clearTimeout(iuHoldT); iuHoldT = null; const t = document.querySelector(".iu-bday"); if (t) t.remove(); };
 document.addEventListener("mouseover", (ev) => {
-  const av = ev.target.closest && ev.target.closest("#v-artista .a-hero .av");
+  const av = iuHeroPhoto(ev.target);
   if (!av || artistKey(state.artistName || "") !== "iu" || iuHoldT || document.querySelector(".iu-bday")) return;
-  iuHoldT = setTimeout(() => {
-    iuHoldT = null;
-    const now = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()); // YYYY-MM-DD
-    const y = Number(now.slice(0, 4)), today = Date.parse(now + "T12:00:00Z");
-    let next = Date.parse(`${y}-05-16T12:00:00Z`); if (next < today) next = Date.parse(`${y + 1}-05-16T12:00:00Z`);
-    const days = Math.round((next - today) / 864e5);
-    const tip = document.createElement("span"); tip.className = "iu-bday"; tip.setAttribute("aria-hidden", "true");
-    tip.textContent = days === 0 ? "🎂 hoje!" : `🎂 ${days} ${days === 1 ? "dia" : "dias"}`;
-    // on the page, not inside the photo (which hides what goes past its edge)
-    const r = av.getBoundingClientRect();
-    tip.style.left = Math.round(r.left + r.width / 2) + "px"; tip.style.top = Math.round(r.bottom + 8) + "px";
-    document.body.appendChild(tip);
-  }, 1400);
+  iuHoldT = setTimeout(() => { iuHoldT = null; iuBdayShow(av); }, 1400);
 });
 document.addEventListener("mouseout", (ev) => {
-  const av = ev.target.closest && ev.target.closest("#v-artista .a-hero .av");
+  const av = iuHeroPhoto(ev.target);
   if (!av || (ev.relatedTarget && av.contains(ev.relatedTarget))) return;
-  clearTimeout(iuHoldT); iuHoldT = null;
-  const t = document.querySelector(".iu-bday"); if (t) t.remove();
+  iuBdayHide();
 });
+document.addEventListener("touchstart", (ev) => {
+  const av = iuHeroPhoto(ev.target); if (!av || artistKey(state.artistName || "") !== "iu") return;
+  iuBdayHide();
+  iuHoldT = setTimeout(() => { iuHoldT = null; iuBdayShow(av); setTimeout(iuBdayHide, 2600); }, 700);
+}, { passive: true });
+document.addEventListener("touchend", () => { if (iuHoldT) { clearTimeout(iuHoldT); iuHoldT = null; } }, { passive: true });
+document.addEventListener("touchmove", () => { if (iuHoldT) { clearTimeout(iuHoldT); iuHoldT = null; } }, { passive: true });
 
 // palette: the highlight color runs through some colors and stops on one (until reload, or "palette" again)
 const IU_PALETTE = ["#e11d48", "#ea580c", "#ca8a04", "#16a34a", "#0891b2", "#2563eb", "#7c3aed", "#db2777"];
