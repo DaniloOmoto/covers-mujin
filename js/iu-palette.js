@@ -40,20 +40,35 @@ const PAL_EPS = [
   [33, "2025-05-22", "i-dle", "'아이'들", "i-dle"],
   [34, "2026-03-10", "WOODZ", "WOULDZ you like a 3-step high note?", "WOODZ"],
 ];
-// checked in the news (Soompi, IBTimes, allkpop): used until an editor fills that episode in
+// checked in the news (Soompi, IBTimes, allkpop, 월요신문, 위키트리, W Korea, 텐아시아, 오마이스타): used until an editor fills that episode in.
+// iu = the IU song performed (by the guest, or as a duet); guest = the guest's song (by IU, or as a duet)
 const PAL_KNOWN = {
-  "19": { duet: "People Pt.2" },
-  "21": { iu: "Hurt", guest: "Celebrity", yt: "https://www.youtube.com/watch?v=MSQhnXRdECs" },
-  "31": { iu: "ELEVEN", guest: "Holssi (홀씨)" },
-  "32": { iu: "THAT XX · Butterfly", duet: "Palette (versão 2025)" },
+  "5": { iu: "Dear Name (이름에게)", guest: "Sherlock (셜록)" },
+  "15": { guest: "How are you? (어떻게 지내)" },
+  "16": { guest: "Mamma Mia (맘마미아)" },
+  "19": { iu: "eight", iuDuet: true, guest: "People Pt.2", guestDuet: true },
+  "21": { iu: "Celebrity", guest: "Hurt" },
+  "22": { guest: "Four Times Around the Sun (지구가 태양을 네 번)" },
+  "25": { iu: "Love wins all", iuDuet: true, guest: "I'm Gonna Love You (별 떨어진다)", guestDuet: true },
+  "28": { guest: "Congratulations" },
+  "31": { iu: "Holssi (홀씨)", guest: "ELEVEN" },
+  "32": { iu: "Palette (versão 2025)", iuDuet: true, guest: "THAT XX · Butterfly" },
 };
+// the official videos found on her channel (the rest open a YouTube search)
+const PAL_VIDEOS = { "1": "JdYqY1YTgbQ", "2": "MI5ChXiW8oY", "3": "J4BZNlUNUsA", "4": "cFppUAKWM_E", "5": "2LnCaecCDd0", "6": "Y-4m_bwhdVA",
+  "7": "L1vjymW7eNg", "8": "nvuJXEuYNr8", "9": "mrBwXXj0p34", "10": "DkO0z4-FHJ0", "21": "MSQhnXRdECs" };
 state.pal = { data: null, q: "", only: false, edit: null };
 async function loadPalette() {
   try { const j = await (await fetch("/api/settings", { cache: "no-store" })).json(); state.pal.data = j.palette || {}; }
   catch (e) { state.pal.data = state.pal.data || {}; }
   renderPalette();
 }
-const palInfo = (n) => ({ ...(PAL_KNOWN[n] || {}), ...((state.pal.data || {})[n] || {}) });
+function palInfo(n) {
+  const saved = (state.pal.data || {})[n];
+  const i = saved ? { ...saved } : { ...(PAL_KNOWN[n] || {}) };
+  if (!i.yt && PAL_VIDEOS[n]) i.yt = "https://www.youtube.com/watch?v=" + PAL_VIDEOS[n];
+  return i;
+}
 const palYtId = (u) => { const m = String(u || "").match(/(?:v=|youtu\.be\/|shorts\/|live\/)([\w-]{6,})/); return m ? m[1] : ""; };
 const palWatch = (n, info) => info.yt || "https://www.youtube.com/results?search_query=" + encodeURIComponent("아이유의 팔레트 " + (String(n).startsWith("sp") ? "Mini Palette" : "Ep." + n));
 const palShort = (g) => g.replace(/\s*\(.*\)$/, "");
@@ -61,12 +76,12 @@ function renderPalette() {
   const el = $("#pal-body"); if (!el) return;
   const P = state.pal, q = normText(P.q || "");
   const rows = PAL_EPS.map((e) => ({ e, info: palInfo(String(e[0])) }))
-    .filter(({ e, info }) => (!P.only || info.iu || info.guest || info.duet) && (!q || normText([e[2], e[3], info.iu, info.guest, info.duet].join(" ")).includes(q)))
+    .filter(({ e, info }) => (!P.only || info.iu || info.guest) && (!q || normText([e[2], e[3], info.iu, info.guest].join(" ")).includes(q)))
     .reverse(); // newest first
-  const filled = PAL_EPS.filter((e) => { const i = palInfo(String(e[0])); return i.iu || i.guest || i.duet; }).length;
+  const filled = PAL_EPS.filter((e) => { const i = palInfo(String(e[0])); return i.iu || i.guest; }).length;
   el.innerHTML = `<div class="pal-intro panel">
       <div class="pal-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-      <p>O talk show da IU no canal <a href="https://www.youtube.com/@dlwlrma" target="_blank" rel="noopener noreferrer">이지금 [IU Official]</a>. No quadro <b>Color Switch</b>, a IU canta uma música do convidado e o convidado canta uma da IU. ${PAL_EPS.length} episódios desde 2020; ${filled} com o Color Switch preenchido.</p>
+      <p>O talk show da IU no canal <a href="https://www.youtube.com/@dlwlrma" target="_blank" rel="noopener noreferrer">이지금 [IU Official]</a>. No quadro <b>Color Switch</b>, o convidado canta uma música da IU e a IU canta uma do convidado (às vezes, em dueto). ${PAL_EPS.length} episódios desde 2020; ${filled} com o Color Switch preenchido.</p>
     </div>
     <div class="pal-tools">
       <input type="search" id="pal-q" placeholder="Buscar convidado ou música" aria-label="Buscar convidado ou música" value="${esc(P.q || "")}">
@@ -75,25 +90,28 @@ function renderPalette() {
     ${rows.length ? `<div class="pal-grid">${rows.map(({ e, info }) => palCardHtml(e, info)).join("")}</div>` : `<p class="hint">Nada encontrado.</p>`}`;
   if (typeof hydrateArt === "function") hydrateArt();
 }
+const PAL_DUET = '<span class="pal-duet" title="Cantada em dueto">🎤 Dueto</span>';
 function palCardHtml(e, info) {
   const [n, date, guest, title, artName] = e, id = String(n), sp = id.startsWith("sp"), vid = palYtId(info.yt), who = palShort(guest);
-  const edit = state.canEdit && state.pal.edit === id;
-  const cs = info.iu || info.guest || info.duet ? `<dl class="pal-cs">
-      ${info.iu ? `<div><dt>IU canta ${esc(who)}</dt><dd>${esc(info.iu)}</dd></div>` : ""}
-      ${info.guest ? `<div><dt>${esc(who)} canta IU</dt><dd>${spotifyLink(info.guest.replace(/\s*\(.*\)$/, ""), "IU")}</dd></div>` : ""}
-      ${info.duet ? `<div><dt>Dueto</dt><dd>${esc(info.duet)}</dd></div>` : ""}</dl>` : `<p class="pal-cs-empty">Color Switch ainda não preenchido.</p>`;
+  const edit = state.canEdit && state.pal.edit === id, has = info.iu || info.guest;
+  const row = (label, song, duet, artist) => `<div class="pal-row${song ? "" : " none"}"><dt>${esc(label)}</dt><dd>${song ? `${artist ? spotifyLink(song.replace(/\s*\(.*\)$/, ""), artist) : esc(song)}${duet ? PAL_DUET : ""}` : "—"}</dd></div>`;
+  const cs = `<dl class="pal-cs${has ? "" : " none"}">
+      ${row("Música da IU", info.iu, info.iuDuet, "IU")}
+      ${row("Música do convidado", info.guest, info.guestDuet, artName || who)}
+      ${has ? "" : `<p class="pal-cs-empty">Color Switch ainda não preenchido</p>`}</dl>`;
   const form = edit ? `<form class="pal-form" data-pal-form="${esc(id)}">
-      <label class="field"><span>IU canta (música do convidado)</span><input name="iu" maxlength="150" value="${esc(info.iu || "")}"></label>
-      <label class="field"><span>Convidado canta (música da IU)</span><input name="guest" maxlength="150" value="${esc(info.guest || "")}"></label>
-      <label class="field"><span>Dueto</span><input name="duet" maxlength="150" value="${esc(info.duet || "")}"></label>
+      <label class="field"><span>Música da IU <small>(cantada pelo convidado)</small></span><input name="iu" maxlength="150" value="${esc(info.iu || "")}"></label>
+      <label class="check"><input type="checkbox" name="iuDuet"${info.iuDuet ? " checked" : ""}> Foi um dueto</label>
+      <label class="field"><span>Música do convidado <small>(cantada pela IU)</small></span><input name="guest" maxlength="150" value="${esc(info.guest || "")}"></label>
+      <label class="check"><input type="checkbox" name="guestDuet"${info.guestDuet ? " checked" : ""}> Foi um dueto</label>
       <label class="field"><span>Link do episódio no YouTube</span><input name="yt" maxlength="200" placeholder="https://www.youtube.com/watch?v=…" value="${esc(info.yt || "")}"></label>
       <div class="pal-form-act"><button class="btn sm primary" type="submit">Salvar</button><button class="btn sm ghost" type="button" data-pal="cancel">Cancelar</button></div></form>` : "";
-  return `<article class="panel pal-card${cs.includes("pal-cs-empty") ? " pal-nocs" : ""}" id="pal-${esc(id)}">
+  return `<article class="panel pal-card${has ? "" : " pal-nocs"}${edit ? " editing" : ""}" id="pal-${esc(id)}">
     <a class="pal-thumb" href="${esc(palWatch(n, info))}" target="_blank" rel="noopener noreferrer" aria-label="Assistir ${sp ? "Mini Palette" : "Ep. " + n} com ${esc(who)} no YouTube">
       ${vid ? `<img src="https://i.ytimg.com/vi/${esc(vid)}/mqdefault.jpg" alt="" loading="lazy">` : `<span class="pal-av">${artName ? avatarHtml({ type: "artist", name: artName, label: who }) : `<span class="av" style="--h:${hue(who)}"><b>${esc(initials((guest.match(/\(([^)]+)\)/) || [, who])[1]))}</b></span>`}</span>`}
       <span class="pal-ep">${sp ? "Especial" : "Ep. " + n}</span><span class="pal-play" aria-hidden="true">▶</span></a>
-    <div class="pal-txt"><p class="pal-date">${esc(fmtDate(date))}</p><h3>${esc(guest)}</h3><p class="pal-title">${esc(title)}</p></div>
-    ${cs}${form}
+    <div class="pal-txt"><p class="pal-date">${esc(fmtDate(date))}</p><h3 title="${esc(guest)}">${esc(guest)}</h3><p class="pal-title" title="${esc(title)}">${esc(title)}</p></div>
+    ${edit ? form : cs}
     ${state.canEdit && !edit ? `<button class="btn sm ghost pal-edit" type="button" data-pal="edit" data-id="${esc(id)}">Editar Color Switch</button>` : ""}
   </article>`;
 }
@@ -105,7 +123,7 @@ document.addEventListener("click", (ev) => {
 document.addEventListener("submit", async (ev) => {
   const f = ev.target.closest && ev.target.closest("[data-pal-form]"); if (!f) return;
   ev.preventDefault();
-  const ep = f.dataset.palForm, data = { iu: f.iu.value, guest: f.guest.value, duet: f.duet.value, yt: f.yt.value.trim() };
+  const ep = f.dataset.palForm, data = { iu: f.iu.value, iuDuet: f.iuDuet.checked, guest: f.guest.value, guestDuet: f.guestDuet.checked, yt: f.yt.value.trim() };
   if (data.yt && !palYtId(data.yt)) { toast("Cole um link do YouTube (youtube.com/watch?v=… ou youtu.be/…)."); return; }
   try { const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ palette: { ep, data } }) }); state.pal.data = j.palette; state.pal.edit = null; toast("Episódio salvo."); }
   catch (e) { toast(errMsg(e)); }

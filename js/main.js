@@ -20,7 +20,7 @@ function switchView(v) {
   const crumb = $("#crumb"), tab = $("#t-" + v);
   navReveal(tab); if (crumb && tab) crumb.textContent = tab.textContent.replace(/\d+$/, "").trim();
   // the live calendar is its own area: no covers numbers or covers database notice there
-  if (v === "palette" && !document.documentElement.hasAttribute("data-iu")) v = "agenda"; // a secret of the lilac mode
+  if (v === "palette" && !(typeof palOpen === "function" && palOpen())) v = "agenda"; // a secret: lilac mode or "palette" typed
   const live = v === "agenda" || v === "enquetes";
   document.body.dataset.area = live ? "live" : "covers";
   const root = $("#crumb-root"); if (root) root.textContent = v === "palette" ? "UAENA" : live ? "Live do Tohr" : "Lee Mujin Service";

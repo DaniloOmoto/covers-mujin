@@ -29,7 +29,8 @@ test("favoritos: a rota pede a senha e guarda no banco", async () => {
 
 test("IU's Palette: preencher um episódio, validar o vídeo e não apagar os outros", async () => {
   const { default: handler, cleanPalette } = await import("../api/settings.js");
-  assert.deepEqual(cleanPalette({ "21": { iu: " Hurt ", yt: "https://evil.example/x" }, lixo: { iu: "x" }, "22": {} }), { "21": { iu: "Hurt" } });
+  assert.deepEqual(cleanPalette({ "21": { iu: " Celebrity ", yt: "https://evil.example/x", guestDuet: true }, lixo: { iu: "x" }, "22": {} }), { "21": { iu: "Celebrity" } });
+  assert.deepEqual(cleanPalette({ "32": { iu: "Palette", iuDuet: 1 } }), { "32": { iu: "Palette", iuDuet: true } });
   const call = (method, url, body, headers = {}) => new Promise((ok) => {
     const res = { statusCode: 200, setHeader() {}, end(b) { ok([this.statusCode, JSON.parse(b)]); } };
     handler({ method, url, query: Object.fromEntries(new URL(url, "http://x").searchParams), headers, body: body ? JSON.stringify(body) : undefined }, res);

@@ -26,7 +26,8 @@ export function cleanPalette(all) {
   for (const [k, v] of Object.entries(all && typeof all === "object" ? all : {})) {
     if (!PAL_EP.test(k) || !v || typeof v !== "object") continue;
     const t = (x) => String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, 150);
-    const e = { iu: t(v.iu), guest: t(v.guest), duet: t(v.duet), yt: YT.test(String(v.yt || "")) ? String(v.yt).trim().slice(0, 200) : "" };
+    // iu: the IU song performed (by the guest, or as a duet); guest: the guest's song (by IU, or as a duet)
+    const e = { iu: t(v.iu), iuDuet: !!v.iuDuet && !!t(v.iu), guest: t(v.guest), guestDuet: !!v.guestDuet && !!t(v.guest), yt: YT.test(String(v.yt || "")) ? String(v.yt).trim().slice(0, 200) : "" };
     for (const f of Object.keys(e)) if (!e[f]) delete e[f];
     if (Object.keys(e).length) out[k] = e;
   }
@@ -85,8 +86,8 @@ export default async function handler(req, res) {
         const next = cleanPalette({ ...cur, [ep]: body.palette.data || {} });
         if (!next[ep]) delete next[ep];
         await db.hset(SETTINGS_KEY, { palette: JSON.stringify(next) });
-        const b = cur[ep] || {}, a = next[ep] || {}, lbl = { iu: "IU canta", guest: "Convidado canta IU", duet: "Dueto", yt: "Vídeo" };
-        const d = Object.keys(lbl).filter((f) => (b[f] || "") !== (a[f] || "")).map((f) => `${lbl[f]}: ${b[f] || "—"} → ${a[f] || "—"}`);
+        const b = cur[ep] || {}, a = next[ep] || {}, lbl = { iu: "Música da IU", iuDuet: "Música da IU em dueto", guest: "Música do convidado", guestDuet: "Música do convidado em dueto", yt: "Vídeo" };
+        const d = Object.keys(lbl).filter((f) => (b[f] || "") !== (a[f] || "")).map((f) => `${lbl[f]}: ${b[f] === true ? "sim" : b[f] || "—"} → ${a[f] === true ? "sim" : a[f] || "—"}`);
         await logChange(req, withUndo({ area: "agenda", action: "editado", title: `IU's Palette · Ep. ${ep.replace(/^sp/, "Especial ")}`, details: d.length ? d : ["Salvo sem mudanças"] }, [fieldOp(SETTINGS_KEY, "palette", raw, next)]));
         return send(res, 200, { palette: next });
       }
