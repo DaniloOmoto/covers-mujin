@@ -27,7 +27,9 @@ export function cleanPalette(all) {
     if (!PAL_EP.test(k) || !v || typeof v !== "object") continue;
     const t = (x) => String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, 150);
     // iu: the IU song performed (by the guest, or as a duet); guest: the guest's song (by IU, or as a duet)
-    const e = { iu: t(v.iu), iuDuet: !!v.iuDuet && !!t(v.iu), guest: t(v.guest), guestDuet: !!v.guestDuet && !!t(v.guest), yt: YT.test(String(v.yt || "")) ? String(v.yt).trim().slice(0, 200) : "" };
+    const e = { iu: t(v.iu), iuDuet: !!v.iuDuet && !!t(v.iu), guest: t(v.guest), guestDuet: !!v.guestDuet && !!t(v.guest), yt: YT.test(String(v.yt || "")) ? String(v.yt).trim().slice(0, 200) : "",
+      // a new episode added on the site (not in the built-in list): who, when, its title, and a name to find a photo
+      name: t(v.name).slice(0, 80), date: /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(v.date || "")) ? String(v.date) : "", title: t(v.title), art: t(v.art).slice(0, 80) };
     for (const f of Object.keys(e)) if (!e[f]) delete e[f];
     if (Object.keys(e).length) out[k] = e;
   }
@@ -86,9 +88,9 @@ export default async function handler(req, res) {
         const next = cleanPalette({ ...cur, [ep]: body.palette.data || {} });
         if (!next[ep]) delete next[ep];
         await db.hset(SETTINGS_KEY, { palette: JSON.stringify(next) });
-        const b = cur[ep] || {}, a = next[ep] || {}, lbl = { iu: "Música da IU", iuDuet: "Música da IU em dueto", guest: "Música do convidado", guestDuet: "Música do convidado em dueto", yt: "Vídeo" };
+        const b = cur[ep] || {}, a = next[ep] || {}, lbl = { name: "Convidado", date: "Data", title: "Título", iu: "Música da IU", iuDuet: "Música da IU em dueto", guest: "Música do convidado", guestDuet: "Música do convidado em dueto", yt: "Vídeo" };
         const d = Object.keys(lbl).filter((f) => (b[f] || "") !== (a[f] || "")).map((f) => `${lbl[f]}: ${b[f] === true ? "sim" : b[f] || "—"} → ${a[f] === true ? "sim" : a[f] || "—"}`);
-        await logChange(req, withUndo({ area: "agenda", action: "editado", title: `IU's Palette · Ep. ${ep.replace(/^sp/, "Especial ")}`, details: d.length ? d : ["Salvo sem mudanças"] }, [fieldOp(SETTINGS_KEY, "palette", raw, next)]));
+        await logChange(req, withUndo({ area: "agenda", action: !cur[ep] && next[ep] && next[ep].name ? "criado" : cur[ep] && cur[ep].name && !next[ep] ? "excluído" : "editado", title: `IU's Palette · Ep. ${ep.replace(/^sp/, "Especial ")}`, details: d.length ? d : ["Salvo sem mudanças"] }, [fieldOp(SETTINGS_KEY, "palette", raw, next)]));
         return send(res, 200, { palette: next });
       }
       if (body.agenda !== undefined) {

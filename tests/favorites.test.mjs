@@ -43,4 +43,9 @@ test("IU's Palette: preencher um episódio, validar o vídeo e não apagar os ou
   assert.deepEqual(Object.keys(g.palette), ["21", "31"]);
   assert.equal(g.palette["21"].guest, "Celebrity");
   assert.equal((await call("PUT", "/api/settings", { palette: { ep: "../x", data: {} } }, pw))[0], 400);
+  // a new episode, then deleted (empty data)
+  await call("PUT", "/api/settings", { palette: { ep: "35", data: { name: "Novo convidado", date: "2026-10-01", date2: "x", iu: "Love wins all" } } }, pw);
+  assert.deepEqual((await call("GET", "/api/settings"))[1].palette["35"], { iu: "Love wins all", name: "Novo convidado", date: "2026-10-01" });
+  await call("PUT", "/api/settings", { palette: { ep: "35", data: {} } }, pw);
+  assert.equal("35" in (await call("GET", "/api/settings"))[1].palette, false);
 });
