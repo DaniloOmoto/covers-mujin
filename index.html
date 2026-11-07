@@ -46,6 +46,7 @@
       <button class="tab" role="tab" id="t-grupos" data-view="grupos" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M15.5 14.2A5 5 0 0 1 21.5 19"/></svg>Grupos</button>
       <button class="tab" role="tab" id="t-conexoes" data-view="conexoes" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8.3 7.1 15.7 7.4M7 8.4l1.4 7.2M16.5 10.1l-5.6 6.2"/></svg>Conexões</button>
       <button class="tab" role="tab" id="t-planilha" data-view="planilha" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Planilha</button>
+      <button class="tab tab-iu" role="tab" id="t-palette" data-view="palette" aria-selected="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="14.5" cy="7" r="1.2"/></svg>IU's Palette</button>
     </nav>
     <a class="reacts side-reacts" href="https://cinefy.gg/tohr" target="_blank" rel="noopener noreferrer" aria-label="Assista os reacts em: tohr | Cinefy (abre em outra aba)">
       <img class="cf-ic" src="/assets/img/cinefy.png" alt="" width="28" height="28"><span>Assista os reacts em:<b>tohr | Cinefy</b></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
@@ -159,6 +160,11 @@
         <div id="poll-body"></div>
       </section>
 
+      <section id="v-palette" class="view" hidden>
+        <div class="section-head"><h1>IU's Palette 🎨</h1><span class="spacer"></span><span class="hint">아이유의 팔레트 · Color Switch</span></div>
+        <div id="pal-body"></div>
+      </section>
+
       <section id="v-artista" class="view" hidden>
         <div class="section-head"><a class="btn sm ghost back" href="#ranking">← Ranking</a></div>
         <div id="a-body"></div>
@@ -242,6 +248,7 @@
 <script src="/js/agenda-export.js"></script>
 <script src="/js/polls.js"></script>
 <script src="/js/easter-iu.js"></script>
+<script src="/js/iu-palette.js"></script>
 <script src="/js/search.js"></script>
 <script src="/js/main.js"></script>
 </body>

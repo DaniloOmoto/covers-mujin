@@ -20,16 +20,18 @@ function switchView(v) {
   const crumb = $("#crumb"), tab = $("#t-" + v);
   navReveal(tab); if (crumb && tab) crumb.textContent = tab.textContent.replace(/\d+$/, "").trim();
   // the live calendar is its own area: no covers numbers or covers database notice there
+  if (v === "palette" && !document.documentElement.hasAttribute("data-iu")) v = "agenda"; // a secret of the lilac mode
   const live = v === "agenda" || v === "enquetes";
   document.body.dataset.area = live ? "live" : "covers";
-  const root = $("#crumb-root"); if (root) root.textContent = live ? "Live do Tohr" : "Lee Mujin Service";
-  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v && !location.hash.startsWith("#" + v + "/")) history.replaceState(null, "", "#" + v); } catch (e) {} }
+  const root = $("#crumb-root"); if (root) root.textContent = v === "palette" ? "UAENA" : live ? "Live do Tohr" : "Lee Mujin Service";
+  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes · Central do Tohr" : v === "palette" ? "IU's Palette · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v && !location.hash.startsWith("#" + v + "/")) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
   if (v === "planilha" && state.canEdit && typeof loadLog === "function") loadLog();
   if (v === "artista") { renderArtist(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
   if (v === "conexoes") { renderConnections(); hydrateArt(); }
   if (v === "agenda" && typeof renderAgenda === "function") renderAgenda();
   if (v === "enquetes" && typeof loadPolls === "function") loadPolls();
+  if (v === "palette" && typeof loadPalette === "function") loadPalette();
   if (v === "convidado" && typeof renderGuest === "function") { renderGuest(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
   if (v === "planilha" && typeof renderReview === "function") renderReview();
 }
@@ -204,7 +206,7 @@ function routeFromHash() {
   }
   if (h.startsWith("convidado/")) { try { state.guestKey = decodeURIComponent(h.slice(10)); } catch (e) { state.guestKey = h.slice(10); } switchView("convidado"); return; }
   if (h.startsWith("artista/")) { try { state.artistName = decodeURIComponent(h.slice(8)); } catch (e) { state.artistName = h.slice(8); } state.picker = null; switchView("artista"); return; }
-  if (["ranking", "episodios", "grupos", "conexoes", "agenda", "planilha"].includes(h)) switchView(h);
+  if (["ranking", "episodios", "grupos", "conexoes", "agenda", "planilha", "palette"].includes(h)) switchView(h);
   else if (!h) switchView("agenda"); // the site opens on the live calendar
 }
 // phone header: the tabs scroll sideways; a fade on the edge shows there is more, and the open tab is kept in view
