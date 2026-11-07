@@ -39,6 +39,7 @@ const AG_SEED = {
   ].map(([type, name, status, progress]) => ({ id: agSlug(name), type, name, status, progress })),
 };
 function agSlug(s) { return (normText(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "c").slice(0, 60); }
+state.agPastOpen = new Set(); // phones: past days are folded; the dates opened by a tap
 state.agenda = null; state.agLoaded = false; state.agEdit = null; state.agFilter = state.agFilter || "watching"; state.agType = "";
 
 async function loadAgenda() {
@@ -138,8 +139,10 @@ function renderAgenda() {
   else banner = `<div class="ag-banner off"><b>${current ? "Sem mais lives nesta semana" : now.date > last ? "A agenda desta semana já passou" : "Agenda da próxima semana"}</b><span>${now.date > last ? "A agenda nova ainda não foi publicada." : ""}</span>${agAlertBtn()}${agTwitch(a)}</div>`;
   const days = a.week.map((d, i) => {
     const past = d.date < now.date, today = d.date === now.date, live = isLive && (st && st.live ? st.day === d : today);
-    return `<article class="ag-day${d.off ? " off" : ""}${past ? " past" : ""}${today ? " today" : ""}${live ? " live" : ""}" aria-label="${AG_DAYS[i]}, ${fmt(d.date)}">
-      <header><span class="ag-wd">${AG_DAYS[i]}${today ? ' <em>hoje</em>' : ""}</span><span class="ag-date">${fmt(d.date)}</span>${d.off ? "" : `<button class="icon-btn ag-day-share" type="button" data-ag="share" data-v="day" data-i="${i}" aria-label="Compartilhar ${AG_DAYS[i]}" title="Compartilhar o dia"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button>`}</header>
+    // phones fold a past day to its header; a tap on the header opens it
+    const fold = past && !d.off && d.items.length, open = fold && state.agPastOpen.has(d.date);
+    return `<article class="ag-day${d.off ? " off" : ""}${past ? " past" : ""}${fold ? " foldable" : ""}${open ? " open" : ""}${today ? " today" : ""}${live ? " live" : ""}" aria-label="${AG_DAYS[i]}, ${fmt(d.date)}">
+      <header${fold ? ` data-ag="past" data-v="${d.date}"` : ""}><span class="ag-wd">${AG_DAYS[i]}${today ? ' <em>hoje</em>' : ""}</span>${fold ? `<button class="ag-past-toggle" type="button" aria-expanded="${open}" aria-label="${open ? "Esconder" : "Mostrar"} o que teve ${AG_DAYS[i]}">${plural(d.items.length, "item", "itens")}<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>` : ""}<span class="ag-date">${fmt(d.date)}</span>${d.off ? "" : `<button class="icon-btn ag-day-share" type="button" data-ag="share" data-v="day" data-i="${i}" aria-label="Compartilhar ${AG_DAYS[i]}" title="Compartilhar o dia"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button>`}</header>
       <p class="ag-time">${live ? '<span class="ag-live-dot" aria-hidden="true"></span>' : ""}${esc(durLabel(d))}</p>
       ${d.items.length ? `<ul class="ag-items">${d.items.map((t) => {
         const it = agItem(t), c = it.cls !== "show" && it.cls !== "publi" ? agContentFor(it.name, a.contents) : null, mujin = /lee\s*mujin/i.test(t);
@@ -265,6 +268,14 @@ document.addEventListener("click", async (ev) => {
   }
   if (act === "hist") { state.agHist = !state.agHist; lsSet("mujin_ag_hist", state.agHist ? "1" : ""); renderAgenda(); return; }
   if (act === "filter") { state.agFilter = b.dataset.v; renderAgenda(); }
+  if (act === "past") { // a past day on a phone: open or fold it (the share button inside the header keeps its own action)
+    if (ev.target.closest(".ag-day-share")) return;
+    const day = b.closest(".ag-day"), d = b.dataset.v, open = !state.agPastOpen.has(d);
+    if (open) state.agPastOpen.add(d); else state.agPastOpen.delete(d);
+    day.classList.toggle("open", open);
+    const t = day.querySelector(".ag-past-toggle"); if (t) { t.setAttribute("aria-expanded", String(open)); t.setAttribute("aria-label", t.getAttribute("aria-label").replace(/^(Esconder|Mostrar)/, open ? "Esconder" : "Mostrar")); }
+    return;
+  }
   else if (act === "type") { state.agType = b.dataset.v; renderAgenda(); }
   else if (act === "edit") { state.agEdit = { week: agClone(a.week) }; renderAgenda(); window.scrollTo && window.scrollTo(0, 0); }
   else if (act === "edit-links") { state.agEdit = { links: agClone(a.links) }; renderAgenda(); }
