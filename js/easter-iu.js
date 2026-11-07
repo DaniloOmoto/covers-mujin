@@ -16,6 +16,7 @@
 //  • hold the mouse on her photo -> days left until her birthday
 //  • the search understands 아이유, 이지은, Lee Ji-eun and dlwlrma as IU, and those names (not "iu") add a hidden result:
 //    the "Arquivo da IU" (her discography, acting, trivia and a 5-question "Quiz da IU") with a profile card to share. In lilac mode it also opens from "Arquivo da IU" beside the badge
+//  • lilac mode also unlocks the "IU's Palette" tab (js/iu-palette.js): every episode of her talk show and its Color Switch
 //  • in lilac mode, IU's songs get a 💜 beside the title (css)
 //  • a message in the browser console
 const IU_ALIASES = ["아이유", "이지은", "lee ji eun", "lee jieun", "dlwlrma", "이지금", "uaena", "유애나"];
@@ -115,7 +116,10 @@ function iuMode(on) {
     const a = document.createElement("button"); a.type = "button"; a.className = "iu-mode iu-arch-open"; a.textContent = "Arquivo da IU";
     a.title = "Tudo da IU no site"; a.addEventListener("click", () => iuOpenAll());
     const crumbs = $(".crumbs"); if (crumbs) { crumbs.insertBefore(b, $("#gs-open")); crumbs.insertBefore(a, $("#gs-open")); }
-  } else if (!on && b) { b.remove(); const a = document.querySelector(".iu-arch-open"); if (a) a.remove(); }
+  } else if (!on && b) {
+    b.remove(); const a = document.querySelector(".iu-arch-open"); if (a) a.remove();
+    const pv = $("#v-palette"); if (pv && !pv.hidden) location.hash = "agenda"; // the IU's Palette tab only exists in this mode
+  }
   return on;
 }
 

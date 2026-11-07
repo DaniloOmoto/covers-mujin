@@ -2,6 +2,7 @@
 // GET /api/settings?live=1             -> { live: true | false | null }   is tohr streaming on Twitch right now (cached 60 s)
 // PUT /api/settings  { marathon }      -> saves the marathon guide settings                      (password)
 // PUT /api/settings  { agenda }        -> saves the live calendar (week, links, contents)        (password)
+// PUT /api/settings  { palette: { ep, data } } -> fills one episode of the IU's Palette tab (Color Switch songs, video) (password)
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
 // PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
 import { redis, send, checkAuth, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda } from "./_lib.js";
@@ -17,6 +18,19 @@ export function applyFavs(cur, change) {
   for (const id of list(change && change.add)) set.add(id);
   for (const id of list(change && change.remove)) set.delete(id);
   return [...set].slice(-FAV_MAX);
+}
+// IU's Palette (lilac-mode tab): what editors filled in for each episode, { "21": { iu, guest, duet, yt } }
+const PAL_EP = /^(\d{1,3}|sp\d{1,2})$/, YT = /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?v=|shorts\/|live\/)|youtu\.be\/)[\w-]{6,}/;
+export function cleanPalette(all) {
+  const out = {};
+  for (const [k, v] of Object.entries(all && typeof all === "object" ? all : {})) {
+    if (!PAL_EP.test(k) || !v || typeof v !== "object") continue;
+    const t = (x) => String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, 150);
+    const e = { iu: t(v.iu), guest: t(v.guest), duet: t(v.duet), yt: YT.test(String(v.yt || "")) ? String(v.yt).trim().slice(0, 200) : "" };
+    for (const f of Object.keys(e)) if (!e[f]) delete e[f];
+    if (Object.keys(e).length) out[k] = e;
+  }
+  return out;
 }
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
 
@@ -53,7 +67,7 @@ export default async function handler(req, res) {
     }
     if (req.method === "GET") {
       const all = (await db.hgetall(SETTINGS_KEY)) || {};
-      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)) }, { "Cache-Control": "no-store" });
+      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)) }, { "Cache-Control": "no-store" });
     }
     if (!checkAuth(req, res)) return;
     if (!requireDb(res)) return;
@@ -63,6 +77,18 @@ export default async function handler(req, res) {
         const favs = applyFavs(parse(await db.hget(SETTINGS_KEY, "favs")), body.favs);
         await db.hset(SETTINGS_KEY, { favs: JSON.stringify(favs) });
         return send(res, 200, { favs });
+      }
+      if (body.palette !== undefined) {
+        const ep = String((body.palette && body.palette.ep) || "");
+        if (!PAL_EP.test(ep)) return send(res, 400, { error: "Episódio inválido." });
+        const raw = await db.hget(SETTINGS_KEY, "palette"), cur = cleanPalette(parse(raw));
+        const next = cleanPalette({ ...cur, [ep]: body.palette.data || {} });
+        if (!next[ep]) delete next[ep];
+        await db.hset(SETTINGS_KEY, { palette: JSON.stringify(next) });
+        const b = cur[ep] || {}, a = next[ep] || {}, lbl = { iu: "IU canta", guest: "Convidado canta IU", duet: "Dueto", yt: "Vídeo" };
+        const d = Object.keys(lbl).filter((f) => (b[f] || "") !== (a[f] || "")).map((f) => `${lbl[f]}: ${b[f] || "—"} → ${a[f] || "—"}`);
+        await logChange(req, withUndo({ area: "agenda", action: "editado", title: `IU's Palette · Ep. ${ep.replace(/^sp/, "Especial ")}`, details: d.length ? d : ["Salvo sem mudanças"] }, [fieldOp(SETTINGS_KEY, "palette", raw, next)]));
+        return send(res, 200, { palette: next });
       }
       if (body.agenda !== undefined) {
         const ag = cleanAgenda(body.agenda);

@@ -26,3 +26,20 @@ test("favoritos: a rota pede a senha e guarda no banco", async () => {
   // the public settings don't carry them
   assert.equal("favs" in (await call("GET", "/api/settings"))[1], false);
 });
+
+test("IU's Palette: preencher um episódio, validar o vídeo e não apagar os outros", async () => {
+  const { default: handler, cleanPalette } = await import("../api/settings.js");
+  assert.deepEqual(cleanPalette({ "21": { iu: " Hurt ", yt: "https://evil.example/x" }, lixo: { iu: "x" }, "22": {} }), { "21": { iu: "Hurt" } });
+  const call = (method, url, body, headers = {}) => new Promise((ok) => {
+    const res = { statusCode: 200, setHeader() {}, end(b) { ok([this.statusCode, JSON.parse(b)]); } };
+    handler({ method, url, query: Object.fromEntries(new URL(url, "http://x").searchParams), headers, body: body ? JSON.stringify(body) : undefined }, res);
+  });
+  const pw = { "x-app-password": "pw" };
+  assert.equal((await call("PUT", "/api/settings", { palette: { ep: "21", data: { iu: "Hurt" } } }))[0], 401);
+  await call("PUT", "/api/settings", { palette: { ep: "21", data: { iu: "Hurt", guest: "Celebrity", yt: "https://www.youtube.com/watch?v=MSQhnXRdECs" } } }, pw);
+  await call("PUT", "/api/settings", { palette: { ep: "31", data: { iu: "ELEVEN" } } }, pw);
+  const [, g] = await call("GET", "/api/settings");
+  assert.deepEqual(Object.keys(g.palette), ["21", "31"]);
+  assert.equal(g.palette["21"].guest, "Celebrity");
+  assert.equal((await call("PUT", "/api/settings", { palette: { ep: "../x", data: {} } }, pw))[0], 400);
+});
