@@ -54,9 +54,15 @@ const PAL_KNOWN = {
   "31": { iu: "Holssi (홀씨)", guest: "ELEVEN" },
   "32": { iu: "Palette (versão 2025)", iuDuet: true, guest: "THAT XX · Butterfly" },
 };
-// the official videos found on her channel (the rest open a YouTube search)
-const PAL_VIDEOS = { "1": "JdYqY1YTgbQ", "2": "MI5ChXiW8oY", "3": "J4BZNlUNUsA", "4": "cFppUAKWM_E", "5": "2LnCaecCDd0", "6": "Y-4m_bwhdVA",
-  "7": "L1vjymW7eNg", "8": "nvuJXEuYNr8", "9": "mrBwXXj0p34", "10": "DkO0z4-FHJ0", "21": "MSQhnXRdECs" };
+// the official videos on her channel (found by title; Ep. 34 still opens a YouTube search)
+const PAL_VIDEOS = {
+  "1": "JdYqY1YTgbQ", "2": "MI5ChXiW8oY", "3": "J4BZNlUNUsA", "4": "cFppUAKWM_E", "5": "2LnCaecCDd0", "6": "Y-4m_bwhdVA", 
+  "7": "L1vjymW7eNg", "8": "nvuJXEuYNr8", "9": "mrBwXXj0p34", "10": "DkO0z4-FHJ0", "11": "4vDh05pwc7U", "12": "kUOIJ2OFxsY", 
+  "13": "x93bn7dGN3w", "14": "nw1qH6vR-8o", "15": "40bRn--FL3Y", "17": "nfpeLXirBc0", "18": "Noku6OCqyeo", "19": "OP9I2w7UMDc", 
+  "20": "K50_QEMYqg8", "21": "MSQhnXRdECs", "22": "fdJLdQFgDiM", "23": "DFvKDNgbPrc", "24": "ebu2cxRXU-I", "25": "jjeGH2df_qw", 
+  "26": "pf7QYivvs4c", "27": "7EHLhS4sNhs", "28": "Ho-LkB1VWv4", "29": "RWf25nVfBlw", "30": "2rwrOtpQCl4", "31": "occjvSuXgy0", 
+  "32": "96v6HW7ozR8", "33": "WE4LU1ks8u4", "sp1": "C52Mm5ZCj7U"
+};
 state.pal = { data: null, q: "", only: false, edit: null };
 async function loadPalette() {
   try { const j = await (await fetch("/api/settings", { cache: "no-store" })).json(); state.pal.data = j.palette || {}; }
