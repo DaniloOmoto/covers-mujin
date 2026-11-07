@@ -7,7 +7,8 @@
 //    the excerpt in assets/audio plays (three clicks again stop it)
 //  • on 16/05 (her birthday, 1993) and 18/09 (debut with 미아 "Lost Child", 2008) a small note shows in the top bar
 //  • on her page, ↑ ↑ ↑ (three steps up) does the same as the three clicks
-//  • type "palette" (2017) -> the highlight color runs through a palette and stops on one (again: back to normal)
+//  • type "palette" (2017) -> the highlight color runs through a palette and stops on one (again: back to normal), and
+//    the IU's Palette tab is unlocked for good in this browser
 //  • type "blueming" (2019) -> blue flowers rise from the bottom corners
 //  • "Hotel del Luna" (2019): between midnight and 6 am her page shows a moon; type "luna" to see it any time (again: hide)
 //  • type "celebrity" (2021) -> the photos on screen shine for a few seconds
@@ -79,7 +80,7 @@ document.addEventListener("keydown", (ev) => {
     iuTyped = "";
     iuFloat(["💜", "🤍", "💜", "✨"], window.innerWidth / 2, window.innerHeight * 0.7, 22);
   } else if (iuTyped.endsWith("palette")) {
-    iuTyped = ""; iuPalette();
+    iuTyped = ""; iuPalette(); palUnlock(); // also opens the IU's Palette tab, for good in this browser
   } else if (iuTyped.endsWith("blueming")) {
     iuTyped = "";
     iuFloat(["✿", "💙", "✿", "❀"], 60, window.innerHeight - 40, 14, "iu-blue");
@@ -105,6 +106,14 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 
+// the IU's Palette tab: shown in lilac mode, or for good once "palette" was typed (data-pal, kept in this browser)
+function palUnlock() {
+  const first = !document.documentElement.hasAttribute("data-pal");
+  document.documentElement.setAttribute("data-pal", ""); lsSet("mujin_pal_tab", "1");
+  const t = $("#t-palette"); if (first && t) { t.classList.add("pal-new"); setTimeout(() => t.classList.remove("pal-new"), 2600); }
+}
+const palOpen = () => document.documentElement.hasAttribute("data-iu") || document.documentElement.hasAttribute("data-pal");
+if (lsGet("mujin_pal_tab", "") === "1") document.documentElement.setAttribute("data-pal", "");
 // lilac mode: the colors come from css (:root[data-iu]); a badge in the top bar shows it is on and turns it off
 function iuMode(on) {
   document.documentElement.toggleAttribute("data-iu", on);
@@ -118,7 +127,7 @@ function iuMode(on) {
     const crumbs = $(".crumbs"); if (crumbs) { crumbs.insertBefore(b, $("#gs-open")); crumbs.insertBefore(a, $("#gs-open")); }
   } else if (!on && b) {
     b.remove(); const a = document.querySelector(".iu-arch-open"); if (a) a.remove();
-    const pv = $("#v-palette"); if (pv && !pv.hidden) location.hash = "agenda"; // the IU's Palette tab only exists in this mode
+    const pv = $("#v-palette"); if (pv && !pv.hidden && !palOpen()) location.hash = "agenda"; // the tab needs this mode (or "palette")
   }
   return on;
 }
