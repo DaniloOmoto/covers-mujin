@@ -379,3 +379,10 @@ html.sc-open { overflow: hidden; }
   .pal-dots i { width: 9px; height: 9px; }
   .pal-tools input[type="search"] { max-width: none; flex: 1 1 100%; }
 }
+.pal-tools .spacer { flex: 1; }
+.pal-new { margin-bottom: 14px; max-width: 560px; }
+.pal-new-h { margin: 0; font-size: 15px; }
+.pal-new .pal-form { margin: 0 !important; }
+.pal-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pal-form-act .spacer { flex: 1; }
+.pal-form-act .danger { color: var(--danger); }

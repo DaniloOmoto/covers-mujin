@@ -72,7 +72,15 @@ const PAL_VIDEOS = {
   "26": "pf7QYivvs4c", "27": "7EHLhS4sNhs", "28": "Ho-LkB1VWv4", "29": "RWf25nVfBlw", "30": "2rwrOtpQCl4", "31": "occjvSuXgy0", 
   "32": "96v6HW7ozR8", "33": "WE4LU1ks8u4", "sp1": "C52Mm5ZCj7U"
 };
-state.pal = { data: null, q: "", only: false, edit: null };
+state.pal = { data: null, q: "", only: false, edit: null, adding: false };
+// the built-in list plus the episodes added on the site (saved with a name in /api/settings "palette"), oldest first
+function palEpisodes() {
+  const base = new Set(PAL_EPS.map((e) => String(e[0]))), data = state.pal.data || {};
+  const extra = Object.entries(data).filter(([k, v]) => !base.has(k) && v && v.name)
+    .map(([k, v]) => [/^\d+$/.test(k) ? Number(k) : k, v.date || "", v.name, v.title || "", v.art || "", true]);
+  return PAL_EPS.concat(extra).sort((a, b) => (a[1] || "9999").localeCompare(b[1] || "9999") || String(a[0]).localeCompare(String(b[0]), undefined, { numeric: true }));
+}
+const palNextNum = () => 1 + Math.max(0, ...palEpisodes().map((e) => (typeof e[0] === "number" ? e[0] : 0)));
 async function loadPalette() {
   try { const j = await (await fetch("/api/settings", { cache: "no-store" })).json(); state.pal.data = j.palette || {}; }
   catch (e) { state.pal.data = state.pal.data || {}; }
@@ -90,20 +98,41 @@ const palShort = (g) => g.replace(/\s*\(.*\)$/, "");
 function renderPalette() {
   const el = $("#pal-body"); if (!el) return;
   const P = state.pal, q = normText(P.q || "");
-  const rows = PAL_EPS.map((e) => ({ e, info: palInfo(String(e[0])) }))
+  const eps = palEpisodes();
+  const rows = eps.map((e) => ({ e, info: palInfo(String(e[0])) }))
     .filter(({ e, info }) => (!P.only || info.iu || info.guest) && (!q || normText([e[2], e[3], info.iu, info.guest].join(" ")).includes(q)))
     .reverse(); // newest first
-  const filled = PAL_EPS.filter((e) => { const i = palInfo(String(e[0])); return i.iu || i.guest; }).length;
+  const filled = eps.filter((e) => { const i = palInfo(String(e[0])); return i.iu || i.guest; }).length;
   el.innerHTML = `<div class="pal-intro panel">
       <div class="pal-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-      <p>O talk show da IU no canal <a href="https://www.youtube.com/@dlwlrma" target="_blank" rel="noopener noreferrer">이지금 [IU Official]</a>. No quadro <b>Color Switch</b>, o convidado canta uma música da IU e a IU canta uma do convidado (às vezes, em dueto). ${PAL_EPS.length} episódios desde 2020; ${filled} com o Color Switch preenchido.</p>
+      <p>O talk show da IU no canal <a href="https://www.youtube.com/@dlwlrma" target="_blank" rel="noopener noreferrer">이지금 [IU Official]</a>. No quadro <b>Color Switch</b>, o convidado canta uma música da IU e a IU canta uma do convidado (às vezes, em dueto). ${eps.length} episódios desde 2020; ${filled} com o Color Switch preenchido.</p>
     </div>
     <div class="pal-tools">
       <input type="search" id="pal-q" placeholder="Buscar convidado ou música" aria-label="Buscar convidado ou música" value="${esc(P.q || "")}">
       <label class="check"><input type="checkbox" id="pal-only"${P.only ? " checked" : ""}> Só com Color Switch</label>
+      ${state.canEdit && !P.adding ? `<span class="spacer"></span><button class="btn sm primary" type="button" data-pal="add">+ Novo episódio</button>` : ""}
     </div>
+    ${state.canEdit && P.adding ? `<div class="panel pal-new"><h2 class="pal-new-h">Novo episódio</h2>${palFormHtml("new", { date: new Date().toISOString().slice(0, 10) }, true)}</div>` : ""}
     ${rows.length ? `<div class="pal-grid">${rows.map(({ e, info }) => palCardHtml(e, info)).join("")}</div>` : `<p class="hint">Nada encontrado.</p>`}`;
   if (typeof hydrateArt === "function") hydrateArt();
+}
+// the form: songs and video for any episode; who/when/title too for an episode added on the site
+function palFormHtml(id, v, meta) {
+  const isNew = id === "new";
+  return `<form class="pal-form" data-pal-form="${esc(id)}">
+    ${meta ? `<div class="pal-form-row">
+      ${isNew ? `<label class="field"><span>Número</span><input name="num" type="number" min="1" max="999" required value="${palNextNum()}"></label>` : ""}
+      <label class="field"><span>Data</span><input name="date" type="date" required value="${esc(v.date || "")}"></label></div>
+    <label class="field"><span>Convidado</span><input name="name" maxlength="80" required placeholder="Ex.: 우즈 (WOODZ)" value="${esc(v.name || "")}"></label>
+    <label class="field"><span>Título do episódio <small>(opcional)</small></span><input name="title" maxlength="150" value="${esc(v.title || "")}"></label>
+    <label class="field"><span>Nome para buscar a foto <small>(opcional, em inglês)</small></span><input name="art" maxlength="80" placeholder="Ex.: WOODZ" value="${esc(v.art || "")}"></label>` : ""}
+    <label class="field"><span>Música da IU <small>(cantada pelo convidado)</small></span><input name="iu" maxlength="150" value="${esc(v.iu || "")}"></label>
+    <label class="check"><input type="checkbox" name="iuDuet"${v.iuDuet ? " checked" : ""}> Foi um dueto</label>
+    <label class="field"><span>Música do convidado <small>(cantada pela IU)</small></span><input name="guest" maxlength="150" value="${esc(v.guest || "")}"></label>
+    <label class="check"><input type="checkbox" name="guestDuet"${v.guestDuet ? " checked" : ""}> Foi um dueto</label>
+    <label class="field"><span>Link do episódio no YouTube</span><input name="yt" maxlength="200" placeholder="https://www.youtube.com/watch?v=…" value="${esc(v.yt || "")}"></label>
+    <div class="pal-form-act"><button class="btn sm primary" type="submit">${isNew ? "Adicionar episódio" : "Salvar"}</button><button class="btn sm ghost" type="button" data-pal="cancel">Cancelar</button>
+      ${meta && !isNew ? `<span class="spacer"></span><button class="btn sm ghost danger" type="button" data-pal="del" data-id="${esc(id)}">${state.pal.delArm === id ? "Excluir mesmo?" : "Excluir episódio"}</button>` : ""}</div></form>`;
 }
 const PAL_DUET = '<span class="pal-duet" title="Cantada em dueto">🎤 Dueto</span>';
 function palCardHtml(e, info) {
@@ -114,13 +143,7 @@ function palCardHtml(e, info) {
       ${row("Música da IU", info.iu, info.iuDuet, "IU")}
       ${row("Música do convidado", info.guest, info.guestDuet, artName || who)}
       ${has ? "" : `<p class="pal-cs-empty">Color Switch ainda não preenchido</p>`}</dl>`;
-  const form = edit ? `<form class="pal-form" data-pal-form="${esc(id)}">
-      <label class="field"><span>Música da IU <small>(cantada pelo convidado)</small></span><input name="iu" maxlength="150" value="${esc(info.iu || "")}"></label>
-      <label class="check"><input type="checkbox" name="iuDuet"${info.iuDuet ? " checked" : ""}> Foi um dueto</label>
-      <label class="field"><span>Música do convidado <small>(cantada pela IU)</small></span><input name="guest" maxlength="150" value="${esc(info.guest || "")}"></label>
-      <label class="check"><input type="checkbox" name="guestDuet"${info.guestDuet ? " checked" : ""}> Foi um dueto</label>
-      <label class="field"><span>Link do episódio no YouTube</span><input name="yt" maxlength="200" placeholder="https://www.youtube.com/watch?v=…" value="${esc(info.yt || "")}"></label>
-      <div class="pal-form-act"><button class="btn sm primary" type="submit">Salvar</button><button class="btn sm ghost" type="button" data-pal="cancel">Cancelar</button></div></form>` : "";
+  const form = edit ? palFormHtml(id, { ...info, name: guest, date, title, art: artName }, !!e[5]) : "";
   return `<article class="panel pal-card${has ? "" : " pal-nocs"}${edit ? " editing" : ""}" id="pal-${esc(id)}">
     <a class="pal-thumb" href="${esc(palWatch(n, info))}" target="_blank" rel="noopener noreferrer" aria-label="Assistir ${sp ? "Mini Palette" : "Ep. " + n} com ${esc(who)} no YouTube">
       ${vid ? `<img src="https://i.ytimg.com/vi/${esc(vid)}/mqdefault.jpg" alt="" loading="lazy">` : `<span class="pal-av">${artName ? avatarHtml({ type: "artist", name: artName, label: who }) : `<span class="av" style="--h:${hue(who)}"><b>${esc(initials((guest.match(/\(([^)]+)\)/) || [, who])[1]))}</b></span>`}</span>`}
@@ -133,14 +156,23 @@ function palCardHtml(e, info) {
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest && ev.target.closest("[data-pal]"); if (!b) return;
   if (b.dataset.pal === "edit") { state.pal.edit = b.dataset.id; renderPalette(); const f = $(`#pal-${CSS.escape(b.dataset.id)} input[name=iu]`); if (f) f.focus(); }
-  if (b.dataset.pal === "cancel") { state.pal.edit = null; renderPalette(); }
+  if (b.dataset.pal === "cancel") { state.pal.edit = null; state.pal.adding = false; state.pal.delArm = null; renderPalette(); }
+  if (b.dataset.pal === "add") { state.pal.adding = true; state.pal.edit = null; renderPalette(); const f = $('.pal-new input[name=name]'); if (f) f.focus(); }
+  if (b.dataset.pal === "del") palDelete(b.dataset.id);
 });
 document.addEventListener("submit", async (ev) => {
   const f = ev.target.closest && ev.target.closest("[data-pal-form]"); if (!f) return;
   ev.preventDefault();
-  const ep = f.dataset.palForm, data = { iu: f.iu.value, iuDuet: f.iuDuet.checked, guest: f.guest.value, guestDuet: f.guestDuet.checked, yt: f.yt.value.trim() };
+  let ep = f.dataset.palForm;
+  const data = { iu: f.iu.value, iuDuet: f.iuDuet.checked, guest: f.guest.value, guestDuet: f.guestDuet.checked, yt: f.yt.value.trim() };
+  if (f.name) { data.name = f.name.value.trim(); data.date = f.date.value; data.title = f.title.value; data.art = f.art.value.trim(); if (!data.name) { toast("Escreva o convidado."); return; } }
+  if (ep === "new") {
+    ep = String(Number(f.num.value) || 0);
+    if (ep === "0") { toast("Escreva o número do episódio."); return; }
+    if (palEpisodes().some((e) => String(e[0]) === ep)) { toast(`O Ep. ${ep} já existe. Use outro número ou edite o card dele.`); return; }
+  }
   if (data.yt && !palYtId(data.yt)) { toast("Cole um link do YouTube (youtube.com/watch?v=… ou youtu.be/…)."); return; }
-  try { const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ palette: { ep, data } }) }); state.pal.data = j.palette; state.pal.edit = null; toast("Episódio salvo."); }
+  try { const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ palette: { ep, data } }) }); state.pal.data = j.palette; state.pal.edit = null; const added = state.pal.adding; state.pal.adding = false; toast(added ? `Ep. ${ep} adicionado.` : "Episódio salvo."); }
   catch (e) { toast(errMsg(e)); }
   renderPalette();
 });
@@ -150,3 +182,10 @@ document.addEventListener("input", (ev) => {
   const i = $("#pal-q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 });
 document.addEventListener("change", (ev) => { if (ev.target.id === "pal-only") { state.pal.only = ev.target.checked; renderPalette(); } });
+// an episode added on the site can be deleted (two clicks); the built-in ones only lose what was filled in
+async function palDelete(id) {
+  if (state.pal.delArm !== id) { state.pal.delArm = id; return renderPalette(); }
+  try { const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ palette: { ep: id, data: {} } }) }); state.pal.data = j.palette; state.pal.edit = null; toast("Episódio excluído."); }
+  catch (e) { toast(errMsg(e)); }
+  state.pal.delArm = null; renderPalette();
+}
