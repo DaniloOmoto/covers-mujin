@@ -40,23 +40,38 @@ const PAL_EPS = [
   [33, "2025-05-22", "i-dle", "'아이'들", "i-dle"],
   [34, "2026-03-10", "WOODZ", "WOULDZ you like a 3-step high note?", "WOODZ"],
 ];
-// checked in the news (Soompi, IBTimes, allkpop, 월요신문, 위키트리, W Korea, 텐아시아, 오마이스타): used until an editor fills that episode in.
-// iu = the IU song performed (by the guest, or as a duet); guest = the guest's song (by IU, or as a duet)
+// from the clips in the show's playlist on her channel ("Guest - IU song" = the guest sang IU; "IU - song" = IU sang
+// the guest; both names = duet) and from the news (Soompi, IBTimes, allkpop, 월요신문, 위키트리, 오마이스타).
+// Used until an editor fills that episode in. iu = the IU song; guest = the guest's song.
 const PAL_KNOWN = {
+  "4": { iu: "BBIBBI (삐삐)", iuDuet: true, guest: "Surf", guestDuet: true },
   "5": { iu: "Dear Name (이름에게)", guest: "Sherlock (셜록)" },
+  "12": { iu: "Blueming", guest: "Darl+ing" },
+  "14": { iu: "Pierrot Laughs at Us (삐에로는 우릴 보고 웃지)", iuDuet: true, guest: "= (Equal Sign)", guestDuet: true },
   "15": { guest: "How are you? (어떻게 지내)" },
   "16": { guest: "Mamma Mia (맘마미아)" },
   "19": { iu: "eight", iuDuet: true, guest: "People Pt.2", guestDuet: true },
+  "20": { iu: "Love Poem · Knees (무릎) · A Dreamer", iuDuet: true },
   "21": { iu: "Celebrity", guest: "Hurt" },
-  "22": { guest: "Four Times Around the Sun (지구가 태양을 네 번)" },
-  "25": { iu: "Love wins all", iuDuet: true, guest: "I'm Gonna Love You (별 떨어진다)", guestDuet: true },
-  "28": { guest: "Congratulations" },
+  "22": { iu: "Ending Scene (이런 엔딩)", guest: "Four Times Around the Sun (지구가 태양을 네 번)" },
+  "23": { guest: "Plant (화분)" },
+  "24": { iu: "Ending Scene (이런 엔딩)", iuDuet: true, guest: "Love Me Again" },
+  "25": { iu: "Love wins all", iuDuet: true, guest: "I Do (별 떨어진다)", guestDuet: true },
+  "26": { iu: "Love wins all", guest: "Aloha (아로하) · I Like You (좋아좋아)" },
+  "27": { iu: "Can't Love You Anymore (사랑이 잘)", iuDuet: true, guest: "Glue", guestDuet: true },
+  "28": { iu: "I Stan U (관객이 될게)", guest: "Congratulations", guestDuet: true },
   "31": { iu: "Holssi (홀씨)", guest: "ELEVEN" },
   "32": { iu: "Palette (versão 2025)", iuDuet: true, guest: "THAT XX · Butterfly" },
 };
-// the official videos found on her channel (the rest open a YouTube search)
-const PAL_VIDEOS = { "1": "JdYqY1YTgbQ", "2": "MI5ChXiW8oY", "3": "J4BZNlUNUsA", "4": "cFppUAKWM_E", "5": "2LnCaecCDd0", "6": "Y-4m_bwhdVA",
-  "7": "L1vjymW7eNg", "8": "nvuJXEuYNr8", "9": "mrBwXXj0p34", "10": "DkO0z4-FHJ0", "21": "MSQhnXRdECs" };
+// the official videos on her channel (found by title; Ep. 34 still opens a YouTube search)
+const PAL_VIDEOS = {
+  "1": "caCVe6fRPQQ", "2": "MI5ChXiW8oY", "3": "J4BZNlUNUsA", "4": "cFppUAKWM_E", "5": "2LnCaecCDd0", "6": "Y-4m_bwhdVA", 
+  "7": "L1vjymW7eNg", "8": "nvuJXEuYNr8", "9": "mrBwXXj0p34", "10": "DkO0z4-FHJ0", "11": "4vDh05pwc7U", "12": "kUOIJ2OFxsY", 
+  "13": "x93bn7dGN3w", "14": "nw1qH6vR-8o", "15": "40bRn--FL3Y", "16": "_tZzcovPDNM", "17": "nfpeLXirBc0", "18": "Noku6OCqyeo", "19": "OP9I2w7UMDc", 
+  "20": "K50_QEMYqg8", "21": "MSQhnXRdECs", "22": "fdJLdQFgDiM", "23": "DFvKDNgbPrc", "24": "ebu2cxRXU-I", "25": "jjeGH2df_qw", 
+  "26": "pf7QYivvs4c", "27": "7EHLhS4sNhs", "28": "Ho-LkB1VWv4", "29": "RWf25nVfBlw", "30": "2rwrOtpQCl4", "31": "occjvSuXgy0", 
+  "32": "96v6HW7ozR8", "33": "WE4LU1ks8u4", "sp1": "C52Mm5ZCj7U"
+};
 state.pal = { data: null, q: "", only: false, edit: null };
 async function loadPalette() {
   try { const j = await (await fetch("/api/settings", { cache: "no-store" })).json(); state.pal.data = j.palette || {}; }
