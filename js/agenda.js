@@ -154,6 +154,7 @@ function renderAgenda() {
     </article>`;
   }).join("");
   // the official links first (the most used part of the page), then the week and the Reacts
+  const spKeep = typeof spFormSnapshot === "function" ? spFormSnapshot() : null; // a special-event form being filled in
   body.innerHTML = `${banner}
     <section class="panel ag-links"><div class="panel-head"><h2>Links da live e canais oficiais</h2>${state.canEdit ? `<button class="btn sm ghost" type="button" data-ag="edit-links">Editar links</button>` : ""}</div>
       <ul class="ag-linklist">${a.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.label)}">${agLinkIcon(l.url)}<span><b>${esc(l.label)}</b><small>${esc(l.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""))}</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>`).join("")}</ul>
@@ -166,6 +167,7 @@ function renderAgenda() {
       ${state.canEdit ? `<button class="btn sm primary" type="button" data-ag="edit">Editar semana</button>` : ""}</div>
     <div class="ag-week">${days}</div>
     <section class="panel ag-contents">${agContentsHtml(a)}</section>`;
+  if (spKeep) spFormRestore(spKeep);
 }
 const agTwitch = (a) => { const t = a.links.find((l) => /twitch\.tv/i.test(l.url)); return t ? `<a class="btn sm ag-watch" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">Assistir na Twitch</a>` : ""; };
 // brand logos of the official links (paths from Simple Icons, CC0); Cinefy and Incentive use their own images
@@ -425,7 +427,7 @@ document.addEventListener("change", (ev) => {
   if (map[kind]) { k.value = map[kind]; row.classList.toggle("has-ep", agHasEp(k.value)); }
 });
 // keep "ao vivo" / "em 2 h" fresh while the tab is open
-setInterval(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdit && !state.agCEdit && !document.hidden) renderAgenda(); }, 60000);
+setInterval(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdit && !state.agCEdit && !state.spEdit && !document.hidden) renderAgenda(); }, 60000);
 
 // ---------- real live status (red dot beside "tohr | Twitch") ----------
 state.twLive = null;
@@ -439,7 +441,7 @@ function setLive(v) {
     a.title = v === true ? "Ao vivo agora" : v === false ? "Offline agora" : "";
     a.setAttribute("aria-label", `Assista a live em: tohr | Twitch${v === true ? ", ao vivo agora" : v === false ? ", offline agora" : ""} (abre em outra aba)`);
   }
-  const view = $("#v-agenda"); if (view && !view.hidden && !state.agEdit && !state.agCEdit) renderAgenda();
+  const view = $("#v-agenda"); if (view && !view.hidden && !state.agEdit && !state.agCEdit && !state.spEdit) renderAgenda();
 }
 async function checkLive() {
   try { const r = await fetch("/api/settings?live=1"); if (!r.ok) return; const j = await r.json(); if (j.live !== state.twLive) setLive(j.live); } catch (e) {}

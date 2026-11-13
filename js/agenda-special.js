@@ -198,6 +198,20 @@ function spGlobal() {
   if (th && !root.hasAttribute("data-iu")) { root.style.setProperty("--accent", spColor(th)); root.style.setProperty("--accent-soft", `color-mix(in srgb, ${spColor(th)} 16%, transparent)`); root.dataset.spTheme = th.id; }
   else if (root.dataset.spTheme) { root.style.removeProperty("--accent"); root.style.removeProperty("--accent-soft"); delete root.dataset.spTheme; }
 }
+// the agenda redraws itself (every minute, when the live status or the episodes change…): what was typed in the
+// special-event form is copied before and put back after, with the cursor where it was
+function spFormSnapshot() {
+  const f = $(".sp-form"); if (!f) return null;
+  const vals = {};
+  for (const el of f.elements) if (el.name) vals[el.name] = el.type === "checkbox" ? el.checked : el.value;
+  const a = document.activeElement, focus = a && f.contains(a) && a.name ? { name: a.name, s: a.selectionStart, e: a.selectionEnd } : null;
+  return { id: f.dataset.spForm, vals, focus };
+}
+function spFormRestore(k) {
+  const f = $(".sp-form"); if (!f || f.dataset.spForm !== k.id) return;
+  for (const el of f.elements) if (el.name && el.name in k.vals) { if (el.type === "checkbox") el.checked = k.vals[el.name]; else el.value = k.vals[el.name]; }
+  if (k.focus && f.elements[k.focus.name]) { const el = f.elements[k.focus.name]; el.focus({ preventScroll: true }); try { if (k.focus.s != null) el.setSelectionRange(k.focus.s, k.focus.e); } catch (x) {} }
+}
 // redraw the agenda (keeps a form being filled) and the global parts
 function spRefresh() { if (typeof renderAgenda === "function" && !$("#v-agenda").hidden) renderAgenda(); spGlobal(); }
 // the countdowns tick every 30 s; an event that started/ended redraws
