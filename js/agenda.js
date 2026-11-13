@@ -47,7 +47,9 @@ async function loadAgenda() {
     const r = await fetch("/api/settings", { cache: "no-store" });
     const j = r.ok ? await r.json() : {};
     state.agenda = j.agenda || null;
+    state.specials = j.specials || [];
   } catch (e) {}
+  if (typeof spGlobal === "function") spGlobal();
   state.agLoaded = true;
   if (!$("#v-agenda").hidden) renderAgenda();
 }
@@ -141,8 +143,9 @@ function renderAgenda() {
     const past = d.date < now.date, today = d.date === now.date, live = isLive && (st && st.live ? st.day === d : today);
     // phones fold a past day to its header; a tap on the header opens it
     const fold = past && !d.off && d.items.length, open = fold && state.agPastOpen.has(d.date);
-    return `<article class="ag-day${d.off ? " off" : ""}${past ? " past" : ""}${fold ? " foldable" : ""}${open ? " open" : ""}${today ? " today" : ""}${live ? " live" : ""}" aria-label="${AG_DAYS[i]}, ${fmt(d.date)}">
+    return `<article class="ag-day${d.off ? " off" : ""}${past ? " past" : ""}${fold ? " foldable" : ""}${open ? " open" : ""}${typeof spDayCls === "function" ? spDayCls(d.date) : ""}${today ? " today" : ""}${live ? " live" : ""}" aria-label="${AG_DAYS[i]}, ${fmt(d.date)}">
       <header${fold ? ` data-ag="past" data-v="${d.date}"` : ""}><span class="ag-wd">${AG_DAYS[i]}${today ? ' <em>hoje</em>' : ""}</span>${fold ? `<button class="ag-past-toggle" type="button" aria-expanded="${open}" aria-label="${open ? "Esconder" : "Mostrar"} o que teve ${AG_DAYS[i]}">${plural(d.items.length, "item", "itens")}<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>` : ""}<span class="ag-date">${fmt(d.date)}</span>${d.off ? "" : `<button class="icon-btn ag-day-share" type="button" data-ag="share" data-v="day" data-i="${i}" aria-label="Compartilhar ${AG_DAYS[i]}" title="Compartilhar o dia"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button>`}</header>
+      ${typeof spDayChip === "function" ? spDayChip(d.date) : ""}
       <p class="ag-time">${live ? '<span class="ag-live-dot" aria-hidden="true"></span>' : ""}${esc(durLabel(d))}</p>
       ${d.items.length ? `<ul class="ag-items">${d.items.map((t) => {
         const it = agItem(t), c = it.cls !== "show" && it.cls !== "publi" ? agContentFor(it.name, a.contents) : null, mujin = /lee\s*mujin/i.test(t);
@@ -156,6 +159,7 @@ function renderAgenda() {
       <ul class="ag-linklist">${a.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.label)}">${agLinkIcon(l.url)}<span><b>${esc(l.label)}</b><small>${esc(l.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""))}</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>`).join("")}</ul>
       ${!state.agenda && state.canEdit ? `<p class="hint">Estes dados vieram da planilha. Ao salvar qualquer mudança, a agenda passa a ficar guardada no site.</p>` : ""}
     </section>
+    ${typeof spBannersHtml === "function" ? spBannersHtml() : ""}
     <div class="ag-head"><h2>Semana de ${fmt(first)} a ${fmt(last)}</h2><span class="hint">Horários de Brasília</span><span class="spacer"></span>
       <button class="btn sm" type="button" data-ag="pdf"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z"/></svg>Exportar PDF</button>
       <button class="btn sm" type="button" data-ag="png"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Exportar imagem</button>

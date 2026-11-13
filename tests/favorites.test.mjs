@@ -49,3 +49,24 @@ test("IU's Palette: preencher um episódio, validar o vídeo e não apagar os ou
   await call("PUT", "/api/settings", { palette: { ep: "35", data: {} } }, pw);
   assert.equal("35" in (await call("GET", "/api/settings"))[1].palette, false);
 });
+
+test("Programação especial: validar, criar, editar e excluir", async () => {
+  const { default: handler, cleanSpecial } = await import("../api/settings.js");
+  assert.equal(cleanSpecial({ id: "sp-abc", title: "", date: "2026-11-28" }), null);
+  const e = cleanSpecial({ id: "sp-mama1", type: "award", title: " MAMA  2026 ", date: "2026-11-28", start: "18:00", end: "25:00", img: "javascript:x", buttons: [{ label: "Votar", url: "#enquetes/pasta-mama" }, { label: "Mau", url: "javascript:alert(1)" }] });
+  assert.deepEqual([e.title, e.start, e.end, e.img, e.buttons.length, e.export, e.showFrom], ["MAMA 2026", "18:00", undefined, undefined, 1, true, 7]);
+  const call = (method, url, body, headers = {}) => new Promise((ok) => {
+    const res = { statusCode: 200, setHeader() {}, end(b) { ok([this.statusCode, JSON.parse(b)]); } };
+    handler({ method, url, query: {}, headers, body: body ? JSON.stringify(body) : undefined }, res);
+  });
+  const pw = { "x-app-password": "pw" };
+  assert.equal((await call("PUT", "/api/settings", { special: { event: e } }))[0], 401);
+  await call("PUT", "/api/settings", { special: { event: { id: "sp-gta", type: "game", title: "GTA VI", date: "2027-05-26" } } }, pw);
+  await call("PUT", "/api/settings", { special: { event: e } }, pw);
+  let [, g] = await call("GET", "/api/settings");
+  assert.deepEqual(g.specials.map((x) => x.id), ["sp-mama1", "sp-gta"]); // sorted by date
+  await call("PUT", "/api/settings", { special: { event: { ...e, title: "MAMA 2026 ao vivo" } } }, pw);
+  await call("PUT", "/api/settings", { special: { del: "sp-gta" } }, pw);
+  [, g] = await call("GET", "/api/settings");
+  assert.deepEqual(g.specials.map((x) => x.title), ["MAMA 2026 ao vivo"]);
+});
