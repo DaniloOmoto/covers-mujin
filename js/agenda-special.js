@@ -234,7 +234,7 @@ async function spDataUrl(url) {
 }
 // share image of one event. bg: { mode: "type" | "cover" | "file", data (file), dim: 0..2 } — chosen in the window
 const SP_DIM = [[.55, .25, .05], [.82, .55, .25], [.92, .78, .6]];
-function spShare(e, btn, bg) {
+function spShare(e, btn, bg, redo) {
   bg = bg || { mode: e.img ? "cover" : "type", dim: 1 };
   const T = spType(e), when = [spDateLabel(e), spTimeLabel(e), e.where].filter(Boolean).join(" · ");
   const inner = (pic) => {
@@ -253,8 +253,10 @@ function spShare(e, btn, bg) {
     return agShot("sp-shot", inner(pic), name, "#121418");
   };
   if (!isTouch()) {
-    agImgOpen(null, btn, { make, title: "Programação especial", alt: e.title, caption, url: location.origin + "/#agenda" });
-    spShareTools(e, btn, bg);
+    const kind = { make, title: "Programação especial", alt: e.title, caption, url: location.origin + "/#agenda" };
+    // a new background in the window already open: redrawn in place, with the choice shown at once
+    const done = redo && document.getElementById("ag-img-modal") ? agImgRedo(kind) : (agImgOpen(null, btn, kind), Promise.resolve());
+    spShareTools(e, btn, bg, done);
     return;
   }
   make().then(async (img) => {
@@ -263,22 +265,28 @@ function spShare(e, btn, bg) {
   }, () => toast("Não foi possível gerar a imagem agora."));
 }
 // the background choice inside the share window; a change draws the image again
-function spShareTools(e, btn, bg) {
+function spShareTools(e, btn, bg, done) {
   const m = document.getElementById("ag-img-modal"); if (!m) return;
-  const box = document.createElement("div"); box.className = "sp-bg-tools";
+  const old = m.querySelector(".sp-bg-tools"); if (old) old.remove();
+  const box = document.createElement("div"); box.className = "sp-bg-tools busy";
   const opt = (v, l) => `<button type="button" class="u-chip${bg.mode === v ? " on" : ""}" data-spbg="${v}">${l}</button>`;
   box.innerHTML = `<span>Fundo:</span>${opt("type", "Cores do tipo")}${e.img ? opt("cover", "Capa do evento") : ""}
     <label class="u-chip${bg.mode === "file" ? " on" : ""}"><input type="file" accept="image/*" hidden data-spbg-file>Outra imagem…</label>
     ${bg.mode !== "type" ? `<span class="sp-bg-dim">Escurecer: ${["pouco", "médio", "muito"].map((l, i) => `<button type="button" class="u-chip${(bg.dim ?? 1) === i ? " on" : ""}" data-spbg-dim="${i}">${l}</button>`).join("")}</span>` : ""}`;
   const st = m.querySelector("[data-agi-status]"); st.parentNode.insertBefore(box, st);
+  // while the image is being made the choices wait (and show it)
+  const lock = (on) => { box.classList.toggle("busy", on); for (const el of box.querySelectorAll("button, input")) el.disabled = on; };
+  lock(true); (done || Promise.resolve()).finally(() => { if (document.body.contains(box)) lock(false); });
+  const go = (next, chip) => { for (const c of box.querySelectorAll(".u-chip.on")) if (!c.closest(".sp-bg-dim") === !chip.closest(".sp-bg-dim")) c.classList.remove("on"); chip.classList.add("on"); spShare(e, btn, next, true); };
   box.addEventListener("click", (ev) => {
-    const b = ev.target.closest("[data-spbg], [data-spbg-dim]"); if (!b) return;
-    if (b.dataset.spbg) spShare(e, btn, { ...bg, mode: b.dataset.spbg });
-    else spShare(e, btn, { ...bg, dim: Number(b.dataset.spbgDim) });
+    const b = ev.target.closest("[data-spbg], [data-spbg-dim]"); if (!b || box.classList.contains("busy")) return;
+    if (b.dataset.spbg) { if (b.dataset.spbg !== bg.mode) go({ ...bg, mode: b.dataset.spbg }, b); }
+    else if (Number(b.dataset.spbgDim) !== (bg.dim ?? 1)) go({ ...bg, dim: Number(b.dataset.spbgDim) }, b);
   });
   box.querySelector("[data-spbg-file]").addEventListener("change", async (ev) => {
     const f = ev.target.files && ev.target.files[0]; if (!f) return;
-    try { spShare(e, btn, { ...bg, mode: "file", data: await spShrink(f) }); } catch (x) { toast("Não foi possível usar essa imagem."); }
+    const chip = ev.target.closest(".u-chip"); lock(true); chip.classList.add("on");
+    try { spShare(e, btn, { ...bg, mode: "file", data: await spShrink(f) }, true); } catch (x) { lock(false); toast("Não foi possível usar essa imagem."); }
   });
 }
 

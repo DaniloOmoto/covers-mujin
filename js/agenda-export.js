@@ -168,7 +168,7 @@ function agImgOpen(a, opener, kind) {
   m.id = "ag-img-modal"; m.className = "sc-back";
   m.innerHTML = `<div class="sc-box ag-img-box" role="dialog" aria-modal="true" aria-labelledby="ag-img-title">
     <div class="a-card-head"><h2 id="ag-img-title">${esc(custom ? kind.title : hist ? "Histórico dos Reacts" : "Imagem da semana")}</h2><button class="icon-btn a-card-x" type="button" data-agi="close" aria-label="Fechar" title="Fechar (Esc)">×</button></div>
-    <div class="a-card-img ag-img-prev"><p class="hint a-card-msg" data-agi-msg>Gerando a imagem…</p></div>
+    <div class="a-card-img ag-img-prev busy"><p class="hint a-card-msg" data-agi-msg><span class="ag-spin" aria-hidden="true"></span>Gerando a imagem…</p></div>
     <p class="copy-status" data-agi-status role="status"></p>
     <div class="a-card-acts">
       <button class="btn sm primary" type="button" data-agi="x" disabled><span aria-hidden="true">𝕏</span> Postar no X</button>
@@ -185,6 +185,7 @@ function agImgOpen(a, opener, kind) {
     if (agImgCur !== mine) return;
     mine.img = img;
     const url = URL.createObjectURL(img.blob); mine.url = url;
+    m.querySelector(".ag-img-prev").classList.remove("busy");
     m.querySelector(".ag-img-prev").innerHTML = `<img src="${url}" alt="${esc(custom ? kind.alt : hist ? "Histórico dos Reacts do Incentive" : "Calendário de lives da semana")}">`;
     for (const b of m.querySelectorAll("[data-agi]")) b.disabled = false;
     copying.then((ok) => { if (agImgCur === mine) agImgStatus(ok); });
@@ -192,6 +193,34 @@ function agImgOpen(a, opener, kind) {
     console.warn("agenda image", e);
     if (agImgCur !== mine) return;
     m.querySelector("[data-agi-msg]").textContent = "Não foi possível gerar a imagem agora. Feche e tente de novo.";
+  });
+}
+// the same window, a new image (another background, say): the current one stays, dimmed, with "Gerando a imagem…"
+// on top, and the buttons wait, so a click always shows that something is happening. Resolves when it is done.
+function agImgRedo(kind) {
+  const m = document.getElementById("ag-img-modal"); if (!m || !agImgCur) { agImgOpen(null, agImgBack, kind); return Promise.resolve(); }
+  const prev = m.querySelector(".ag-img-prev"), old = agImgCur;
+  prev.classList.add("busy");
+  let ov = prev.querySelector(".ag-img-wait");
+  if (!ov) { ov = document.createElement("p"); ov.className = "ag-img-wait"; ov.setAttribute("role", "status"); prev.appendChild(ov); }
+  ov.innerHTML = '<span class="ag-img-pill"><span class="ag-spin" aria-hidden="true"></span>Gerando a imagem…</span>';
+  for (const b of m.querySelectorAll("[data-agi]")) if (b.dataset.agi !== "close") b.disabled = true;
+  const st = m.querySelector("[data-agi-status]"); if (st) { st.classList.remove("ok"); st.textContent = ""; }
+  const making = kind.make(), copying = copyImage(making.then((img) => img.blob));
+  const mine = { kind }; agImgCur = mine;
+  return making.then((img) => {
+    if (agImgCur !== mine) return;
+    if (old && old.url) URL.revokeObjectURL(old.url);
+    mine.img = img; const url = URL.createObjectURL(img.blob); mine.url = url;
+    prev.classList.remove("busy");
+    prev.innerHTML = `<img src="${url}" alt="${esc(kind.alt || "")}">`;
+    for (const b of m.querySelectorAll("[data-agi]")) b.disabled = false;
+    copying.then((ok) => { if (agImgCur === mine) agImgStatus(ok); });
+  }, (e) => {
+    console.warn("image", e);
+    if (agImgCur !== mine) return;
+    prev.classList.remove("busy"); ov.textContent = "Não foi possível gerar a imagem agora. Tente de novo.";
+    agImgCur = old; for (const b of m.querySelectorAll("[data-agi]")) b.disabled = false;
   });
 }
 const agImgStatus = (copied) => copyStatus(document.querySelector("#ag-img-modal [data-agi-status]"), copied);
