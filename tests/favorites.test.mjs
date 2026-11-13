@@ -70,3 +70,17 @@ test("Programação especial: validar, criar, editar e excluir", async () => {
   [, g] = await call("GET", "/api/settings");
   assert.deepEqual(g.specials.map((x) => x.title), ["MAMA 2026 ao vivo"]);
 });
+
+test("Programação especial: enviar capa (sem Blob, fica junto do evento)", async () => {
+  const { default: handler, cleanSpecial } = await import("../api/settings.js");
+  const call = (body, headers = { "x-app-password": "pw" }) => new Promise((ok) => {
+    const res = { statusCode: 200, setHeader() {}, end(b) { ok([this.statusCode, JSON.parse(b)]); } };
+    handler({ method: "PUT", url: "/api/settings", query: {}, headers, body: JSON.stringify(body) }, res);
+  });
+  const img = "data:image/jpeg;base64," + "A".repeat(400);
+  assert.equal((await call({ upload: { data: img } }, {}))[0], 401);
+  assert.equal((await call({ upload: { data: "data:text/html;base64,AAAA" } }))[0], 400);
+  const [st, j] = await call({ upload: { data: img } });
+  assert.deepEqual([st, j.url, j.stored], [200, img, "inline"]);
+  assert.equal(cleanSpecial({ id: "sp-up1", title: "X", date: "2026-12-01", img }).img, img);
+});

@@ -109,7 +109,13 @@ function spFormHtml(e) {
       <label class="field"><span>Onde <small>(opcional)</small></span><input name="where" maxlength="40" placeholder="Twitch" value="${esc(v.where || "")}"></label>
     </div>
     <div class="sp-grid">
-      <label class="field"><span>Imagem de fundo <small>(link https, opcional)</small></span><span class="sp-img-row"><input name="img" maxlength="400" placeholder="https://…" value="${esc(v.img || "")}"><button class="btn sm" type="button" data-sp="find-img">Buscar capa</button></span></label>
+      <div class="field"><span>Imagem de fundo <small>(opcional)</small></span>
+        <span class="sp-img-row"><span class="sp-img-prev" data-sp-prev${v.img ? ` style="background-image:url('${esc(v.img)}')"` : ""}></span>
+          <input name="img" type="hidden" value="${esc(v.img || "")}">
+          <label class="btn sm sp-up"><input type="file" accept="image/*" data-sp-file hidden>Enviar imagem</label>
+          <button class="btn sm" type="button" data-sp="find-img">Buscar capa</button>
+          <button class="btn sm ghost" type="button" data-sp="link-img">Colar link</button>
+          ${v.img ? `<button class="btn sm ghost" type="button" data-sp="clear-img">Tirar</button>` : ""}</span></div>
       <label class="field"><span>Cor <small>(vazio = cor do tipo)</small></span><span class="sp-img-row"><input name="color" type="color" value="${esc(spColor(v))}"><label class="check"><input type="checkbox" name="ownColor"${v.color ? " checked" : ""}> usar esta cor</label></span></label>
     </div>
     <fieldset class="sp-btns"><legend>Botões <small>(até 3; para abrir algo do site use #, ex.: #enquetes ou #enquetes/pasta-…)</small></legend>
@@ -133,7 +139,7 @@ async function spSave(f) {
     export: f.export.checked, bar: f.bar.checked, theme: f.theme.checked,
     buttons: [0, 1, 2].map((i) => ({ label: f["bl" + i].value.trim(), url: f["bu" + i].value.trim() })).filter((b) => b.label && b.url) };
   if (!ev.title.trim() || !ev.date) { toast("Escreva o título e a data."); return; }
-  if (ev.img && !/^https:\/\//.test(ev.img)) { toast("A imagem precisa ser um link https."); return; }
+  if (ev.img && !/^https:\/\/|^data:image\//.test(ev.img)) { toast("A imagem precisa ser um link https."); return; }
   const bad = ev.buttons.find((b) => !/^#|^https:\/\//.test(b.url)); if (bad) { toast(`O botão "${bad.label}" precisa de um link https ou começando com #.`); return; }
   try {
     const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ special: { event: ev } }) });
@@ -147,13 +153,46 @@ async function spDelete(id) {
   catch (e) { toast(errMsg(e)); }
   state.spDelArm = null; spRefresh();
 }
+// the cover shown in the form (and the hidden field the form sends)
+function spSetImg(f, url) {
+  f.img.value = url || "";
+  const p = f.querySelector("[data-sp-prev]"); if (p) p.style.backgroundImage = url ? `url('${url.replace(/'/g, "%27")}')` : "";
+}
+// an image from the computer or the phone: made smaller here (max 1600 px, JPEG), then sent to the server
+function spShrink(file) {
+  return new Promise((ok, fail) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      let q = 0.85, out = c.toDataURL("image/jpeg", q);
+      while (out.length > 650000 && q > 0.45) { q -= 0.1; out = c.toDataURL("image/jpeg", q); }
+      ok(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(new Error("img")); };
+    img.src = url;
+  });
+}
+async function spUpload(input) {
+  const f = input.closest("form"), file = input.files && input.files[0]; if (!f || !file) return;
+  if (!/^image\//.test(file.type)) { toast("Escolha um arquivo de imagem."); return; }
+  const lbl = input.closest(".sp-up"); if (lbl) lbl.classList.add("busy");
+  try {
+    const data = await spShrink(file);
+    const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ upload: { data } }) });
+    spSetImg(f, j.url); toast(f.dataset.spForm ? "Imagem enviada. Clique em Salvar para usar." : "Imagem enviada. Clique em Criar para usar.");
+  } catch (e) { toast(e && e.status ? errMsg(e) : "Não foi possível usar essa imagem."); }
+  if (lbl) lbl.classList.remove("busy"); input.value = "";
+}
 // the cover of a game / movie, from the same search as the Reacts posters
 async function spFindImg(f, btn) {
   const name = f.title.value.replace(/\s+[—–-].*$/, "").trim(); if (!name) { toast("Escreva o título primeiro."); return; }
   btn.disabled = true; btn.textContent = "Buscando…";
   try {
     const j = await (await fetch("/api/artwork?" + new URLSearchParams({ poster: "1", kind: f.type.value === "game" ? "Jogo" : "Filme", name }))).json();
-    if (j && j.url) { f.img.value = j.url; toast("Capa encontrada."); } else toast("Não achei uma capa. Cole um link de imagem.");
+    if (j && j.url) { spSetImg(f, j.url); toast("Capa encontrada."); } else toast("Não achei uma capa. Cole um link de imagem.");
   } catch (e) { toast("Não foi possível buscar agora."); }
   btn.disabled = false; btn.textContent = "Buscar capa";
 }
@@ -210,6 +249,7 @@ function spFormSnapshot() {
 function spFormRestore(k) {
   const f = $(".sp-form"); if (!f || f.dataset.spForm !== k.id) return;
   for (const el of f.elements) if (el.name && el.name in k.vals) { if (el.type === "checkbox") el.checked = k.vals[el.name]; else el.value = k.vals[el.name]; }
+  if ("img" in k.vals) spSetImg(f, k.vals.img);
   if (k.focus && f.elements[k.focus.name]) { const el = f.elements[k.focus.name]; el.focus({ preventScroll: true }); try { if (k.focus.s != null) el.setSelectionRange(k.focus.s, k.focus.e); } catch (x) {} }
 }
 // redraw the agenda (keeps a form being filled) and the global parts
@@ -233,7 +273,10 @@ document.addEventListener("click", (ev) => {
   else if (act === "cancel") { state.spEdit = null; state.spDelArm = null; renderAgenda(); }
   else if (act === "del") spDelete(b.dataset.id);
   else if (act === "find-img") spFindImg(b.closest("form"), b);
+  else if (act === "clear-img") { spSetImg(b.closest("form"), ""); b.remove(); }
+  else if (act === "link-img") { const f = b.closest("form"), u = prompt("Cole o link da imagem (https://…):", /^https:/.test(f.img.value) ? f.img.value : ""); if (u == null) return; if (u && !/^https:\/\//.test(u.trim())) { toast("O link precisa começar com https://"); return; } spSetImg(f, u.trim()); }
   else if (act === "bar-x") { try { sessionStorage.setItem("mujin_sp_bar", b.dataset.id); } catch (x) {} spGlobal(); }
   else if (act === "prev" || act === "next") { const t = b.closest(".sp-wrap").querySelector("[data-sp-track]"); if (t) t.scrollBy({ left: (act === "next" ? 1 : -1) * t.clientWidth, behavior: "smooth" }); }
 });
 document.addEventListener("submit", (ev) => { const f = ev.target.closest && ev.target.closest("[data-sp-form]"); if (f) { ev.preventDefault(); spSave(f); } });
+document.addEventListener("change", (ev) => { if (ev.target.matches && ev.target.matches("[data-sp-file]")) spUpload(ev.target); });
