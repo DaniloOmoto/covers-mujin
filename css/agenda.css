@@ -658,3 +658,8 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
   #sp-bar { margin: 0 0 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .sp-live i { animation: none; } }
+.sp-img-row { flex-wrap: wrap; }
+.sp-img-prev { flex: none; width: 92px; height: 52px; border-radius: 8px; border: 1px dashed var(--line-strong); background: var(--zebra) center / cover no-repeat; }
+.sp-img-prev[style*="url"] { border-style: solid; }
+.sp-up { cursor: pointer; }
+.sp-up.busy { opacity: .6; pointer-events: none; }

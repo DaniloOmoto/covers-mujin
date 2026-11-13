@@ -4,11 +4,13 @@
 // PUT /api/settings  { agenda }        -> saves the live calendar (week, links, contents)        (password)
 // PUT /api/settings  { palette: { ep, data } } -> fills one episode of the IU's Palette tab (Color Switch songs, video) (password)
 // PUT /api/settings  { special: { event } | { del: id } } -> adds/edits/removes a special event shown above the agenda (password)
+// PUT /api/settings  { upload: { data: "data:image/jpeg;base64,…" } } -> { url } an uploaded cover for a special event (password)
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
 // PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
 import { redis, send, checkAuth, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda } from "./_lib.js";
 import { logChange, describeAgenda, describeMarathon, withUndo, fieldOp } from "./_log.js";
 import { captureError } from "./_sentry.js";
+import { put as blobPut } from "@vercel/blob";
 
 // favorite episodes of the editor mode: kept out of the browser so they follow the password to any device.
 // Changes come as add/remove lists (not the whole list), so two devices saving at once don't undo each other.
@@ -37,6 +39,8 @@ export function cleanPalette(all) {
   return out;
 }
 // Special events ("Programação especial"): banners above the agenda's week (MAMA, a game launch…)
+// an uploaded cover kept inline when the Blob store can't take it (made small by the browser first)
+const SP_IMG_DATA = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]{100,900000}$/;
 export const SP_TYPES = ["award", "game", "show", "marathon", "birthday", "community", "other"];
 const SP_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, SP_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const spLink = (u) => { u = String(u || "").trim(); return /^#[\w\-/%.]{1,120}$/.test(u) || /^https:\/\/[^\s<>"']{3,300}$/.test(u) ? u : ""; };
@@ -48,7 +52,7 @@ export function cleanSpecial(e) {
   const out = { id: String(e.id), type: SP_TYPES.includes(e.type) ? e.type : "other", title, date,
     desc: t(e.desc, 220), start: SP_TIME.test(String(e.start || "")) ? e.start : "", end: SP_TIME.test(String(e.end || "")) ? e.end : "",
     where: t(e.where, 40), chip: t(e.chip, 16), color: /^#[0-9a-f]{6}$/i.test(String(e.color || "")) ? String(e.color).toLowerCase() : "",
-    img: /^https:\/\/[^\s<>"']{3,400}$/.test(String(e.img || "")) ? String(e.img) : "",
+    img: /^https:\/\/[^\s<>"']{3,400}$/.test(String(e.img || "")) || SP_IMG_DATA.test(String(e.img || "")) ? String(e.img) : "",
     showFrom: Math.max(0, Math.min(60, Math.round(Number(e.showFrom ?? 7)) || 0)),
     export: e.export !== false, bar: !!e.bar, theme: !!e.theme,
     buttons: (Array.isArray(e.buttons) ? e.buttons : []).map((b) => ({ label: t(b && b.label, 30), url: spLink(b && b.url) })).filter((b) => b.label && b.url).slice(0, 3) };
@@ -102,6 +106,18 @@ export default async function handler(req, res) {
         const favs = applyFavs(parse(await db.hget(SETTINGS_KEY, "favs")), body.favs);
         await db.hset(SETTINGS_KEY, { favs: JSON.stringify(favs) });
         return send(res, 200, { favs });
+      }
+      if (body.upload !== undefined) { // a cover for a special event: to Vercel Blob (public), or kept inline
+        const data = String((body.upload && body.upload.data) || "");
+        if (!SP_IMG_DATA.test(data)) return send(res, 400, { error: "Imagem inválida ou grande demais (até cerca de 650 KB depois de reduzida)." });
+        if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) {
+          try {
+            const [, type, b64] = data.match(/^data:image\/(\w+);base64,(.*)$/);
+            const r = await blobPut(`specials/cover.${type === "jpeg" ? "jpg" : type}`, Buffer.from(b64, "base64"), { access: "public", addRandomSuffix: true, contentType: "image/" + type });
+            return send(res, 200, { url: r.url, stored: "blob" });
+          } catch (e) { console.warn("blob upload", e && e.message); }
+        }
+        return send(res, 200, { url: data, stored: "inline" });
       }
       if (body.special !== undefined) {
         const raw = await db.hget(SETTINGS_KEY, "specials"), cur = cleanSpecials(parse(raw));
