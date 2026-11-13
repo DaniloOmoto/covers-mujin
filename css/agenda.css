@@ -611,6 +611,7 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .sp-form h2 { margin: 0; font-size: 16px; }
 .sp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sp-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sp-grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .sp-img-row { display: flex; gap: 8px; align-items: center; }
 .sp-img-row input[type="color"] { width: 44px; height: 34px; padding: 2px; flex: none; }
 .sp-btns { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px; margin: 0; }
@@ -623,7 +624,7 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .sp-form-act .spacer { flex: 1; }
 .sp-form-act .danger { color: var(--danger); }
 /* the bar on every tab, on the day */
-#sp-bar { display: flex; align-items: center; gap: 12px; margin: -4px 0 12px; padding: 8px 12px; border-radius: 10px; color: #fff; font-size: 13px; }
+#sp-bar { display: flex; align-items: center; gap: 12px; margin: 0 auto; box-sizing: border-box; padding: 8px 12px; border-radius: 10px; color: #fff; font-size: 13px; }
 #sp-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sp-bar a { color: #fff; font-weight: 600; white-space: nowrap; }
 #sp-bar button { border: 0; background: rgba(0, 0, 0, .25); color: #fff; width: 22px; height: 22px; border-radius: 50%; cursor: pointer; }
@@ -654,8 +655,7 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
   .sp-count { display: none; }
   .sp-count-txt { display: inline-flex; }
   .sp-art { font-size: 110px; }
-  .sp-grid, .sp-grid-4 { grid-template-columns: 1fr 1fr; }
-  #sp-bar { margin: 0 0 10px; }
+  .sp-grid, .sp-grid-4, .sp-grid-5 { grid-template-columns: 1fr 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .sp-live i { animation: none; } }
 .sp-img-row { flex-wrap: wrap; }
@@ -663,3 +663,4 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .sp-img-prev[style*="url"] { border-style: solid; }
 .sp-up { cursor: pointer; }
 .sp-up.busy { opacity: .6; pointer-events: none; }
+.sp-days-hint { margin: -4px 0 0; font-size: 12px; }

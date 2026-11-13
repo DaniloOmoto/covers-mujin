@@ -51,12 +51,14 @@ export function cleanSpecial(e) {
   if (!title || !SP_DATE.test(date)) return null;
   const out = { id: String(e.id), type: SP_TYPES.includes(e.type) ? e.type : "other", title, date,
     desc: t(e.desc, 220), start: SP_TIME.test(String(e.start || "")) ? e.start : "", end: SP_TIME.test(String(e.end || "")) ? e.end : "",
+    // several days: the last day (after the first, up to 60 days later); the times are those of each day
+    endDate: SP_DATE.test(String(e.endDate || "")) && e.endDate > date && Date.parse(e.endDate) - Date.parse(date) <= 60 * 864e5 ? String(e.endDate) : "",
     where: t(e.where, 40), chip: t(e.chip, 16), color: /^#[0-9a-f]{6}$/i.test(String(e.color || "")) ? String(e.color).toLowerCase() : "",
     img: /^https:\/\/[^\s<>"']{3,400}$/.test(String(e.img || "")) || SP_IMG_DATA.test(String(e.img || "")) ? String(e.img) : "",
     showFrom: Math.max(0, Math.min(60, Math.round(Number(e.showFrom ?? 7)) || 0)),
     export: e.export !== false, bar: !!e.bar, theme: !!e.theme,
     buttons: (Array.isArray(e.buttons) ? e.buttons : []).map((b) => ({ label: t(b && b.label, 30), url: spLink(b && b.url) })).filter((b) => b.label && b.url).slice(0, 3) };
-  for (const k of ["desc", "start", "end", "where", "chip", "color", "img"]) if (!out[k]) delete out[k];
+  for (const k of ["desc", "start", "end", "endDate", "where", "chip", "color", "img"]) if (!out[k]) delete out[k];
   if (!out.buttons.length) delete out.buttons;
   return out;
 }

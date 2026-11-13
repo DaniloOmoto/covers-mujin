@@ -16,17 +16,27 @@ const SP_TYPE = {
 const spType = (e) => SP_TYPE[e.type] || SP_TYPE.other;
 const spColor = (e) => e.color || spType(e).c[2];
 const spBg = (e) => { const c = spType(e).c; return `linear-gradient(120deg, ${c[0]} 0%, ${c[1]} 55%, ${spColor(e)} 125%)`; };
-// when it starts and ends (an end before the start is the next day; no end: 4 hours, or the whole day without a start)
-const spStart = (e) => Date.parse(`${e.date}T${e.start || "00:00"}:00-03:00`);
-function spEnd(e) {
-  const s = spStart(e);
-  if (!e.end) return s + (e.start ? 4 : 24) * 36e5;
-  let t = Date.parse(`${e.date}T${e.end}:00-03:00`); if (t <= s) t += 864e5; return t;
+// when it starts and ends, in Brasília time. An event can last several days (date … endDate): the times are those
+// of each day. An end before the start is the next day; no end: 4 hours, or the whole day without a start.
+const spLast = (e) => e.endDate || e.date;
+const spAddDay = (iso, n) => new Date(Date.parse(iso + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const spDays = (e) => { const out = []; for (let d = e.date; d <= spLast(e) && out.length < 62; d = spAddDay(d, 1)) out.push(d); return out; };
+// one day's window
+function spWin(e, iso) {
+  const s = Date.parse(`${iso}T${e.start || "00:00"}:00-03:00`);
+  if (!e.end) return [s, s + (e.start ? 4 : 24) * 36e5];
+  let t = Date.parse(`${iso}T${e.end}:00-03:00`); if (t <= s) t += 864e5; return [s, t];
 }
+const spStart = (e) => spWin(e, e.date)[0];
+const spEnd = (e) => spWin(e, spLast(e))[1];
 const spToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-const spLive = (e, now = Date.now()) => now >= spStart(e) && now < spEnd(e);
+// live during one of its days (with times), or any time between its first and last day (without)
+const spLive = (e, now = Date.now()) => (e.start ? spDays(e).some((d) => { const [a, b] = spWin(e, d); return now >= a && now < b; }) : now >= spStart(e) && now < spEnd(e));
+// the next start still to come (for the countdown of an event of several days)
+const spNextStart = (e, now = Date.now()) => { for (const d of spDays(e)) { const [a] = spWin(e, d); if (a > now) return a; } return spStart(e); };
 const spWd = (iso) => ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][new Date(iso + "T12:00:00Z").getUTCDay()];
-const spDateLabel = (e) => `${spWd(e.date)} ${e.date.slice(8, 10)}/${e.date.slice(5, 7)}${e.date.slice(0, 4) !== spToday().slice(0, 4) ? "/" + e.date.slice(0, 4) : ""}`;
+const spDay1 = (iso) => `${spWd(iso)} ${iso.slice(8, 10)}/${iso.slice(5, 7)}${iso.slice(0, 4) !== spToday().slice(0, 4) ? "/" + iso.slice(0, 4) : ""}`;
+const spDateLabel = (e) => (e.endDate ? `${spDay1(e.date)} a ${spDay1(e.endDate)}` : spDay1(e.date));
 const spH = (t) => (t.endsWith(":00") ? String(Number(t.slice(0, 2))) + "h" : t.replace(":", "h"));
 const spTimeLabel = (e) => (e.start ? spH(e.start) + (e.end ? " às " + spH(e.end) : "") : "");
 const spHidden = () => { try { return new Set(JSON.parse(lsGet("mujin_sp_hidden", "[]"))); } catch (e) { return new Set(); } };
@@ -37,13 +47,13 @@ function spVisible(all = false) {
 }
 function spCountHtml(e) {
   if (spLive(e)) return `<span class="sp-live"><i></i>Ao vivo agora</span>`;
-  const ms = Math.max(0, spStart(e) - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5), m = Math.floor((ms % 36e5) / 6e4);
+  const ms = Math.max(0, spNextStart(e) - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5), m = Math.floor((ms % 36e5) / 6e4);
   const blocks = d >= 3 ? [[d, d === 1 ? "dia" : "dias"]] : d >= 1 ? [[d, d === 1 ? "dia" : "dias"], [h, "horas"]] : [[h, "horas"], [m, "min"]];
   return blocks.map(([n, l]) => `<div><b>${String(n).padStart(d >= 3 || l === "dias" ? 1 : 2, "0")}</b><small>${l}</small></div>`).join("");
 }
 function spCountText(e) {
   if (spLive(e)) return "● ao vivo agora";
-  const ms = Math.max(0, spStart(e) - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5), m = Math.floor((ms % 36e5) / 6e4);
+  const ms = Math.max(0, spNextStart(e) - Date.now()), d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5), m = Math.floor((ms % 36e5) / 6e4);
   return "faltam " + (d ? `${d}d ${h}h` : h ? `${h}h ${m}min` : `${m}min`);
 }
 
@@ -80,13 +90,13 @@ function spBannersHtml() {
   </section>`;
 }
 // the day of an event in the week (and in the image/PDF)
-const spOn = (iso) => (state.specials || []).filter((e) => e.date === iso);
+const spOn = (iso) => (state.specials || []).filter((e) => e.date <= iso && iso <= spLast(e));
 const spDayCls = (iso) => (spOn(iso).length ? " sp-day" : "");
 const spDayChip = (iso, cls = "sp-chip") => spOn(iso).map((e) => `<span class="${cls}" style="--sp:${spColor(e)}">${spType(e).icon} ${esc(e.chip || e.title.split(/[\s—–-]+/)[0])}</span>`).join("");
 // strips at the top of the week's image/PDF: events of that week (or of the 7 days after it) marked to go there
 function spPrintHtml(a) {
   const from = a.week[0].date, to = new Date(Date.parse(a.week[6].date + "T12:00:00Z") + 7 * 864e5).toISOString().slice(0, 10);
-  return (state.specials || []).filter((e) => e.export && e.date >= from && e.date <= to).map((e) => `<div class="agp-sp" style="background:${spBg(e)}">
+  return (state.specials || []).filter((e) => e.export && e.date <= to && spLast(e) >= from).map((e) => `<div class="agp-sp" style="background:${spBg(e)}">
     <span class="ic">${spType(e).icon}</span><div><small>${e.type === "other" ? "Programação especial" : "Programação especial · " + esc(spType(e).label)}</small><b>${esc(e.title)}</b>${e.desc ? `<span>${esc(e.desc)}</span>` : ""}</div>
     <div class="when"><b>${esc(spDateLabel(e))}</b>${e.start || e.where ? `<br>${esc([spTimeLabel(e), e.where].filter(Boolean).join(" · "))}` : ""}</div></div>`).join("");
 }
@@ -102,12 +112,14 @@ function spFormHtml(e) {
     </div>
     <label class="field"><span>Título</span><input name="title" maxlength="90" required placeholder="Ex.: MAMA AWARDS 2026 — react ao vivo" value="${esc(v.title || "")}"></label>
     <label class="field"><span>Descrição <small>(opcional)</small></span><input name="desc" maxlength="220" placeholder="Ex.: Tohr reage à premiação inteira, categoria por categoria" value="${esc(v.desc || "")}"></label>
-    <div class="sp-grid sp-grid-4">
+    <div class="sp-grid sp-grid-5">
       <label class="field"><span>Data</span><input name="date" type="date" required value="${esc(v.date || "")}"></label>
+      <label class="field"><span>Até o dia <small>(vários dias)</small></span><input name="endDate" type="date" value="${esc(v.endDate || "")}"></label>
       <label class="field"><span>Começa <small>(opcional)</small></span><input name="start" type="time" value="${esc(v.start || "")}"></label>
       <label class="field"><span>Termina <small>(opcional)</small></span><input name="end" type="time" value="${esc(v.end || "")}"></label>
       <label class="field"><span>Onde <small>(opcional)</small></span><input name="where" maxlength="40" placeholder="Twitch" value="${esc(v.where || "")}"></label>
     </div>
+    <p class="hint sp-days-hint">Com vários dias, o começo e o fim valem para cada dia (a contagem vai até o próximo dia que falta).</p>
     <div class="sp-grid">
       <div class="field"><span>Imagem de fundo <small>(opcional)</small></span>
         <span class="sp-img-row"><span class="sp-img-prev" data-sp-prev${v.img ? ` style="background-image:url('${esc(v.img)}')"` : ""}></span>
@@ -134,7 +146,7 @@ function spFormHtml(e) {
 }
 async function spSave(f) {
   const id = f.dataset.spForm || "sp-" + Date.now().toString(36);
-  const ev = { id, type: f.type.value, title: f.title.value, desc: f.desc.value, date: f.date.value, start: f.start.value, end: f.end.value, where: f.where.value,
+  const ev = { id, type: f.type.value, title: f.title.value, desc: f.desc.value, date: f.date.value, endDate: f.endDate.value > f.date.value ? f.endDate.value : "", start: f.start.value, end: f.end.value, where: f.where.value,
     chip: f.chip.value, img: f.img.value.trim(), color: f.ownColor.checked ? f.color.value : "", showFrom: Number(f.showFrom.value) || 0,
     export: f.export.checked, bar: f.bar.checked, theme: f.theme.checked,
     buttons: [0, 1, 2].map((i) => ({ label: f["bl" + i].value.trim(), url: f["bu" + i].value.trim() })).filter((b) => b.label && b.url) };
@@ -202,7 +214,10 @@ function spIcs(e) {
   const z = (t) => new Date(t).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const txt = (s) => String(s || "").replace(/[\\,;]/g, (c) => "\\" + c);
   const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Central do Tohr//PT", "BEGIN:VEVENT", `UID:${e.id}@central-do-tohr`, `DTSTAMP:${z(Date.now())}`,
-    e.start ? `DTSTART:${z(spStart(e))}` : `DTSTART;VALUE=DATE:${e.date.replace(/-/g, "")}`, e.start ? `DTEND:${z(spEnd(e))}` : "",
+    // several days with times: the first day, repeated each day until the last; without times: all-day, the whole span
+    e.start ? `DTSTART:${z(spStart(e))}` : `DTSTART;VALUE=DATE:${e.date.replace(/-/g, "")}`,
+    e.start ? `DTEND:${z(spWin(e, e.date)[1])}` : `DTEND;VALUE=DATE:${spAddDay(spLast(e), 1).replace(/-/g, "")}`,
+    e.start && e.endDate ? `RRULE:FREQ=DAILY;COUNT=${spDays(e).length}` : "",
     `SUMMARY:${txt(e.title)}`, e.desc ? `DESCRIPTION:${txt(e.desc)}` : "", e.where ? `LOCATION:${txt(e.where)}` : "", `URL:${location.origin}/#agenda`,
     "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
   downloadBlob(new Blob([body], { type: "text/calendar" }), e.title.replace(/[^\w\s-]+/g, "").trim().slice(0, 50) + ".ics");
@@ -225,7 +240,7 @@ function spShare(e, btn) {
 
 // ---------------------------------------------------------------- on every tab: a bar on the day, and the event's color
 function spGlobal() {
-  const today = spToday(), list = (state.specials || []).filter((e) => (e.date === today || spLive(e)) && Date.now() < spEnd(e));
+  const today = spToday(), list = (state.specials || []).filter((e) => ((e.date <= today && today <= spLast(e)) || spLive(e)) && Date.now() < spEnd(e));
   let bar = $("#sp-bar"); const barEv = list.find((e) => e.bar);
   let closed = ""; try { closed = sessionStorage.getItem("mujin_sp_bar") || ""; } catch (x) {}
   if (barEv && closed !== barEv.id) {
