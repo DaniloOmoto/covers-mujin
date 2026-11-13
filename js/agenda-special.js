@@ -223,19 +223,63 @@ function spIcs(e) {
   downloadBlob(new Blob([body], { type: "text/calendar" }), e.title.replace(/[^\w\s-]+/g, "").trim().slice(0, 50) + ".ics");
   toast("Arquivo do evento baixado: abra para adicionar à agenda do celular.");
 }
-function spShare(e, btn) {
+// an image as a data URL, so it can be drawn into the PNG (a picture from another site can't otherwise); null if not
+async function spDataUrl(url) {
+  if (!url) return null;
+  if (url.startsWith("data:")) return url;
+  try {
+    const bl = await (await fetch(url, { mode: "cors" })).blob();
+    return await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(null); fr.readAsDataURL(bl); });
+  } catch (x) { return null; }
+}
+// share image of one event. bg: { mode: "type" | "cover" | "file", data (file), dim: 0..2 } — chosen in the window
+const SP_DIM = [[.55, .25, .05], [.82, .55, .25], [.92, .78, .6]];
+function spShare(e, btn, bg) {
+  bg = bg || { mode: e.img ? "cover" : "type", dim: 1 };
   const T = spType(e), when = [spDateLabel(e), spTimeLabel(e), e.where].filter(Boolean).join(" · ");
-  const html = `<div class="sp-shot-in" style="background:${spBg(e)}"><span class="sp-shot-art">${T.icon}</span>
+  const inner = (pic) => {
+    const d = SP_DIM[bg.dim ?? 1];
+    const back = pic ? `linear-gradient(90deg, rgba(10,8,20,${d[0]}) 0%, rgba(10,8,20,${d[1]}) 60%, rgba(10,8,20,${d[2]}) 100%), url('${pic}') center / cover no-repeat, ${spBg(e)}` : spBg(e);
+    return `<div class="sp-shot-in" style="background:${back}">${pic ? "" : `<span class="sp-shot-art">${T.icon}</span>`}
     <p class="sp-shot-tag">${T.icon} ${e.type === "other" ? "Programação especial" : "Programação especial · " + esc(T.label)}</p>
     <h1>${esc(e.title)}</h1>${e.desc ? `<p class="sp-shot-desc">${esc(e.desc)}</p>` : ""}
     <p class="sp-shot-when">${esc(when)}</p>
     <p class="sp-shot-foot"><img src="/assets/img/tohr.jpg" alt="" width="36" height="36"><span>Central do Tohr · central-do-tohr.vercel.app/#agenda</span></p></div>`;
-  const caption = `${T.icon} ${e.title} · ${when}`, make = () => agShot("sp-shot", html, e.title.replace(/[^\w\s-]+/g, "").trim().slice(0, 50) + ".png", "#121418");
-  if (!isTouch()) { agImgOpen(null, btn, { make, title: "Programação especial", alt: e.title, caption, url: location.origin + "/#agenda" }); return; }
+  };
+  const name = e.title.replace(/[^\w\s-]+/g, "").trim().slice(0, 50) + ".png", caption = `${T.icon} ${e.title} · ${when}`;
+  const make = async () => {
+    let pic = bg.mode === "file" ? bg.data : bg.mode === "cover" ? await spDataUrl(e.img) : null;
+    if (bg.mode === "cover" && !pic) toast("Não deu para usar a capa nesta imagem (o site dela não permite). Use \"Outra imagem…\".");
+    return agShot("sp-shot", inner(pic), name, "#121418");
+  };
+  if (!isTouch()) {
+    agImgOpen(null, btn, { make, title: "Programação especial", alt: e.title, caption, url: location.origin + "/#agenda" });
+    spShareTools(e, btn, bg);
+    return;
+  }
   make().then(async (img) => {
     if (agCanShareFile(img.file)) { try { await navigator.share({ files: [img.file], text: caption }); return; } catch (x) { if (x && x.name === "AbortError") return; } }
     agDownload(img); toast("Imagem salva.");
   }, () => toast("Não foi possível gerar a imagem agora."));
+}
+// the background choice inside the share window; a change draws the image again
+function spShareTools(e, btn, bg) {
+  const m = document.getElementById("ag-img-modal"); if (!m) return;
+  const box = document.createElement("div"); box.className = "sp-bg-tools";
+  const opt = (v, l) => `<button type="button" class="u-chip${bg.mode === v ? " on" : ""}" data-spbg="${v}">${l}</button>`;
+  box.innerHTML = `<span>Fundo:</span>${opt("type", "Cores do tipo")}${e.img ? opt("cover", "Capa do evento") : ""}
+    <label class="u-chip${bg.mode === "file" ? " on" : ""}"><input type="file" accept="image/*" hidden data-spbg-file>Outra imagem…</label>
+    ${bg.mode !== "type" ? `<span class="sp-bg-dim">Escurecer: ${["pouco", "médio", "muito"].map((l, i) => `<button type="button" class="u-chip${(bg.dim ?? 1) === i ? " on" : ""}" data-spbg-dim="${i}">${l}</button>`).join("")}</span>` : ""}`;
+  const st = m.querySelector("[data-agi-status]"); st.parentNode.insertBefore(box, st);
+  box.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-spbg], [data-spbg-dim]"); if (!b) return;
+    if (b.dataset.spbg) spShare(e, btn, { ...bg, mode: b.dataset.spbg });
+    else spShare(e, btn, { ...bg, dim: Number(b.dataset.spbgDim) });
+  });
+  box.querySelector("[data-spbg-file]").addEventListener("change", async (ev) => {
+    const f = ev.target.files && ev.target.files[0]; if (!f) return;
+    try { spShare(e, btn, { ...bg, mode: "file", data: await spShrink(f) }); } catch (x) { toast("Não foi possível usar essa imagem."); }
+  });
 }
 
 // ---------------------------------------------------------------- on every tab: a bar on the day, and the event's color
