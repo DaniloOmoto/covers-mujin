@@ -48,6 +48,7 @@ async function loadAgenda() {
     const j = r.ok ? await r.json() : {};
     state.agenda = j.agenda || null;
     state.specials = j.specials || [];
+    state.spLayout = j.spLayout || state.spLayout;
   } catch (e) {}
   if (typeof spGlobal === "function") spGlobal();
   state.agLoaded = true;
