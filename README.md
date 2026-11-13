@@ -178,7 +178,7 @@ Banners acima da semana para eventos especiais (MAMA, lançamento de um jogo, an
 - Contagem regressiva (dias/horas/min; no celular fica na linha da data) e "Ao vivo agora" durante o evento.
 - Três ou mais eventos ao mesmo tempo viram um carrossel; cada visitante pode esconder um banner (×), e isso fica só no navegador dele.
 - O dia do evento ganha destaque e um selo na semana.
-- **+ Agenda do celular** baixa um arquivo `.ics`; **Compartilhar** gera uma imagem do evento (mesma janela das outras imagens).
+- **+ Agenda do celular** baixa um arquivo `.ics`; **Compartilhar** gera uma imagem do evento (mesma janela das outras imagens), com a capa do evento de fundo quando houver; na janela dá para trocar o fundo (**Cores do tipo**, **Capa do evento** ou **Outra imagem…**, só para aquele card) e **Escurecer** pouco, médio ou muito.
 - Opções por evento: **Mostrar no Exportar imagem / PDF da semana** (faixa no topo da folha e o dia destacado, para eventos daquela semana ou dos 7 dias seguintes), **Faixa no topo de todas as abas no dia** e **Site com a cor do evento no dia** (não muda no modo UAENA).
 
 Fica salvo em `/api/settings` (`specials`) e aparece em Modificações, com desfazer. Código em `js/agenda-special.js`; testes em `tests/favorites.test.mjs`.
