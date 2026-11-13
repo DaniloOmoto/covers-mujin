@@ -1,7 +1,7 @@
 // Favorites of the editor mode, saved on the server (api/settings.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyFavs } from "../api/settings.js";
+import { applyFavs, cleanSpLayout } from "../api/settings.js";
 
 test("favoritos: adicionar e tirar sem desfazer o que outro aparelho salvou", () => {
   assert.deepEqual(applyFavs(null, { add: ["ep-1", "ep-2"] }), ["ep-1", "ep-2"]);
@@ -86,4 +86,19 @@ test("Programação especial: enviar capa (sem Blob, fica junto do evento)", asy
   const [st, j] = await call({ upload: { data: img } });
   assert.deepEqual([st, j.url, j.stored], [200, img, "inline"]);
   assert.equal(cleanSpecial({ id: "sp-up1", title: "X", date: "2026-12-01", img }).img, img);
+});
+
+test("Programação especial: empilhados ou carrossel", async () => {
+  assert.deepEqual(cleanSpLayout(null), { mode: "stack", secs: 8 });
+  assert.deepEqual(cleanSpLayout({ mode: "carousel", secs: 2 }), { mode: "carousel", secs: 4 });
+  assert.deepEqual(cleanSpLayout({ mode: "x", secs: 99 }), { mode: "stack", secs: 30 });
+  process.env.APP_PASSWORD = "pw";
+  const { default: handler } = await import("../api/settings.js");
+  const call = (method, url, body, headers = {}) => new Promise((ok) => {
+    const res = { statusCode: 200, setHeader() {}, end(b) { ok([this.statusCode, JSON.parse(b)]); } };
+    handler({ method, url, query: {}, headers, body: body ? JSON.stringify(body) : undefined }, res);
+  });
+  assert.equal((await call("PUT", "/api/settings", { spLayout: { mode: "carousel" } }))[0], 401);
+  assert.deepEqual((await call("PUT", "/api/settings", { spLayout: { mode: "carousel", secs: 6 } }, { "x-app-password": "pw" }))[1].spLayout, { mode: "carousel", secs: 6 });
+  assert.deepEqual((await call("GET", "/api/settings"))[1].spLayout, { mode: "carousel", secs: 6 });
 });

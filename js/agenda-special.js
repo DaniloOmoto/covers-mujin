@@ -4,6 +4,7 @@
 // in the week, goes into the week's image/PDF (`export`), can show a bar on every tab on the day (`bar`) and tint the
 // site with its color on the day (`theme`). Times are Brasília time.
 state.specials = [];
+state.spLayout = { mode: "stack", secs: 8 }; // stacked, or a carousel that turns by itself (editor's choice)
 const SP_TYPE = {
   award: { label: "Premiação", icon: "🏆", c: ["#1b1030", "#3b1d6e", "#b8860b"] },
   game: { label: "Lançamento de jogo", icon: "🎮", c: ["#12091f", "#7a1f5c", "#f07a2a"] },
@@ -78,15 +79,49 @@ function spCardHtml(e) {
 }
 // called by renderAgenda, above the week
 function spBannersHtml() {
-  const list = spVisible(), hidden = spVisible(true).length - list.length, many = list.length > 2;
+  const L = state.spLayout || { mode: "stack", secs: 8 };
+  const list = spVisible(), hidden = spVisible(true).length - list.length, many = L.mode === "carousel" && list.length > 1;
+  const layout = `<label class="sp-layout">Exibição <select data-sp-layout="mode"><option value="stack"${L.mode === "stack" ? " selected" : ""}>Empilhados</option><option value="carousel"${L.mode === "carousel" ? " selected" : ""}>Carrossel automático</option></select></label>`
+    + (L.mode === "carousel" ? `<label class="sp-layout">troca a cada <select data-sp-layout="secs">${[5, 8, 12, 20].map((n) => `<option value="${n}"${L.secs === n ? " selected" : ""}>${n} s</option>`).join("")}${[5, 8, 12, 20].includes(L.secs) ? "" : `<option value="${L.secs}" selected>${L.secs} s</option>`}</select></label>` : "");
   const editor = state.canEdit ? (state.spEdit ? `<div class="panel sp-form-wrap">${spFormHtml(state.specials.find((x) => x.id === state.spEdit))}</div>`
-    : `<div class="sp-tools"><button class="btn sm" type="button" data-sp="new">+ Programação especial</button>${state.specials.length ? `<span class="hint">${plural(state.specials.length, "evento cadastrado", "eventos cadastrados")}${state.specials.length > spVisible(true).length ? " (os outros aparecem perto da data)" : ""}</span>` : ""}</div>`) : "";
+    : `<div class="sp-tools"><button class="btn sm" type="button" data-sp="new">+ Programação especial</button>${state.specials.length ? layout + `<span class="hint">${plural(state.specials.length, "evento cadastrado", "eventos cadastrados")}${state.specials.length > spVisible(true).length ? " (os outros aparecem perto da data)" : ""}</span>` : ""}</div>`) : "";
   if (!list.length) return editor + (hidden ? `<p class="sp-hidden-note"><button type="button" data-sp="unhide">Mostrar ${plural(hidden, "programação especial escondida", "programações especiais escondidas")}</button></p>` : "");
-  return `${editor}<section class="sp-wrap${many ? " sp-carousel" : ""}" aria-label="Programação especial">
-    ${many ? `<div class="sp-track" data-sp-track>${list.map(spCardHtml).join("")}</div>
-      <div class="sp-nav"><button type="button" data-sp="prev" aria-label="Anterior">‹</button><span>${list.length} eventos</span><button type="button" data-sp="next" aria-label="Próximo">›</button></div>` : list.map(spCardHtml).join("")}
+  return `${editor}<section class="sp-wrap${many ? " sp-carousel" : ""}" aria-label="Programação especial"${many ? ` aria-roledescription="carrossel"` : ""}>
+    ${many ? `<div class="sp-track" data-sp-track data-secs="${L.secs}">${list.map(spCardHtml).join("")}</div>
+      <div class="sp-nav"><button type="button" data-sp="prev" aria-label="Anterior">‹</button>
+        <span class="sp-dots">${list.map((e, i) => `<button type="button" data-sp="go" data-i="${i}" class="${i ? "" : "on"}" aria-label="${esc(e.title)}"></button>`).join("")}</span>
+        <button type="button" data-sp="next" aria-label="Próximo">›</button></div>` : list.map(spCardHtml).join("")}
     ${hidden ? `<p class="sp-hidden-note"><button type="button" data-sp="unhide">Mostrar ${plural(hidden, "escondida", "escondidas")}</button></p>` : ""}
   </section>`;
+}
+// the carousel: which card is showing, go to one, and turn by itself (paused while the mouse/finger/keyboard is on it,
+// while the tab is hidden, while a form is open, and for people who asked the system for less motion)
+const spIdx = (t) => Math.round(t.scrollLeft / Math.max(1, t.clientWidth));
+function spGo(t, i, smooth = true) {
+  const n = t.children.length; i = ((i % n) + n) % n;
+  t.scrollTo({ left: i * t.clientWidth, behavior: smooth ? "smooth" : "auto" });
+  t.dataset.at = Date.now(); spDots(t, i);
+}
+// the agenda redraws itself now and then: the carousel stays on the card it was showing
+function spDots(t, i = spIdx(t)) { if (t.dataset.ready) state.spAt = i; const w = t.closest(".sp-wrap"); if (w) w.querySelectorAll(".sp-dots button").forEach((d, k) => d.classList.toggle("on", k === i)); }
+const spCalm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+setInterval(() => {
+  if (document.hidden || state.spEdit) return;
+  for (const t of document.querySelectorAll("[data-sp-track]")) {
+    const w = t.closest(".sp-wrap"), secs = Number(t.dataset.secs) || 8;
+    if (!t.dataset.ready && t.clientWidth) { t.dataset.ready = 1; if (state.spAt) { t.scrollLeft = (state.spAt % t.children.length) * t.clientWidth; spDots(t); } }
+    if (!t.offsetParent || w.matches((matchMedia("(hover: hover)").matches ? ":hover, " : "") + ":focus-within") || Number(t.dataset.hold || 0) > Date.now()) { t.dataset.at = Date.now(); continue; }
+    if (!t.dataset.at) { t.dataset.at = Date.now(); continue; }
+    if (!spCalm() && Date.now() - Number(t.dataset.at) >= secs * 1000) spGo(t, spIdx(t) + 1);
+  }
+}, 500);
+document.addEventListener("scroll", (ev) => { const t = ev.target; if (t && t.matches && t.matches("[data-sp-track]")) spDots(t); }, true);
+document.addEventListener("touchstart", (ev) => { const t = ev.target.closest && ev.target.closest(".sp-wrap"); const tr = t && t.querySelector("[data-sp-track]"); if (tr) tr.dataset.hold = Date.now() + 10000; }, { passive: true });
+async function spSaveLayout(patch) {
+  const prev = state.spLayout; state.spLayout = { ...prev, ...patch }; spRefresh();
+  try { const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ spLayout: state.spLayout }) }); state.spLayout = j.spLayout || state.spLayout; toast(state.spLayout.mode === "carousel" ? `Carrossel: troca a cada ${state.spLayout.secs} s.` : "Eventos empilhados."); }
+  catch (e) { state.spLayout = prev; toast("Não foi possível salvar a exibição."); }
+  spRefresh();
 }
 // the day of an event in the week (and in the image/PDF)
 const spOn = (iso) => (state.specials || []).filter((e) => e.date <= iso && iso <= spLast(e));
@@ -328,7 +363,11 @@ document.addEventListener("click", (ev) => {
   else if (act === "clear-img") { spSetImg(b.closest("form"), ""); b.remove(); }
   else if (act === "link-img") { const f = b.closest("form"), u = prompt("Cole o link da imagem (https://…):", /^https:/.test(f.img.value) ? f.img.value : ""); if (u == null) return; if (u && !/^https:\/\//.test(u.trim())) { toast("O link precisa começar com https://"); return; } spSetImg(f, u.trim()); }
   else if (act === "bar-x") { try { sessionStorage.setItem("mujin_sp_bar", b.dataset.id); } catch (x) {} spGlobal(); }
-  else if (act === "prev" || act === "next") { const t = b.closest(".sp-wrap").querySelector("[data-sp-track]"); if (t) t.scrollBy({ left: (act === "next" ? 1 : -1) * t.clientWidth, behavior: "smooth" }); }
+  else if (act === "prev" || act === "next" || act === "go") { const t = b.closest(".sp-wrap").querySelector("[data-sp-track]"); if (t) spGo(t, act === "go" ? Number(b.dataset.i) : spIdx(t) + (act === "next" ? 1 : -1)); }
 });
 document.addEventListener("submit", (ev) => { const f = ev.target.closest && ev.target.closest("[data-sp-form]"); if (f) { ev.preventDefault(); spSave(f); } });
-document.addEventListener("change", (ev) => { if (ev.target.matches && ev.target.matches("[data-sp-file]")) spUpload(ev.target); });
+document.addEventListener("change", (ev) => {
+  if (!ev.target.matches) return;
+  if (ev.target.matches("[data-sp-file]")) spUpload(ev.target);
+  else if (ev.target.matches("[data-sp-layout]")) spSaveLayout(ev.target.dataset.spLayout === "secs" ? { secs: Number(ev.target.value) } : { mode: ev.target.value });
+});

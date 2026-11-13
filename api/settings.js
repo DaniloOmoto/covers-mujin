@@ -62,6 +62,8 @@ export function cleanSpecial(e) {
   if (!out.buttons.length) delete out.buttons;
   return out;
 }
+// how the banners show: stacked, or a carousel that turns by itself every `secs` seconds
+export const cleanSpLayout = (v) => ({ mode: v && v.mode === "carousel" ? "carousel" : "stack", secs: Math.max(4, Math.min(30, Math.round(Number(v && v.secs)) || 8)) });
 export const cleanSpecials = (list) => (Array.isArray(list) ? list.map(cleanSpecial).filter(Boolean).slice(0, 30) : []);
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
 
@@ -98,7 +100,7 @@ export default async function handler(req, res) {
     }
     if (req.method === "GET") {
       const all = (await db.hgetall(SETTINGS_KEY)) || {};
-      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)), specials: cleanSpecials(parse(all.specials)) }, { "Cache-Control": "no-store" });
+      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)), specials: cleanSpecials(parse(all.specials)), spLayout: cleanSpLayout(parse(all.splayout)) }, { "Cache-Control": "no-store" });
     }
     if (!checkAuth(req, res)) return;
     if (!requireDb(res)) return;
@@ -120,6 +122,12 @@ export default async function handler(req, res) {
           } catch (e) { console.warn("blob upload", e && e.message); }
         }
         return send(res, 200, { url: data, stored: "inline" });
+      }
+      if (body.spLayout !== undefined) {
+        const raw = await db.hget(SETTINGS_KEY, "splayout"), next = cleanSpLayout(body.spLayout);
+        await db.hset(SETTINGS_KEY, { splayout: JSON.stringify(next) });
+        await logChange(req, withUndo({ area: "agenda", action: "editado", title: "Programação especial: " + (next.mode === "carousel" ? `carrossel (troca a cada ${next.secs} s)` : "empilhados"), details: [] }, [fieldOp(SETTINGS_KEY, "splayout", raw, next)]));
+        return send(res, 200, { spLayout: next });
       }
       if (body.special !== undefined) {
         const raw = await db.hget(SETTINGS_KEY, "specials"), cur = cleanSpecials(parse(raw));
