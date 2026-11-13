@@ -1,14 +1,16 @@
 // ---------- PDF: a one-page sheet of the week, printed with the browser ("Salvar como PDF") ----------
 function agPrintHtml(a) {
   const fmt = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
-  const days = a.week.map((d, i) => `<div class="agp-day${d.off ? " off" : ""}">
-      <div class="agp-dh"><b>${AG_DAYS[i]}</b><span>${fmt(d.date)}</span></div>
+  const sp = typeof spOn === "function"; // special events: their day stands out, with its tag
+  const days = a.week.map((d, i) => `<div class="agp-day${d.off ? " off" : ""}${sp && spOn(d.date).some((e) => e.export) ? " agp-spday" : ""}">
+      <div class="agp-dh"><b>${AG_DAYS[i]}</b><span>${fmt(d.date)}</span></div>${sp && spOn(d.date).some((e) => e.export) ? spDayChip(d.date, "agp-chip") : ""}
       <div class="agp-time">${esc(durLabel(d))}</div>
       ${d.off ? "" : `<ul>${d.items.map((x) => { const it = agItem(x); return `<li class="k-${it.cls}">${it.label ? `<small>${esc(it.label)}</small>` : ""}<span>${esc(it.name)}${it.ep ? ` <em>Ep. ${esc(it.ep)}</em>` : ""}</span></li>`; }).join("")}</ul>`}
     </div>`).join("");
   const watching = a.contents.filter((c) => c.status === "watching");
   const links = a.links.map((l) => `<span><b>${esc(l.label)}</b> ${esc(l.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""))}</span>`).join("");
   return `<div class="agp-head"><div><h1>Calendário de lives da semana</h1><p>${fmt(a.week[0].date)} a ${fmt(a.week[6].date)} · horários de Brasília</p></div><img src="/assets/img/tohr.jpg" alt="" width="44" height="44"></div>
+    ${typeof spPrintHtml === "function" ? spPrintHtml(a) : ""}
     <div class="agp-week">${days}</div>
     ${watching.length ? `<div class="agp-sec"><h2>Reacts do Incentive em andamento</h2><div class="agp-watch">${watching.map((c) => `<span><small>${esc(c.type)}</small> ${esc(c.name)}${c.progress && c.progress !== "-" ? ` <em>${esc(c.progress)}</em>` : ""}</span>`).join("")}</div></div>` : ""}
     ${links ? `<div class="agp-sec"><h2>Links da live e canais oficiais</h2><div class="agp-links">${links}</div></div>` : ""}`;

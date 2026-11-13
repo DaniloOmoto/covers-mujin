@@ -171,6 +171,18 @@ As capas são buscadas sozinhas pela rota `/api/artwork?poster=1` (AniList para 
 
 Até a primeira vez que algo for salvo, a aba mostra os dados copiados da planilha (semana de 26/10 a 01/11/2026). A partir daí tudo fica no banco, pela rota `/api/settings`, e entra nos backups.
 
+## Programação especial (Agenda)
+
+Banners acima da semana para eventos especiais (MAMA, lançamento de um jogo, aniversário…). Com a senha, **+ Programação especial** cadastra: tipo (premiação, lançamento de jogo, show/comeback, maratona, aniversário, evento da comunidade ou outro, cada um com cor e ícone), título, descrição, data, horário de início e fim (Brasília), onde, selo curto para o dia, cor própria, imagem de fundo (link https, ou **Buscar capa** para jogos e filmes), até 3 botões (links https ou do próprio site começando com `#`, por exemplo `#enquetes` para votar) e quantos dias antes o banner aparece. Ele some sozinho quando o evento acaba.
+
+- Contagem regressiva (dias/horas/min; no celular fica na linha da data) e "Ao vivo agora" durante o evento.
+- Três ou mais eventos ao mesmo tempo viram um carrossel; cada visitante pode esconder um banner (×), e isso fica só no navegador dele.
+- O dia do evento ganha destaque e um selo na semana.
+- **+ Agenda do celular** baixa um arquivo `.ics`; **Compartilhar** gera uma imagem do evento (mesma janela das outras imagens).
+- Opções por evento: **Mostrar no Exportar imagem / PDF da semana** (faixa no topo da folha e o dia destacado, para eventos daquela semana ou dos 7 dias seguintes), **Faixa no topo de todas as abas no dia** e **Site com a cor do evento no dia** (não muda no modo UAENA).
+
+Fica salvo em `/api/settings` (`specials`) e aparece em Modificações, com desfazer. Código em `js/agenda-special.js`; testes em `tests/favorites.test.mjs`.
+
 ## Página do artista
 
 Abra um artista no ranking e clique em **Abrir a página de…** (ou clique no nome de um artista na aba Episódios ou em Conexões). A página tem endereço próprio (`#artista/Nome`), então dá para mandar o link para alguém. Ela mostra:

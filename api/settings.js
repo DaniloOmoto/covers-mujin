@@ -3,6 +3,7 @@
 // PUT /api/settings  { marathon }      -> saves the marathon guide settings                      (password)
 // PUT /api/settings  { agenda }        -> saves the live calendar (week, links, contents)        (password)
 // PUT /api/settings  { palette: { ep, data } } -> fills one episode of the IU's Palette tab (Color Switch songs, video) (password)
+// PUT /api/settings  { special: { event } | { del: id } } -> adds/edits/removes a special event shown above the agenda (password)
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
 // PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
 import { redis, send, checkAuth, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda } from "./_lib.js";
@@ -35,6 +36,27 @@ export function cleanPalette(all) {
   }
   return out;
 }
+// Special events ("Programação especial"): banners above the agenda's week (MAMA, a game launch…)
+export const SP_TYPES = ["award", "game", "show", "marathon", "birthday", "community", "other"];
+const SP_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, SP_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const spLink = (u) => { u = String(u || "").trim(); return /^#[\w\-/%.]{1,120}$/.test(u) || /^https:\/\/[^\s<>"']{3,300}$/.test(u) ? u : ""; };
+export function cleanSpecial(e) {
+  if (!e || typeof e !== "object" || !/^sp-[a-z0-9]{3,20}$/.test(String(e.id || ""))) return null;
+  const t = (x, n) => String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, n);
+  const title = t(e.title, 90), date = String(e.date || "");
+  if (!title || !SP_DATE.test(date)) return null;
+  const out = { id: String(e.id), type: SP_TYPES.includes(e.type) ? e.type : "other", title, date,
+    desc: t(e.desc, 220), start: SP_TIME.test(String(e.start || "")) ? e.start : "", end: SP_TIME.test(String(e.end || "")) ? e.end : "",
+    where: t(e.where, 40), chip: t(e.chip, 16), color: /^#[0-9a-f]{6}$/i.test(String(e.color || "")) ? String(e.color).toLowerCase() : "",
+    img: /^https:\/\/[^\s<>"']{3,400}$/.test(String(e.img || "")) ? String(e.img) : "",
+    showFrom: Math.max(0, Math.min(60, Math.round(Number(e.showFrom ?? 7)) || 0)),
+    export: e.export !== false, bar: !!e.bar, theme: !!e.theme,
+    buttons: (Array.isArray(e.buttons) ? e.buttons : []).map((b) => ({ label: t(b && b.label, 30), url: spLink(b && b.url) })).filter((b) => b.label && b.url).slice(0, 3) };
+  for (const k of ["desc", "start", "end", "where", "chip", "color", "img"]) if (!out[k]) delete out[k];
+  if (!out.buttons.length) delete out.buttons;
+  return out;
+}
+export const cleanSpecials = (list) => (Array.isArray(list) ? list.map(cleanSpecial).filter(Boolean).slice(0, 30) : []);
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
 
 // Live or not, without an API key: Twitch's own preview image exists only while the channel is live
@@ -70,7 +92,7 @@ export default async function handler(req, res) {
     }
     if (req.method === "GET") {
       const all = (await db.hgetall(SETTINGS_KEY)) || {};
-      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)) }, { "Cache-Control": "no-store" });
+      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)), specials: cleanSpecials(parse(all.specials)) }, { "Cache-Control": "no-store" });
     }
     if (!checkAuth(req, res)) return;
     if (!requireDb(res)) return;
@@ -80,6 +102,23 @@ export default async function handler(req, res) {
         const favs = applyFavs(parse(await db.hget(SETTINGS_KEY, "favs")), body.favs);
         await db.hset(SETTINGS_KEY, { favs: JSON.stringify(favs) });
         return send(res, 200, { favs });
+      }
+      if (body.special !== undefined) {
+        const raw = await db.hget(SETTINGS_KEY, "specials"), cur = cleanSpecials(parse(raw));
+        let next, title, action;
+        if (body.special && body.special.del) {
+          const gone = cur.find((x) => x.id === body.special.del); if (!gone) return send(res, 404, { error: "Esse evento não existe mais." });
+          next = cur.filter((x) => x.id !== gone.id); title = gone.title; action = "excluído";
+        } else {
+          const ev = cleanSpecial(body.special && body.special.event);
+          if (!ev) return send(res, 400, { error: "O evento precisa de um título e de uma data." });
+          const had = cur.some((x) => x.id === ev.id);
+          next = had ? cur.map((x) => (x.id === ev.id ? ev : x)) : cur.concat(ev); title = ev.title; action = had ? "editado" : "criado";
+        }
+        next.sort((a, b) => a.date.localeCompare(b.date));
+        await db.hset(SETTINGS_KEY, { specials: JSON.stringify(next) });
+        await logChange(req, withUndo({ area: "agenda", action, title: "Programação especial: " + title, details: [] }, [fieldOp(SETTINGS_KEY, "specials", raw, next)]));
+        return send(res, 200, { specials: next });
       }
       if (body.palette !== undefined) {
         const ep = String((body.palette && body.palette.ep) || "");
