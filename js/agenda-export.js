@@ -161,7 +161,7 @@ function agImgOpen(a, opener, kind) {
   agImgClose();
   agImgBack = opener || null;
   // kind: "hist", nothing (the week), or { make, title, alt, caption, url } for an image made elsewhere
-  const custom = !!(kind && typeof kind === "object"), hist = kind === "hist", making = custom ? kind.make() : hist ? agMakeHistImage(a) : agMakeImage(a);
+  const custom = !!(kind && typeof kind === "object"), hist = kind === "hist", making = agAfterPaint(() => (custom ? kind.make() : hist ? agMakeHistImage(a) : agMakeImage(a)));
   // copy in this same click (see copyImage); if the browser refuses, the "Copiar imagem" button is there
   const copying = copyImage(making.then((img) => img.blob));
   const m = document.createElement("div");
@@ -206,7 +206,7 @@ function agImgRedo(kind) {
   ov.innerHTML = '<span class="ag-img-pill"><span class="ag-spin" aria-hidden="true"></span>Gerando a imagem…</span>';
   for (const b of m.querySelectorAll("[data-agi]")) if (b.dataset.agi !== "close") b.disabled = true;
   const st = m.querySelector("[data-agi-status]"); if (st) { st.classList.remove("ok"); st.textContent = ""; }
-  const making = kind.make(), copying = copyImage(making.then((img) => img.blob));
+  const making = agAfterPaint(() => kind.make()), copying = copyImage(making.then((img) => img.blob));
   const mine = { kind }; agImgCur = mine;
   return making.then((img) => {
     if (agImgCur !== mine) return;
@@ -223,6 +223,9 @@ function agImgRedo(kind) {
     agImgCur = old; for (const b of m.querySelectorAll("[data-agi]")) b.disabled = false;
   });
 }
+// drawing the image (html2canvas) keeps the browser busy until it ends: start it only after the "Gerando a imagem…"
+// state has been painted, or nobody would see it. The promise exists at once, so the copy can still start in the click.
+const agAfterPaint = (fn) => new Promise((ok, fail) => requestAnimationFrame(() => setTimeout(() => { try { Promise.resolve(fn()).then(ok, fail); } catch (e) { fail(e); } }, 30)));
 const agImgStatus = (copied) => copyStatus(document.querySelector("#ag-img-modal [data-agi-status]"), copied);
 function agImgClose() {
   const m = document.getElementById("ag-img-modal");
