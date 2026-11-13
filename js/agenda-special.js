@@ -70,7 +70,6 @@ function spCardHtml(e) {
       <h3>${esc(e.title)}</h3>${e.desc ? `<p>${esc(e.desc)}</p>` : ""}
       <div class="sp-meta"><span>📅 <b>${esc(spDateLabel(e))}</b></span>${e.start ? `<span>⏰ <b>${esc(spTimeLabel(e))}</b></span>` : ""}${e.where ? `<span>📍 ${esc(e.where)}</span>` : ""}<span class="sp-count-txt" data-sp-count-txt="${esc(e.id)}">${esc(spCountText(e))}</span></div>
       <div class="sp-acts">${btns}
-        <button class="sp-btn ghost" type="button" data-sp="ics" data-id="${esc(e.id)}">+ Agenda do celular</button>
         <button class="sp-btn ghost" type="button" data-sp="share" data-id="${esc(e.id)}">Compartilhar</button>
         ${state.canEdit ? `<button class="sp-btn ghost" type="button" data-sp="edit" data-id="${esc(e.id)}">Editar</button>` : ""}</div>
     </div>
@@ -209,20 +208,7 @@ async function spFindImg(f, btn) {
   btn.disabled = false; btn.textContent = "Buscar capa";
 }
 
-// ---------------------------------------------------------------- calendar file and share image
-function spIcs(e) {
-  const z = (t) => new Date(t).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  const txt = (s) => String(s || "").replace(/[\\,;]/g, (c) => "\\" + c);
-  const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Central do Tohr//PT", "BEGIN:VEVENT", `UID:${e.id}@central-do-tohr`, `DTSTAMP:${z(Date.now())}`,
-    // several days with times: the first day, repeated each day until the last; without times: all-day, the whole span
-    e.start ? `DTSTART:${z(spStart(e))}` : `DTSTART;VALUE=DATE:${e.date.replace(/-/g, "")}`,
-    e.start ? `DTEND:${z(spWin(e, e.date)[1])}` : `DTEND;VALUE=DATE:${spAddDay(spLast(e), 1).replace(/-/g, "")}`,
-    e.start && e.endDate ? `RRULE:FREQ=DAILY;COUNT=${spDays(e).length}` : "",
-    `SUMMARY:${txt(e.title)}`, e.desc ? `DESCRIPTION:${txt(e.desc)}` : "", e.where ? `LOCATION:${txt(e.where)}` : "", `URL:${location.origin}/#agenda`,
-    "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
-  downloadBlob(new Blob([body], { type: "text/calendar" }), e.title.replace(/[^\w\s-]+/g, "").trim().slice(0, 50) + ".ics");
-  toast("Arquivo do evento baixado: abra para adicionar à agenda do celular.");
-}
+// ---------------------------------------------------------------- share image
 // an image as a data URL, so it can be drawn into the PNG (a picture from another site can't otherwise); null if not
 async function spDataUrl(url) {
   if (!url) return null;
@@ -333,7 +319,6 @@ document.addEventListener("click", (ev) => {
   const act = b.dataset.sp, e = state.specials.find((x) => x.id === b.dataset.id);
   if (act === "hide") { const h = spHidden(); h.add(b.dataset.id); lsSet("mujin_sp_hidden", JSON.stringify([...h])); spRefresh(); toast("Escondido só para você."); }
   else if (act === "unhide") { lsSet("mujin_sp_hidden", "[]"); spRefresh(); }
-  else if (act === "ics" && e) spIcs(e);
   else if (act === "share" && e) spShare(e, b);
   else if (act === "new") { state.spEdit = "__new"; state.specials = state.specials || []; renderAgenda(); const t = $(".sp-form input[name=title]"); if (t) t.focus(); }
   else if (act === "edit" && e) { state.spEdit = e.id; renderAgenda(); const f = $(".sp-form"); if (f) f.scrollIntoView({ block: "start", behavior: "smooth" }); }
