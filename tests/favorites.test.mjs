@@ -55,6 +55,9 @@ test("Programação especial: validar, criar, editar e excluir", async () => {
   assert.equal(cleanSpecial({ id: "sp-abc", title: "", date: "2026-11-28" }), null);
   const e = cleanSpecial({ id: "sp-mama1", type: "award", title: " MAMA  2026 ", date: "2026-11-28", start: "18:00", end: "25:00", img: "javascript:x", buttons: [{ label: "Votar", url: "#enquetes/pasta-mama" }, { label: "Mau", url: "javascript:alert(1)" }] });
   assert.deepEqual([e.title, e.start, e.end, e.img, e.buttons.length, e.export, e.showFrom], ["MAMA 2026", "18:00", undefined, undefined, 1, true, 7]);
+  assert.equal(cleanSpecial({ id: "sp-fest", title: "Festival", date: "2026-11-28", endDate: "2026-11-30" }).endDate, "2026-11-30");
+  assert.equal(cleanSpecial({ id: "sp-fest", title: "Festival", date: "2026-11-28", endDate: "2026-11-27" }).endDate, undefined); // before the start
+  assert.equal(cleanSpecial({ id: "sp-fest", title: "Festival", date: "2026-11-28", endDate: "2027-03-01" }).endDate, undefined); // too long
   const call = (method, url, body, headers = {}) => new Promise((ok) => {
     const res = { statusCode: 200, setHeader() {}, end(b) { ok([this.statusCode, JSON.parse(b)]); } };
     handler({ method, url, query: {}, headers, body: body ? JSON.stringify(body) : undefined }, res);
