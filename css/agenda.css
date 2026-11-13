@@ -624,7 +624,7 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .sp-form-act .spacer { flex: 1; }
 .sp-form-act .danger { color: var(--danger); }
 /* the bar on every tab, on the day */
-#sp-bar { display: flex; align-items: center; gap: 12px; margin: -4px 0 12px; padding: 8px 12px; border-radius: 10px; color: #fff; font-size: 13px; }
+#sp-bar { display: flex; align-items: center; gap: 12px; margin: 0 auto; box-sizing: border-box; padding: 8px 12px; border-radius: 10px; color: #fff; font-size: 13px; }
 #sp-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sp-bar a { color: #fff; font-weight: 600; white-space: nowrap; }
 #sp-bar button { border: 0; background: rgba(0, 0, 0, .25); color: #fff; width: 22px; height: 22px; border-radius: 50%; cursor: pointer; }
@@ -656,7 +656,6 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
   .sp-count-txt { display: inline-flex; }
   .sp-art { font-size: 110px; }
   .sp-grid, .sp-grid-4, .sp-grid-5 { grid-template-columns: 1fr 1fr; }
-  #sp-bar { margin: 0 0 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .sp-live i { animation: none; } }
 .sp-img-row { flex-wrap: wrap; }
