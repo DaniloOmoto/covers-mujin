@@ -73,6 +73,9 @@ export async function createBackup(reason = "auto") {
   return { created: describe({ pathname, uploadedAt: createdAt, size: 0 }), count: episodes.length };
 }
 
+// one backup's contents (to bring back old weeks of the agenda)
+export async function readBackup(b) { return store().read(b); }
+
 export async function lastBackupAge() {
   const all = await listBackups();
   return all.length ? Date.now() - new Date(all[0].d.createdAt).getTime() : Infinity;

@@ -1,7 +1,17 @@
 // ---- App ----
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const artistKey = (a) => normText(a).replace(/\s+/g, " ");
+// an artist's other names (editor-defined, "아이유" for IU) count as the artist: the key is the main name's
+const artistKey0 = (a) => normText(a).replace(/\s+/g, " ");
+const artistKey = (a) => { const k = artistKey0(a); return (state.aliasOf && state.aliasOf.get(k)) || k; };
+function setArtistAliases(list) {
+  state.artistAliases = Array.isArray(list) ? list : [];
+  state.aliasOf = new Map(); state.aliasNames = new Map();
+  for (const e of state.artistAliases) {
+    const k = artistKey0(e.name); state.aliasNames.set(k, e);
+    for (const a of e.aliases) { const ak = artistKey0(a); if (ak && ak !== k) state.aliasOf.set(ak, k); }
+  }
+}
 const songKey = (s) => normText(s).replace(/[^\p{L}\p{N}]+/gu, "");
 const fmtDate = (iso) => { if (!iso) return "—"; const [y, m, d] = iso.split("-"); return d + "/" + m + "/" + y; };
 const nf = new Intl.NumberFormat("pt-BR");
@@ -28,6 +38,7 @@ function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; 
 const state = {
   eps: new Map(),        // id -> episode
   loaded: false,
+  aliasOf: new Map(), aliasNames: new Map(), artistAliases: [], // artists' other names (setArtistAliases)
   db: null, col: null,
   kind: "artists", filter: "all", period: "all", page: 1, rSort: "count", listMode: "pages", scrollCount: 20, listKey: "", countFeat: true, rSearch: "", rLimit: 40, openKey: null,
   eSearch: "", eSort: "seq-desc", editing: null, confirmDel: null,
@@ -98,6 +109,7 @@ async function loadEpisodes(boot = !state.loaded) {
       state.groups = new Map((res.groups || []).map((g) => [g.id, g]));
       state.groupsLoaded = true;
     }
+    if (res.artistAliases) setArtistAliases(res.artistAliases);
     if (res.marathon) {
       state.mara = { skip: new Map((res.marathon.skip || []).map((s) => [s.n, s.note || ""])), lastEp: res.marathon.lastEp || 0 };
     }
@@ -145,6 +157,7 @@ function setAuth(pw) {
   renderAuth(); render();
   if (typeof renderPolls === "function") renderPolls();
   if (pw && typeof favSync === "function") favSync(); // the editor mode's favorites live on the server
+  if (typeof loadAgenda === "function" && state.agLoaded) loadAgenda(); // editors also get the scheduled week and banners
   try { if (window.Sentry) window.Sentry.setUser({ id: state.canEdit ? "editor" : "viewer" }); } catch (e) {}
   if (pw && !$("#v-planilha").hidden) loadBackups();
 }
@@ -190,7 +203,11 @@ function aggregateArtists(eps = allEpisodes()) {
       a.items.push({ song: c.song, ep, feat: !!c.feat });
     }
   }
-  for (const a of m.values()) { a.name = pickSpelling(a.spellings); a.items.sort(bySeqDesc); }
+  for (const a of m.values()) {
+    const al = state.aliasNames && state.aliasNames.get(a.key);
+    a.name = al ? al.name : pickSpelling(a.spellings); a.aliases = al ? al.aliases : [];
+    a.items.sort(bySeqDesc);
+  }
   return [...m.values()];
 }
 

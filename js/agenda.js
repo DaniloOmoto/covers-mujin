@@ -44,9 +44,10 @@ state.agenda = null; state.agLoaded = false; state.agEdit = null; state.agFilter
 
 async function loadAgenda() {
   try {
-    const r = await fetch("/api/settings", { cache: "no-store" });
-    const j = r.ok ? await r.json() : {};
+    // with the password: also the scheduled week and the banners waiting for their time
+    const j = (await api("/api/settings")) || {};
     state.agenda = j.agenda || null;
+    state.agSched = j.agSched || null;
     state.specials = j.specials || [];
     state.spLayout = j.spLayout || state.spLayout;
   } catch (e) {}
@@ -129,6 +130,7 @@ function renderAgenda() {
   const body = $("#ag-body"); if (!body) return;
   if (!state.agLoaded) { body.innerHTML = loadingHtml(); return; }
   if (state.agEdit) { body.innerHTML = agEditHtml(); return; }
+  if (state.agArch) { body.innerHTML = agArchHtml(); return; }
   const a = agData(), now = agNow(), st = agStatus(a.week);
   const first = a.week[0].date, last = a.week[6].date;
   const fmt = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
@@ -162,7 +164,9 @@ function renderAgenda() {
       ${!state.agenda && state.canEdit ? `<p class="hint">Estes dados vieram da planilha. Ao salvar qualquer mudança, a agenda passa a ficar guardada no site.</p>` : ""}
     </section>
     ${typeof spBannersHtml === "function" ? spBannersHtml() : ""}
+    ${agSchedNotice()}
     <div class="ag-head"><h2>Semana de ${fmt(first)} a ${fmt(last)}</h2><span class="hint">Horários de Brasília</span><span class="spacer"></span>
+      <button class="btn sm" type="button" data-ag="arch" title="As semanas anteriores, com busca"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>Arquivo</button>
       <button class="btn sm" type="button" data-ag="pdf"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z"/></svg>Exportar PDF</button>
       <button class="btn sm" type="button" data-ag="png"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Exportar imagem</button>
       ${state.canEdit ? `<button class="btn sm primary" type="button" data-ag="edit">Editar semana</button>` : ""}</div>
@@ -217,7 +221,8 @@ function agEditHtml() {
     </fieldset>`).join("")}</div>
     <datalist id="ag-names">${agNameSuggestions().map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
     <p class="hint">Escolha o tipo para o conteúdo ganhar ícone. Em animes, K-dramas, séries, realities e outros dá para informar o episódio da live (um número, ou vários como 14-16); a dica cinza é o episódio seguinte ao que parou nos Reacts do Incentive.</p>
-    <div class="form-foot"><span class="err" id="ag-err" role="alert"></span><div class="right"><button class="btn sm" type="button" data-ag="cancel">Cancelar</button><button class="btn sm primary" type="button" data-ag="save-week">Salvar semana</button></div></div>
+    ${agPubHtml(e)}
+    <div class="form-foot"><span class="err" id="ag-err" role="alert"></span><div class="right"><button class="btn sm" type="button" data-ag="cancel">Cancelar</button><button class="btn sm primary" type="button" data-ag="save-week">${e.sched && e.sched.on ? "Agendar semana" : "Salvar semana"}</button></div></div>
   </section>`;
 }
 // one row per content: type + name, with move up / down / remove
@@ -254,6 +259,7 @@ function agNameSuggestions() {
 }
 function agReadWeek() {
   const e = state.agEdit;
+  agReadPub();
   e.week = e.week.map((d, i) => {
     const f = document.querySelector(`.ag-ed[data-i="${i}"]`); if (!f) return d;
     const off = $(".ag-off", f).checked;
@@ -320,7 +326,9 @@ document.addEventListener("click", async (ev) => {
     agReadWeek();
     const bad = state.agEdit.week.find((d) => !d.off && !d.start);
     if (bad) { $("#ag-err").textContent = `Informe o horário de ${AG_DAYS[state.agEdit.week.indexOf(bad)]} ou marque “Sem live”.`; return; }
-    const week = state.agEdit.week.map((d) => ({ ...d, items: d.items.filter((x) => x && x !== "\u0000") })); state.agEdit = null;
+    const week = state.agEdit.week.map((d) => ({ ...d, items: d.items.filter((x) => x && x !== "\u0000") }));
+    if (await agSaveSched(week)) return; // "Agendar para": kept apart until then
+    state.agEdit = null;
     await saveAgenda({ ...agClone(a), week }, "Semana salva.");
   }
   else if (act === "save-links") {

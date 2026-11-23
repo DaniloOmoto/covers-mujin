@@ -387,3 +387,10 @@ html.sc-open { overflow: hidden; }
 .pal-form-act .spacer { flex: 1; }
 .pal-form-act .danger { color: var(--danger); }
 #v-artista .a-hero .av, #v-artista .a-hero .av img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* other names (alias) of an artist */
+.a-alias { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.a-alias-chip { display: inline-block; padding: 1px 9px; border-radius: 99px; background: color-mix(in srgb, var(--muted) 14%, transparent); color: var(--ink); font-size: 12.5px; }
+.a-alias-form { margin: 10px 0 0; max-width: 560px; }
+.a-alias-form .hint { margin: 4px 0 0; }
+.c-artist.is-alias { border-color: color-mix(in srgb, #7c3aed 55%, var(--line)); background: color-mix(in srgb, #7c3aed 6%, var(--surface)); }

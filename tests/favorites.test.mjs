@@ -102,3 +102,61 @@ test("Programação especial: empilhados ou carrossel", async () => {
   assert.deepEqual((await call("PUT", "/api/settings", { spLayout: { mode: "carousel", secs: 6 } }, { "x-app-password": "pw" }))[1].spLayout, { mode: "carousel", secs: 6 });
   assert.deepEqual((await call("GET", "/api/settings"))[1].spLayout, { mode: "carousel", secs: 6 });
 });
+
+test("Agenda: arquivo de semanas e semana agendada", async () => {
+  process.env.APP_PASSWORD = "pw";
+  const { default: handler, brNow } = await import("../api/settings.js");
+  const call = (method, url, body, headers = {}) => new Promise((ok) => {
+    const res = { statusCode: 200, setHeader() {}, end(b) { ok([this.statusCode, JSON.parse(b)]); } };
+    handler({ method, url, query: Object.fromEntries(new URL(url, "http://x").searchParams), headers, body: body ? JSON.stringify(body) : undefined }, res);
+  });
+  const pw = { "x-app-password": "pw" };
+  const wk = (mon, item) => Array.from({ length: 7 }, (_, i) => ({ date: new Date(Date.parse(mon + "T12:00:00Z") + i * 864e5).toISOString().slice(0, 10), off: i > 0, start: i ? "" : "20:00", end: "", items: i ? [] : [item] }));
+  await call("PUT", "/api/settings", { agenda: { week: wk("2026-11-02", "Gameplay: GTA VI"), links: [], contents: [] } }, pw);
+  await call("PUT", "/api/settings", { agenda: { week: wk("2026-11-09", "Anime: Frieren"), links: [], contents: [] } }, pw);
+  const arch = (await call("GET", "/api/settings?archive=1"))[1].weeks;
+  assert.deepEqual(arch.slice(0, 2).map((w) => w[0].date), ["2026-11-09", "2026-11-02"]);
+  assert.equal(arch[1][0].items[0], "Gameplay: GTA VI");
+  // schedule: refused in the past, hidden from visitors, published when its time comes
+  assert.equal((await call("PUT", "/api/settings", { agSched: { at: "2020-01-01T10:00", week: wk("2026-11-16", "x") } }, pw))[0], 400);
+  assert.equal((await call("PUT", "/api/settings", { agSched: { at: "2099-01-01T10:00", week: wk("2026-11-16", "Filme: Duna") } }))[0], 401);
+  assert.equal((await call("PUT", "/api/settings", { agSched: { at: "2099-01-01T10:00", week: wk("2026-11-16", "Filme: Duna") } }, pw))[0], 200);
+  assert.equal("agSched" in (await call("GET", "/api/settings"))[1], false);
+  assert.equal((await call("GET", "/api/settings", null, pw))[1].agSched.at, "2099-01-01T10:00");
+  assert.equal((await call("GET", "/api/settings"))[1].agenda.week[0].date, "2026-11-09");
+  const { redis, SETTINGS_KEY } = await import("../api/_lib.js");
+  await redis().hset(SETTINGS_KEY, { agsched: JSON.stringify({ at: "2020-01-01T10:00", week: wk("2026-11-16", "Filme: Duna") }) }); // its time came
+  const g = (await call("GET", "/api/settings"))[1];
+  assert.equal(g.agenda.week[0].date, "2026-11-16");
+  assert.equal((await call("GET", "/api/settings", null, pw))[1].agSched, null);
+  assert.equal((await call("GET", "/api/settings?archive=1"))[1].weeks[0][0].date, "2026-11-16");
+  // cancel
+  await call("PUT", "/api/settings", { agSched: { at: "2099-01-01T10:00", week: wk("2026-11-23", "x") } }, pw);
+  await call("PUT", "/api/settings", { agSched: null }, pw);
+  assert.equal((await call("GET", "/api/settings", null, pw))[1].agSched, null);
+  // a scheduled banner: only editors see it before its time
+  await call("PUT", "/api/settings", { special: { event: { id: "sp-later", type: "game", title: "Depois", date: "2099-02-01", pubAt: "2099-01-01T09:00" } } }, pw);
+  assert.equal((await call("GET", "/api/settings"))[1].specials.some((e) => e.id === "sp-later"), false);
+  assert.equal((await call("GET", "/api/settings", null, pw))[1].specials.find((e) => e.id === "sp-later").pubAt, "2099-01-01T09:00");
+  assert.match(brNow(new Date("2026-11-23T15:30:00Z")), /^2026-11-23T12:30$/);
+});
+
+test("Artistas: outros nomes (alias)", async () => {
+  process.env.APP_PASSWORD = "pw";
+  const { cleanArtistAliases } = await import("../api/_lib.js");
+  assert.deepEqual(cleanArtistAliases([{ name: "IU", aliases: ["아이유", "iu", "아이유", " Lee Ji-eun "] }, { name: "Outro", aliases: ["아이유"] }, { name: "Vazio", aliases: [] }]), [{ name: "IU", aliases: ["아이유", "Lee Ji-eun"] }]);
+  const { default: handler } = await import("../api/settings.js");
+  const call = (method, url, body, headers = {}) => new Promise((ok) => {
+    const res = { statusCode: 200, setHeader() {}, end(b) { ok([this.statusCode, JSON.parse(b)]); } };
+    handler({ method, url, query: {}, headers, body: body ? JSON.stringify(body) : undefined }, res);
+  });
+  const pw = { "x-app-password": "pw" };
+  assert.equal((await call("PUT", "/api/settings", { artistAlias: { name: "IU", aliases: ["아이유"] } }))[0], 401);
+  assert.deepEqual((await call("PUT", "/api/settings", { artistAlias: { name: "IU", aliases: ["아이유", "Lee Ji-eun"] } }, pw))[1].artistAliases, [{ name: "IU", aliases: ["아이유", "Lee Ji-eun"] }]);
+  const [st, j] = await call("PUT", "/api/settings", { artistAlias: { name: "Sunmi", aliases: ["아이유"] } }, pw);
+  assert.equal(st, 400); assert.match(j.error, /IU/);
+  await call("PUT", "/api/settings", { artistAlias: { name: "iu", aliases: ["아이유"] } }, pw); // same artist, other case: replaces
+  assert.deepEqual((await call("GET", "/api/settings"))[1].artistAliases, [{ name: "iu", aliases: ["아이유"] }]);
+  await call("PUT", "/api/settings", { artistAlias: { name: "IU", aliases: [] } }, pw);
+  assert.deepEqual((await call("GET", "/api/settings"))[1].artistAliases, []);
+});

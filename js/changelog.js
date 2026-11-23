@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------- "Modificações" (Planilha, with the password)
 // Everything saved on the site, newest first, with the time (Brasília) and who did it: the name typed below is
 // kept in this browser and sent with each save (header x-editor, see api() in core.js). Written by api/_log.js.
-const LOG_AREAS = [["", "Tudo"], ["episodios", "Episódios"], ["agenda", "Agenda e Reacts"], ["grupos", "Grupos"], ["enquetes", "Enquetes"], ["backups", "Backups"]];
+const LOG_AREAS = [["", "Tudo"], ["episodios", "Episódios"], ["artistas", "Artistas"], ["agenda", "Agenda e Reacts"], ["grupos", "Grupos"], ["enquetes", "Enquetes"], ["backups", "Backups"]];
 const LOG_PAGE = 80;
 state.log = null; // { entries, more, area, loading, error, q }
 const editorName = () => lsGet("mujin_editor", "");
@@ -84,6 +84,7 @@ async function logUndo(id) {
     const r = await api("/api/log?undo=" + encodeURIComponent(id), { method: "POST" });
     toast("Modificação desfeita.");
     if (r.area === "episodios") { await loadEpisodes(); if (typeof loadMarathon === "function") loadMarathon(true); }
+    else if (r.area === "artistas") await loadEpisodes(true);
     else if (r.area === "grupos") await loadGroups(true);
     else if (r.area === "agenda") await loadAgenda();
     else if (r.area === "enquetes" && state.polls) await loadPolls();

@@ -177,6 +177,21 @@ export function cleanGroup(g) {
 }
 
 // Marathon guide: { skip: [{ n, note }], lastEp } — recaps/specials that won't be watched, and how far the show has gone.
+// Other names of an artist ("아이유" for IU): [{ name, aliases: [...] }]. They count together in the ranking.
+const aKey = (s) => String(s || "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+export function cleanArtistAliases(list) {
+  const out = [], taken = new Set();
+  for (const e of Array.isArray(list) ? list : []) {
+    const name = str(e && e.name, 80); if (!name || taken.has(aKey(name))) continue;
+    const aliases = [];
+    for (const a of Array.isArray(e.aliases) ? e.aliases : []) { const v = str(a, 80); if (v && aKey(v) !== aKey(name) && !taken.has(aKey(v)) && !aliases.some((x) => aKey(x) === aKey(v))) aliases.push(v); }
+    if (!aliases.length) continue;
+    taken.add(aKey(name)); for (const a of aliases.slice(0, 10)) taken.add(aKey(a));
+    out.push({ name, aliases: aliases.slice(0, 10) });
+    if (out.length >= 500) break;
+  }
+  return out;
+}
 export function cleanMarathon(m) {
   if (!m || typeof m !== "object") return null;
   const seen = new Set(), skip = [];

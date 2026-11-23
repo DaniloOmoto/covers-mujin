@@ -91,7 +91,7 @@ function renderArtist() {
   let html = `<div class="a-hero">
     ${avatarHtml({ type: "artist", name: a.name, label: a.name })}
     <div class="a-title"><h1>${esc(a.name)}</h1>
-      <p>${originChip(a.intl)}${asGroup ? genBadge(asGroup) : ""} <span class="hint">${gx && gx.year ? `estreia em ${gx.year} · ` : ""}${d.pos ? `${d.pos}º no ranking de artistas` : ""}${a.spellings.size > 1 ? ` · também escrito ${[...a.spellings.keys()].filter((s) => s !== a.name).map(esc).join(", ")}` : ""}</span></p></div>
+      <p>${originChip(a.intl)}${asGroup ? genBadge(asGroup) : ""} <span class="hint">${gx && gx.year ? `estreia em ${gx.year} · ` : ""}${d.pos ? `${d.pos}º no ranking de artistas` : ""}${(() => { const o = [...a.spellings.keys()].filter((s) => s !== a.name && !(a.aliases || []).includes(s)); return o.length ? ` · também escrito ${o.map(esc).join(", ")}` : ""; })()}</span></p>${artistAliasHtml(a)}</div>
     ${typeof artistCardHtml === "function" ? `<button class="btn sm a-card-btn" type="button" data-act="card-toggle" data-name="${esc(a.name)}" aria-expanded="${state.cardFor === a.name}">${state.cardFor === a.name ? "Fechar card" : "Gerar card"}</button>` : ""}
   </div>${typeof artistCardHtml === "function" ? artistCardHtml(a) : ""}${pickerHtml({ type: "artist", name: a.name })}`;
   html += `<dl class="a-stats">
@@ -226,4 +226,37 @@ document.addEventListener("click", async (ev) => {
     if (!$("#v-artista").hidden) renderArtist(); else renderConnections();
     hydrateArt();
   }
+});
+
+// ---------- other names of an artist (alias): shown to everyone, edited with the password
+function artistAliasHtml(a) {
+  const list = a.aliases || [];
+  if (state.canEdit && state.aliasEdit === a.name) return `<form class="a-alias-form" data-alias-for="${esc(a.name)}">
+    <label class="field">Outros nomes de ${esc(a.name)}, separados por vírgula<input type="text" name="aliases" value="${esc(list.join(", "))}" placeholder="아이유, Lee Ji-eun" autocomplete="off"></label>
+    <p class="hint">Escritos assim nos episódios, contam como ${esc(a.name)} no ranking, na página e nas conexões. Nada nos episódios muda.</p>
+    <div class="form-foot"><span class="err" role="alert"></span><div class="right"><button class="btn sm" type="button" data-act="alias-cancel">Cancelar</button><button class="btn sm primary" type="submit">Salvar</button></div></div></form>`;
+  if (!list.length && !state.canEdit) return "";
+  return `<p class="a-alias">${list.length ? `<span>Outros nomes:</span> ${list.map((n) => `<span class="a-alias-chip">${esc(n)}</span>`).join("")}` : ""}${state.canEdit ? `<button class="btn sm ghost" type="button" data-act="alias-edit" data-name="${esc(a.name)}">${list.length ? "Editar" : "+ Outro nome (alias)"}</button>` : ""}</p>`;
+}
+async function saveArtistAliases(f) {
+  const name = f.dataset.aliasFor, aliases = f.aliases.value.split(",").map((x) => x.trim()).filter(Boolean);
+  const btn = f.querySelector("[type=submit]"); btn.disabled = true;
+  try {
+    const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ artistAlias: { name, aliases } }) });
+    setArtistAliases(j.artistAliases); state.aliasEdit = null; render();
+    toast(aliases.length ? `Outros nomes de ${name} salvos.` : `${name} ficou sem outros nomes.`);
+  } catch (e) { f.querySelector(".err").textContent = errMsg(e); btn.disabled = false; }
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest && ev.target.closest("[data-act]"); if (!b) return;
+  if (b.dataset.act === "alias-edit") { state.aliasEdit = b.dataset.name; render(); const i = $(".a-alias-form input"); if (i) i.focus(); }
+  else if (b.dataset.act === "alias-cancel") { state.aliasEdit = null; render(); }
+});
+document.addEventListener("submit", (ev) => { const f = ev.target.closest && ev.target.closest("[data-alias-for]"); if (f) { ev.preventDefault(); saveArtistAliases(f); } });
+// the episode form: an artist typed by one of its other names counts as the main one; say so
+document.addEventListener("change", (ev) => {
+  const i = ev.target; if (!i.matches || !i.matches(".c-artist")) return;
+  const v = i.value.trim(), k = artistKey(v), main = v && k !== artistKey0(v) && state.aliasNames.get(k);
+  i.classList.toggle("is-alias", !!main); i.title = main ? `Outro nome de ${main.name}: conta junto no ranking` : "";
+  if (main) toast(`“${v}” é outro nome de ${main.name}: conta junto no ranking.`);
 });

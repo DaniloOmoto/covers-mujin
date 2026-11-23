@@ -173,7 +173,7 @@ function renderRanking(artists) {
   const all = rows;
   const q = normText(state.rSearch).replace(/\s+/g, " ");
   if (q) rows = rows.filter((r) => artistsKind
-    ? r.x.key.includes(q) || [...r.x.spellings.keys()].some((s) => artistKey(s).includes(q))
+    ? r.x.key.includes(q) || [...r.x.spellings.keys(), ...(r.x.aliases || [])].some((s) => artistKey0(s).includes(q))
     : normText([r.x.title, r.x.artist, ...r.x.feats, ...r.x.titles.keys()].join(" ")).includes(q));
   $("#r-count").textContent = `${rows.length} ${artistsKind ? (rows.length === 1 ? "artista" : "artistas") : (rows.length === 1 ? "música" : "músicas")}`;
   if (!rows.length) { body.innerHTML = `<div class="empty"><p>Nada encontrado.</p></div>`; return; }
