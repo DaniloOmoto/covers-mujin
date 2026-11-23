@@ -404,7 +404,7 @@ No celular (telas até 860 px) o topo é uma barra fixa com o botão **☰**, a 
 
 ## Enquetes e pesquisas
 
-A aba se chama **Enquetes e pesquisas**. Quando há enquetes ou formulários abertos, a aba mostra um selo: o número (vermelho) de votações que este navegador ainda não respondeu, ou um ponto verde quando tudo o que está aberto já foi respondido. O site confere ao abrir e a cada 10 minutos, então o selo aparece em qualquer aba.
+A aba se chama **Enquetes e pesquisas**. Quando há enquetes ou formulários abertos que este navegador ainda não respondeu, a aba mostra um selo vermelho com quantos são (some quando tudo foi respondido). O site confere ao abrir e a cada 10 minutos, então o selo aparece em qualquer aba.
 
 Aba **Enquetes**, em "Live do Tohr" (endereço `#enquetes`).
 
@@ -424,6 +424,8 @@ Aba **Enquetes**, em "Live do Tohr" (endereço `#enquetes`).
 
 Para evitar votos repetidos: cada navegador vota uma vez por enquete, e cada rede (mesmo Wi-Fi) conta no máximo 3 votos por enquete. O endereço de IP não é guardado, só um código gerado a partir dele, que expira junto com a enquete. Dados no Redis: `mujin:polls`, `mujin:pollfolders` e `mujin:pollvotes:<id>`. Código: `api/_polls.js` (validação, com testes em `tests/polls.test.mjs`), `api/polls.js` e `js/polls.js`.
 
+
+Todas as seções têm o título no mesmo tamanho da Home, com o ícone da seção ao lado.
 
 ### Uma lista só
 
