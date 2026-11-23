@@ -41,7 +41,8 @@ function formTileHtml(f, mine) {
     status: !f.open ? ["closed", "Encerrado"] : mine[f.id] ? ["done", "Você respondeu"] : ["open", f.closesAt ? pollLeft(f).replace(/^encerra em /, "mais ") : "Aberto"],
     meta: [plural(f.questions.length, "pergunta", "perguntas"), plural(f.count || 0, "resposta", "respostas")],
     cta: f.open && !mine[f.id] ? "Responder" : "Abrir",
-    extra: state.canEdit || f.results === "public" ? `<button class="btn sm ghost" type="button" data-form="dash" data-id="${esc(f.id)}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Ver respostas</button>` : "" });
+    lead: f.open && mine[f.id] ? "Sua resposta foi enviada" : "",
+    extra: state.canEdit || f.results === "public" ? `<button class="pt-sub" type="button" data-form="dash" data-id="${esc(f.id)}" title="Ver as respostas" aria-label="Ver as respostas de ${esc(f.title)}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Respostas</button>` : "" });
 }
 
 // ---------- the builder (with the password)
@@ -119,7 +120,7 @@ async function formSave(f) {
 function formPageHtml() {
   const P = state.polls, data = (P.formData || {})[P.form], meta = (P.forms || []).find((f) => f.id === P.form);
   const f = (data && data.form) || meta;
-  const back = `<button class="btn sm ghost poll-back" type="button" data-form="back">← Formulários</button>`;
+  const back = `<button class="btn sm ghost poll-back" type="button" data-form="back">← Enquetes e pesquisas</button>`;
   if (!f) return back + (data && data.error ? `<p class="err">${esc(data.error)}</p>` : loadingHtml());
   if (!$("#v-enquetes").hidden) document.title = f.title + " · Formulários · Central do Tohr";
   const canDash = state.canEdit || f.results === "public", tab = P.formTab === "dash" && canDash ? "dash" : "answer";
