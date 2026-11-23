@@ -838,3 +838,14 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .form-card { flex-direction: column; align-items: stretch; gap: 0; }
 .form-card-main { padding: 14px; }
 .form-card-dash { align-self: flex-end; margin: -6px 12px 12px auto; }
+/* text answers: grouped (same or similar answers together) or all */
+.fd-text-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fd-text-bar .fd-q { flex: 1; min-width: 140px; margin: 0; }
+.fd-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.fd-seg button { border: 0; background: none; font: inherit; font-size: 12.5px; padding: 5px 10px; color: var(--muted); cursor: pointer; }
+.fd-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.fd-gsum { margin: 2px 0 0; }
+.fd-groups .fd-lbl { white-space: normal; display: flex; flex-direction: column; }
+.fd-groups .fd-lbl, .fd-groups .fd-row { align-items: start; }
+.fd-groups .fd-track, .fd-groups .fd-val { margin-top: 4px; }
+.fd-var { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
