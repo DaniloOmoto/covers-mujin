@@ -173,6 +173,10 @@ As capas são buscadas sozinhas pela rota `/api/artwork?poster=1` (AniList para 
 
 Até a primeira vez que algo for salvo, a aba mostra os dados copiados da planilha (semana de 26/10 a 01/11/2026). A partir daí tudo fica no banco, pela rota `/api/settings`, e entra nos backups.
 
+## Organizar a página da Agenda
+
+A Agenda é feita de blocos: **Aviso da live**, **Links da live e canais oficiais**, **Vídeos novos nos canais**, **Programação especial**, **Semana** e **Reacts do Incentive**. Com a senha, **Organizar página** (no topo da aba) lista os blocos: arraste uma linha (no computador) ou use ↑ ↓ para mudar a ordem, e desmarque **Mostrar** para esconder um bloco de quem visita (a Semana sempre aparece). A página logo abaixo já mostra como fica, com cada bloco contornado e com o nome; nada é gravado antes de **Salvar** (**Cancelar** desfaz, **Voltar ao padrão** volta à ordem original). Quem edita continua vendo os blocos escondidos, apagados e com o aviso "Escondido de quem visita", para poder mexer neles. Fica em `/api/settings` (`aglayout`) e aparece em Modificações, com desfazer. Código em `js/agenda-layout.js`.
+
 ## Vídeos novos nos canais (Agenda)
 
 Um banner abaixo dos links da live com os vídeos mais recentes dos canais do YouTube, para divulgar: miniatura com a duração, título, canal e "há 2 dias", com os selos **NOVO** (últimas 48 h), **AO VIVO** e **Destaque**. Cada card abre o vídeo no YouTube; embaixo ficam os canais com **Inscreva-se** (abre a página do canal já pedindo a inscrição). No computador as setas ‹ › passam os vídeos; no celular é só arrastar.

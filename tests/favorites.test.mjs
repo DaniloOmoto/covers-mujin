@@ -160,3 +160,18 @@ test("Artistas: outros nomes (alias)", async () => {
   await call("PUT", "/api/settings", { artistAlias: { name: "IU", aliases: [] } }, pw);
   assert.deepEqual((await call("GET", "/api/settings"))[1].artistAliases, []);
 });
+
+test("Agenda: ordem dos blocos", async () => {
+  const { cleanAgLayout, AG_BLOCKS } = await import("../api/settings.js");
+  assert.deepEqual(cleanAgLayout(null), { order: AG_BLOCKS, hidden: [] });
+  assert.deepEqual(cleanAgLayout({ order: ["week", "links", "week", "x"], hidden: ["videos", "week", "nada"] }), { order: ["week", "links", "status", "videos", "specials", "reacts"], hidden: ["videos"] });
+  process.env.APP_PASSWORD = "pw";
+  const { default: handler } = await import("../api/settings.js");
+  const call = (method, body, headers = {}) => new Promise((ok) => {
+    const res = { statusCode: 200, setHeader() {}, end(b) { ok([this.statusCode, JSON.parse(b)]); } };
+    handler({ method, url: "/api/settings", query: {}, headers, body: body ? JSON.stringify(body) : undefined }, res);
+  });
+  assert.equal((await call("PUT", { agLayout: { order: ["reacts"] } }))[0], 401);
+  await call("PUT", { agLayout: { order: ["week", "links"], hidden: ["status"] } }, { "x-app-password": "pw" });
+  assert.deepEqual((await call("GET"))[1].agLayout, { order: ["week", "links", "status", "videos", "specials", "reacts"], hidden: ["status"] });
+});
