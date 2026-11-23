@@ -9,7 +9,7 @@ const AG_BLOCKS = [
   ["videos", "Vídeos novos nos canais", "O banner do YouTube (liga e desliga em Configurar)"],
   ["specials", "Programação especial", "Os banners de eventos (MAMA, lançamentos…)"],
   ["week", "Semana", "Os dias com os horários e conteúdos (sempre aparece)"],
-  ["reacts", "Reacts do Incentive", "Os cards dos conteúdos"],
+  ["reacts", "Conteúdos da live e Reacts do Incentive", "Os cards dos conteúdos"],
 ];
 state.agLayout = null;   // { order, hidden } from the server
 state.agArrange = null;  // the draft while organizing: { order, hidden }

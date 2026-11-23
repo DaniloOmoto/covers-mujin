@@ -12,7 +12,7 @@ function agPrintHtml(a) {
   return `<div class="agp-head"><div><h1>Calendário de lives da semana</h1><p>${fmt(a.week[0].date)} a ${fmt(a.week[6].date)} · horários de Brasília</p></div><img src="/assets/img/tohr.jpg" alt="" width="44" height="44"></div>
     ${typeof spPrintHtml === "function" ? spPrintHtml(a) : ""}
     <div class="agp-week">${days}</div>
-    ${watching.length ? `<div class="agp-sec"><h2>Reacts do Incentive em andamento</h2><div class="agp-watch">${watching.map((c) => `<span><small>${esc(c.type)}</small> ${esc(c.name)}${c.progress && c.progress !== "-" ? ` <em>${esc(c.progress)}</em>` : ""}</span>`).join("")}</div></div>` : ""}
+    ${watching.length ? `<div class="agp-sec"><h2>Conteúdos da live e Reacts em andamento</h2><div class="agp-watch">${watching.map((c) => `<span><small>${esc(c.type)}</small> ${esc(c.name)}${c.progress && c.progress !== "-" ? ` <em>${esc(c.progress)}</em>` : ""}</span>`).join("")}</div></div>` : ""}
     ${links ? `<div class="agp-sec"><h2>Links da live e canais oficiais</h2><div class="agp-links">${links}</div></div>` : ""}`;
 }
 function agPrint(a) {
@@ -186,7 +186,7 @@ function agImgOpen(a, opener, kind) {
     mine.img = img;
     const url = URL.createObjectURL(img.blob); mine.url = url;
     m.querySelector(".ag-img-prev").classList.remove("busy");
-    m.querySelector(".ag-img-prev").innerHTML = `<img src="${url}" alt="${esc(custom ? kind.alt : hist ? "Histórico dos Reacts do Incentive" : "Calendário de lives da semana")}">`;
+    m.querySelector(".ag-img-prev").innerHTML = `<img src="${url}" alt="${esc(custom ? kind.alt : hist ? "Histórico dos conteúdos da live e Reacts" : "Calendário de lives da semana")}">`;
     for (const b of m.querySelectorAll("[data-agi]")) b.disabled = false;
     copying.then((ok) => { if (agImgCur === mine) agImgStatus(ok); });
   }, (e) => {

@@ -23,7 +23,7 @@ test("log: agenda e Reacts", () => {
   const old = { week, links: [{ label: "Twitch", url: "https://twitch.tv/tohr" }], contents: [{ id: "n", type: "Anime", name: "Naruto", status: "watching", progress: "Ep. 18", seen: { "2026-11": 1 } }] };
   // +1 ep.: only the progress shows (the history counters follow it)
   const plus = { ...old, contents: [{ ...old.contents[0], progress: "Ep. 19", seen: { "2026-11": 2 }, last: "2026-11-03" }] };
-  assert.deepEqual(describeAgenda(old, plus), { area: "agenda", action: "editado", title: "Reacts do Incentive", details: ["Naruto: Ep. 18 → Ep. 19"] });
+  assert.deepEqual(describeAgenda(old, plus), { area: "agenda", action: "editado", title: "Conteúdos e Reacts", details: ["Naruto: Ep. 18 → Ep. 19"] });
   const done = { ...old, contents: [{ ...old.contents[0], status: "done" }, { id: "j", type: "Anime", name: "JJK", status: "todo", progress: "" }] };
   assert.deepEqual(describeAgenda(old, done).details, ["Naruto: Vendo/jogando → Finalizado", "Novo nos Reacts: JJK (Anime)"]);
   const day = { ...old, week: week.map((d, i) => (i === 1 ? { ...d, items: ["A", "B"] } : d)) };

@@ -80,7 +80,7 @@ export function describeAgenda(old, nw) {
   const ol = new Map((o.links || []).map((l) => [l.label, l.url])), nl = new Map((nw.links || []).map((l) => [l.label, l.url]));
   const lch = [...[...nl.keys()].filter((k) => !ol.has(k)).map((k) => "+ " + k), ...[...ol.keys()].filter((k) => !nl.has(k)).map((k) => "− " + k), ...[...nl.keys()].filter((k) => ol.has(k) && ol.get(k) !== nl.get(k)).map((k) => k + " (endereço)")];
   if (lch.length) { d.push("Links: " + lch.join(", ")); parts.add("links"); }
-  const title = parts.size === 1 ? { reacts: "Reacts do Incentive", semana: "Agenda da semana", links: "Links da live" }[[...parts][0]] : parts.size ? "Agenda e Reacts" : "Agenda";
+  const title = parts.size === 1 ? { reacts: "Conteúdos e Reacts", semana: "Agenda da semana", links: "Links da live" }[[...parts][0]] : parts.size ? "Agenda e Conteúdos" : "Agenda";
   return { area: "agenda", action: "editado", title, details: d.length ? d : ["Salvo sem mudanças"] };
 }
 
