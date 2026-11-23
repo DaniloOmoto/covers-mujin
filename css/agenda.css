@@ -1151,3 +1151,10 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .pt-foot .pt-sub, .pt-foot .pt-meta + .pt-cta { margin-left: auto; }
 /* one column (phones): no row to line up with, so the empty rows go away */
 @media (max-width: 640px) { .pt-desc { min-height: 0; } .pt-desc.is-empty, .pt-lead.is-empty, .pt-prog.is-none { display: none; } .pt-foot { margin-top: 4px; } }
+/* the history chart: bars apart from each other, a baseline, and the days that have episodes named under their bar */
+.agh-chart { border-bottom: 1px solid var(--line-strong); padding-bottom: 0; }
+.agh-bar { width: min(26px, 72%); }
+.agh-col small.has-n { color: var(--ink); font-weight: 600; }
+.agh-shot .agh-chart { gap: 4px; }
+.agh-shot .agh-col em { font-size: 12px; font-weight: 700; }
+.agh-shot .agh-col small { font-size: 11px; }
