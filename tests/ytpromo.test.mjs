@@ -26,3 +26,9 @@ test("banner de vídeos: escolher os cards", () => {
   assert.equal(got[0].pinned, true);
   assert.deepEqual(pickVideos({ ...promo, shorts: true, pinned: [] }, by, []).map((x) => x.id), ["b2xxxxxxxxx", "a3xxxxxxxxx", "a2xxxxxxxxx", "b1xxxxxxxxx"]);
 });
+
+test("banner de vídeos: carrossel", () => {
+  assert.deepEqual([cleanPromo({}).cols, cleanPromo({}).auto, cleanPromo({}).secs], [4, false, 6]);
+  const p = cleanPromo({ cols: 9, auto: 1, secs: 1, max: 50 });
+  assert.deepEqual([p.cols, p.auto, p.secs, p.max], [6, true, 4, 20]);
+});

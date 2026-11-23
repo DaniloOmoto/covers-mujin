@@ -24,7 +24,7 @@ function switchView(v) {
   const live = v === "agenda" || v === "enquetes";
   document.body.dataset.area = live ? "live" : "covers";
   const root = $("#crumb-root"); if (root) root.textContent = v === "palette" ? "UAENA" : live ? "Live do Tohr" : "Lee Mujin Service";
-  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes · Central do Tohr" : v === "palette" ? "IU's Palette · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v && !location.hash.startsWith("#" + v + "/") && !(v === "enquetes" && location.hash.startsWith("#formulario/"))) history.replaceState(null, "", "#" + v); } catch (e) {} }
+  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Home e Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes · Central do Tohr" : v === "palette" ? "IU's Palette · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v && !location.hash.startsWith("#" + v + "/") && !(v === "enquetes" && location.hash.startsWith("#formulario/"))) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
   if (v === "planilha" && state.canEdit && typeof loadLog === "function") loadLog();
   if (v === "artista") { renderArtist(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
@@ -202,7 +202,7 @@ function routeFromHash() {
   if (h.startsWith("formulario/")) { // a form: #formulario/<id> or #formulario/<id>/respostas
     let [id, sub] = h.slice(11).split("/"); try { id = decodeURIComponent(id); } catch (e) {}
     const P = state.polls = state.polls || { list: [], folders: [], tab: lsGet("mujin_poll_tab", "open") };
-    P.form = id; P.formTab = sub === "respostas" ? "dash" : "answer"; P.dir = null; P.fdq = {}; P.fdMore = {}; P.fdOne = 0;
+    P.form = id; P.formTab = sub === "respostas" ? "dash" : "answer"; P.dir = null; P.fdOne = 0; P.fdFilter = null; P.fdDrawer = null;
     if (typeof formLoad === "function") formLoad(id);
     if (!$("#v-enquetes").hidden) { renderPolls(); window.scrollTo && window.scrollTo(0, 0); } else switchView("enquetes");
     return;

@@ -76,3 +76,19 @@ test("formulário: rota (criar, responder, mudar a resposta, painel, excluir)", 
   await call("DELETE", "/api/polls?form=f-live", null, pw);
   assert.equal((await call("GET", "/api/polls?form=f-live"))[0], 404);
 });
+
+test("formulário: lista suspensa e opção Outro", () => {
+  const f = cleanForm({ id: "f-o", title: "Outro", questions: [
+    { type: "select", text: "Estado", options: ["SP", "RJ"], required: true },
+    { type: "single", text: "Quadro", options: ["Lee Mujin"], other: true }, // one option + Outro: still a choice
+    { type: "multi", text: "Gêneros", options: ["Terror", "RPG"], other: true },
+    { type: "single", text: "Só uma", options: ["a"] } ] }); // dropped
+  assert.deepEqual(f.questions.map((q) => q.type + (q.other ? "+outro" : "")), ["select", "single+outro", "multi+outro"]);
+  const r = cleanAnswers(f, { q1: "o2", q2: "__other:  Gameplay de terror ", q3: ["o1", "__other:Visual novel", "__other:outra", "zz"] });
+  assert.deepEqual(r.a, { q1: "o2", q2: "__other:Gameplay de terror", q3: ["o1", "__other:Visual novel"] });
+  assert.deepEqual(cleanAnswers(f, { q1: "__other:MG" }).error, "Responda: “Estado”."); // the list has no Outro
+  assert.equal(cleanAnswers(f, { q1: "o1", q2: "__other:   " }).a.q2, undefined); // Outro with nothing written
+  const s = summarize(f, [r, { a: { q1: "o1", q2: "o1", q3: ["__other:VN"] } }]);
+  assert.deepEqual(s.questions.q2.counts, { o1: 1, __other: 1 });
+  assert.deepEqual(s.questions.q3.counts, { o1: 1, o2: 0, __other: 2 });
+});

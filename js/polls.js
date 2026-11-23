@@ -266,6 +266,7 @@ const pollEmpty = (sub, title) => `<div class="poll-empty">${pollIco.trophy.repl
 function renderPolls() {
   const el = $("#poll-body"); if (!el) return;
   const P = pollState(), mine = myVotes();
+  if (P.fdMode == null) P.fdMode = lsGet("mujin_fd_mode", "groups") === "all" ? "all" : "groups";
   if (typeof formReadDraft === "function" && !P.fbFresh) formReadDraft(); // a form being built keeps what was typed
   P.fbFresh = false;
   P.forms = P.forms || [];

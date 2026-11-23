@@ -45,11 +45,12 @@ function ytPromoHtml() {
   const skel = '<span class="yt-card yt-skel"><span class="yt-th"></span><i></i><i></i></span>'.repeat(4);
   return `<section class="panel yt-promo" aria-label="${esc(P.title)}">
     <div class="panel-head"><h2>${YT_ICON}${esc(P.title)}</h2><span class="spacer"></span>
-      ${vids.length > 3 ? `<span class="yt-nav"><button class="icon-btn" type="button" data-yt="prev" aria-label="Vídeos anteriores">‹</button><button class="icon-btn" type="button" data-yt="next" aria-label="Mais vídeos">›</button></span>` : ""}
+      ${vids.length > (P.cols || 4) ? `<span class="yt-nav"><button class="icon-btn" type="button" data-yt="prev" aria-label="Vídeos anteriores">‹</button><button class="icon-btn" type="button" data-yt="next" aria-label="Mais vídeos">›</button></span>` : ""}
       ${state.canEdit ? `<button class="btn sm ghost" type="button" data-yt="edit">Configurar</button>` : ""}</div>
     ${state.canEdit && Y.needsKey ? `<p class="notice warn">Falta a chave do YouTube: crie <code>YOUTUBE_API_KEY</code> na Vercel (a mesma do preenchimento dos episódios, veja o README). Até lá, só quem edita vê este quadro.</p>` : ""}
     ${state.canEdit && Y.errors && Y.errors.length ? `<p class="hint">${Y.errors.map(esc).join(" · ")}</p>` : ""}
-    <div class="yt-strip" data-yt-strip>${vids.length ? vids.map(card).join("") : Y.loading ? skel : `<p class="hint">Nenhum vídeo para mostrar ainda.</p>`}</div>
+    <div class="yt-strip" data-yt-strip style="--yt-cols:${P.cols || 4}"${P.auto && vids.length > (P.cols || 4) ? ` data-auto="${P.secs || 6}"` : ""} aria-roledescription="carrossel">${vids.length ? vids.map(card).join("") : Y.loading ? skel : `<p class="hint">Nenhum vídeo para mostrar ainda.</p>`}</div>
+    ${vids.length > (P.cols || 4) ? `<div class="yt-dots" aria-hidden="true">${Array.from({ length: Math.ceil(vids.length / (P.cols || 4)) }, (_, k) => `<i class="${k ? "" : "on"}"></i>`).join("")}</div>` : ""}
     ${chans.length ? `<div class="yt-subs"><span class="hint">Inscreva-se:</span>${chans.map((c) => `<a href="https://www.youtube.com/${esc(c.handle)}?sub_confirmation=1" target="_blank" rel="noopener noreferrer">${YT_ICON}${esc(c.label)}</a>`).join("")}</div>` : ""}
   </section>`;
 }
@@ -68,8 +69,11 @@ function ytFormHtml() {
     </fieldset>
     <div class="yt-form-row">
       <label class="field"><span>Vídeos por canal</span><select name="per">${[1, 2, 3, 4].map((n) => `<option${P.per === n ? " selected" : ""}>${n}</option>`).join("")}</select></label>
-      <label class="field"><span>No máximo</span><select name="max">${[3, 4, 6, 8, 10, 12].map((n) => `<option${P.max === n ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label class="field"><span>No máximo</span><select name="max">${[3, 4, 6, 8, 10, 12, 16, 20].map((n) => `<option${P.max === n ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label class="field"><span>Lado a lado no computador</span><select name="cols">${[2, 3, 4, 5, 6].map((n) => `<option value="${n}"${(P.cols || 4) === n ? " selected" : ""}>${n} vídeos</option>`).join("")}</select></label>
     </div>
+    <div class="yt-form-row yt-auto-row"><label class="check"><input type="checkbox" name="auto"${P.auto ? " checked" : ""}> Carrossel automático <small>(passa sozinho quando há mais vídeos do que cabem; pausa com o mouse em cima)</small></label>
+      <label class="field"><span>Troca a cada</span><select name="secs">${[4, 6, 8, 12].map((n) => `<option value="${n}"${(P.secs || 6) === n ? " selected" : ""}>${n} s</option>`).join("")}</select></label></div>
     <label class="check"><input type="checkbox" name="shorts"${P.shorts ? " checked" : ""}> Incluir Shorts <small>(vídeos de até 1 minuto)</small></label>
     <label class="field"><span>Em destaque <small>(opcional: links de vídeos, um por linha, até 6; aparecem primeiro)</small></span><textarea name="pinned" rows="2" placeholder="https://www.youtube.com/watch?v=…">${esc(P.pinned.map((id) => "https://youtu.be/" + id).join("\n"))}</textarea></label>
     <p class="hint">Os vídeos vêm da API do YouTube (chave <code>YOUTUBE_API_KEY</code>) e são atualizados a cada 20 minutos. Ao vivo aparece com o selo AO VIVO; estreias marcadas ficam de fora.</p>
@@ -86,7 +90,7 @@ async function ytSave(f) {
   }
   const pinned = f.pinned.value.split("\n").map((x) => x.trim()).filter(Boolean);
   const bad = pinned.find((x) => !/(?:v=|youtu\.be\/|shorts\/|live\/|embed\/)[\w-]{11}|^[\w-]{11}$/.test(x)); if (bad) { toast(`Não é link de vídeo do YouTube: ${bad}`); return; }
-  const next = { on: f.on.checked, title: f.title.value, channels, per: Number(f.per.value), max: Number(f.max.value), shorts: f.shorts.checked, pinned };
+  const next = { on: f.on.checked, title: f.title.value, channels, per: Number(f.per.value), max: Number(f.max.value), shorts: f.shorts.checked, pinned, cols: Number(f.cols.value), auto: f.auto.checked, secs: Number(f.secs.value) };
   if (next.on && !channels.length && !pinned.length) { toast("Escolha pelo menos um canal."); return; }
   const btn = f.querySelector("[type=submit]"); btn.disabled = true;
   try {
@@ -104,6 +108,30 @@ document.addEventListener("click", (ev) => {
   const act = b.dataset.yt;
   if (act === "edit") { state.ytEdit = true; renderAgenda(); const f = $("[data-yt-form]"); if (f) f.scrollIntoView({ block: "start", behavior: "smooth" }); }
   else if (act === "cancel") { state.ytEdit = false; renderAgenda(); }
-  else if (act === "prev" || act === "next") { const s = b.closest(".yt-promo").querySelector("[data-yt-strip]"); s.scrollBy({ left: (act === "next" ? 1 : -1) * s.clientWidth * 0.9, behavior: "smooth" }); }
+  else if (act === "prev" || act === "next") { const s = b.closest(".yt-promo").querySelector("[data-yt-strip]"); ytStep(s, act === "next" ? 1 : -1); }
 });
 document.addEventListener("submit", (ev) => { const f = ev.target.closest && ev.target.closest("[data-yt-form]"); if (f) { ev.preventDefault(); ytSave(f); } });
+
+// the strip as a carousel: a page (the cards that fit) at a time, back to the start after the last one; it turns by
+// itself when the editor chose it, paused while the mouse, a finger or the keyboard is on it, or the tab is hidden
+function ytStep(s, dir) {
+  const max = s.scrollWidth - s.clientWidth - 2;
+  const to = dir > 0 && s.scrollLeft >= max ? 0 : dir < 0 && s.scrollLeft <= 2 ? s.scrollWidth : s.scrollLeft + dir * s.clientWidth;
+  s.scrollTo({ left: to, behavior: "smooth" }); s.dataset.at = Date.now();
+}
+function ytDots(s) {
+  const w = s.closest(".yt-promo"); if (!w) return;
+  const dots = w.querySelectorAll(".yt-dots i"), k = Math.round(s.scrollLeft / Math.max(1, s.clientWidth));
+  dots.forEach((d, i) => d.classList.toggle("on", i === Math.min(k, dots.length - 1) || (s.scrollLeft >= s.scrollWidth - s.clientWidth - 2 && i === dots.length - 1)));
+}
+document.addEventListener("scroll", (ev) => { const t = ev.target; if (t && t.matches && t.matches("[data-yt-strip]")) ytDots(t); }, true);
+document.addEventListener("touchstart", (ev) => { const s = ev.target.closest && ev.target.closest("[data-yt-strip]"); if (s) s.dataset.hold = Date.now() + 10000; }, { passive: true });
+setInterval(() => {
+  if (document.hidden || state.ytEdit || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+  for (const s of document.querySelectorAll("[data-yt-strip][data-auto]")) {
+    const w = s.closest(".yt-promo"), hover = window.matchMedia && matchMedia("(hover: hover)").matches;
+    if (!s.offsetParent || w.matches((hover ? ":hover, " : "") + ":focus-within") || Number(s.dataset.hold || 0) > Date.now()) { s.dataset.at = Date.now(); continue; }
+    if (!s.dataset.at) { s.dataset.at = Date.now(); continue; }
+    if (Date.now() - Number(s.dataset.at) >= Number(s.dataset.auto) * 1000) ytStep(s, 1);
+  }
+}, 500);
