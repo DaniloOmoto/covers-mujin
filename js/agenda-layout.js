@@ -28,10 +28,11 @@ function agLayoutHtml(blocks) {
     if (!off && !arranging) return html;
     return `<div class="ag-blk${off ? " is-off" : ""}${arranging ? " is-arr" : ""}" data-blk="${id}">${arranging ? `<span class="ag-blk-tag">${esc(name)}${off ? " · escondido" : ""}</span>` : `<span class="ag-blk-tag">Escondido de quem visita · ${esc(name)}</span>`}${html || `<p class="hint ag-blk-empty">Nada para mostrar agora neste bloco.</p>`}</div>`;
   }).join("");
-  return (state.canEdit ? agArrangeHtml() : "") + out;
+  const slot = $("#ag-arr-slot"); // "Organizar página" sits in the page header, above "Agenda, vídeos e links do Tohr"
+  if (slot) slot.innerHTML = state.canEdit && !state.agArrange ? `<button class="btn sm ghost" type="button" data-agl="open"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg> Organizar página</button>` : "";
+  return (state.canEdit && state.agArrange ? agArrangeHtml() : "") + out;
 }
 function agArrangeHtml() {
-  if (!state.agArrange) return `<p class="ag-arr-open"><button class="btn sm ghost" type="button" data-agl="open"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg> Organizar página</button></p>`;
   const L = agLayoutNow();
   return `<section class="panel ag-arr" aria-label="Organizar a página da Agenda">
     <div class="panel-head"><h2>Organizar página</h2><span class="hint">A página abaixo já mostra como fica. Arraste ou use ↑ ↓.</span></div>
