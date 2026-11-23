@@ -2,7 +2,7 @@
 // Pure functions (tested in tests/ytpromo.test.mjs); the fetching is in api/youtube.js?latest=1, the settings in
 // /api/settings ({ ytPromo }).
 // Settings: { on, title, channels: [{ handle: "@Tohr", label }], per: 1..4 videos per channel, shorts: false (hide
-// Shorts), pinned: [video ids] shown first, max: 3..12 cards }
+// Shorts), pinned: [video ids] shown first, max: 3..20 cards, cols: 2..6 side by side on a computer, auto + secs }
 const str = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
 export const YT_ID = /^[\w-]{11}$/;
 // a handle from "@Tohr", "Tohr" or "https://www.youtube.com/@Tohr/videos"
@@ -26,7 +26,9 @@ export function cleanPromo(p) {
   }
   const pinned = [...new Set((Array.isArray(p.pinned) ? p.pinned : []).map(ytVideoId).filter(Boolean))].slice(0, 6);
   const num = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
-  return { on: !!p.on, title: str(p.title, 60) || "Vídeos novos nos canais", channels, per: num(p.per, 1, 4, 2), max: num(p.max, 3, 12, 6), shorts: !!p.shorts, pinned };
+  // cols: cards side by side on a computer; auto: the strip turns by itself every secs seconds
+  return { on: !!p.on, title: str(p.title, 60) || "Vídeos novos nos canais", channels, per: num(p.per, 1, 4, 2), max: num(p.max, 3, 20, 6), shorts: !!p.shorts, pinned,
+    cols: num(p.cols, 2, 6, 4), auto: !!p.auto, secs: num(p.secs, 4, 30, 6) };
 }
 // "PT1H2M3S" -> seconds
 export function isoDur(s) {
