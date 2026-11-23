@@ -48,6 +48,8 @@ async function loadAgenda() {
     const j = (await api("/api/settings")) || {};
     state.agenda = j.agenda || null;
     state.agSched = j.agSched || null;
+    const ytWas = JSON.stringify(state.ytPromo); state.ytPromo = j.ytPromo || null;
+    if (state.ytPromo && state.ytPromo.on && (!state.yt || ytWas !== JSON.stringify(state.ytPromo)) && typeof ytLoad === "function") ytLoad();
     state.specials = j.specials || [];
     state.spLayout = j.spLayout || state.spLayout;
   } catch (e) {}
@@ -158,11 +160,13 @@ function renderAgenda() {
   }).join("");
   // the official links first (the most used part of the page), then the week and the Reacts
   const spKeep = typeof spFormSnapshot === "function" ? spFormSnapshot() : null; // a special-event form being filled in
+  const ytKeep = typeof ytFormSnapshot === "function" ? ytFormSnapshot() : null; // the videos banner's settings
   body.innerHTML = `${banner}
     <section class="panel ag-links"><div class="panel-head"><h2>Links da live e canais oficiais</h2>${state.canEdit ? `<button class="btn sm ghost" type="button" data-ag="edit-links">Editar links</button>` : ""}</div>
       <ul class="ag-linklist">${a.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${esc(l.label)}">${agLinkIcon(l.url)}<span><b>${esc(l.label)}</b><small>${esc(l.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""))}</small></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>`).join("")}</ul>
       ${!state.agenda && state.canEdit ? `<p class="hint">Estes dados vieram da planilha. Ao salvar qualquer mudança, a agenda passa a ficar guardada no site.</p>` : ""}
     </section>
+    ${typeof ytPromoHtml === "function" ? ytPromoHtml() : ""}
     ${typeof spBannersHtml === "function" ? spBannersHtml() : ""}
     ${agSchedNotice()}
     <div class="ag-head"><h2>Semana de ${fmt(first)} a ${fmt(last)}</h2><span class="hint">Horários de Brasília</span><span class="spacer"></span>
@@ -173,6 +177,7 @@ function renderAgenda() {
     <div class="ag-week">${days}</div>
     <section class="panel ag-contents">${agContentsHtml(a)}</section>`;
   if (spKeep) spFormRestore(spKeep);
+  if (ytKeep) ytFormRestore(ytKeep);
 }
 const agTwitch = (a) => { const t = a.links.find((l) => /twitch\.tv/i.test(l.url)); return t ? `<a class="btn sm ag-watch" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">Assistir na Twitch</a>` : ""; };
 // brand logos of the official links (paths from Simple Icons, CC0); Cinefy and Incentive use their own images
@@ -436,7 +441,7 @@ document.addEventListener("change", (ev) => {
   if (map[kind]) { k.value = map[kind]; row.classList.toggle("has-ep", agHasEp(k.value)); }
 });
 // keep "ao vivo" / "em 2 h" fresh while the tab is open
-setInterval(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdit && !state.agCEdit && !state.spEdit && !document.hidden) renderAgenda(); }, 60000);
+setInterval(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdit && !state.agCEdit && !state.spEdit && !state.ytEdit && !document.hidden) renderAgenda(); }, 60000);
 
 // ---------- real live status (red dot beside "tohr | Twitch") ----------
 state.twLive = null;
@@ -450,7 +455,7 @@ function setLive(v) {
     a.title = v === true ? "Ao vivo agora" : v === false ? "Offline agora" : "";
     a.setAttribute("aria-label", `Assista a live em: tohr | Twitch${v === true ? ", ao vivo agora" : v === false ? ", offline agora" : ""} (abre em outra aba)`);
   }
-  const view = $("#v-agenda"); if (view && !view.hidden && !state.agEdit && !state.agCEdit && !state.spEdit) renderAgenda();
+  const view = $("#v-agenda"); if (view && !view.hidden && !state.agEdit && !state.agCEdit && !state.spEdit && !state.ytEdit) renderAgenda();
 }
 async function checkLive() {
   try { const r = await fetch("/api/settings?live=1"); if (!r.ok) return; const j = await r.json(); if (j.live !== state.twLive) setLive(j.live); } catch (e) {}
