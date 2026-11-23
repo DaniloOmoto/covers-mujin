@@ -20,7 +20,7 @@ function agPump() {
       .then((r) => (r.ok ? r.json() : r.status === 503 ? Promise.reject(new Error("rate")) : { url: null }))
       .then((j) => { state.agPosters[k] = j && j.url ? j : null; })
       .catch(() => { delete state.agPosters[k]; }) // try again next time the tab is opened
-      .finally(() => { agPosterBusy--; agPump(); clearTimeout(agPosterT); agPosterT = setTimeout(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdit) agRefreshCards(); }, 150); });
+      .finally(() => { agPosterBusy--; agPump(); clearTimeout(agPosterT); agPosterT = setTimeout(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdit) { if (state.agContent) renderAgenda(); else agRefreshCards(); } }, 150); });
   }
 }
 // swap only the card grid, so a form being filled in is not lost
@@ -65,10 +65,10 @@ function agCardsHtml(a, list) {
       : "";
     const ph = `<span class="ag-ph" aria-hidden="true">${agIcon(it.cls)}<b>${esc(c.name)}</b></span>`;
     const poster = `${ph}${img}<span class="ag-badge">${esc(c.type)}</span><span class="ag-st st-${esc(c.status)}">${esc(c.status === "watching" ? (it.cls === "game" ? "Jogando" : "Vendo") : label[c.status] || "")}</span>`;
-    const head = p && p.link ? `<a class="ag-poster" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer" title="Abrir ficha de ${esc(c.name)}">${poster}</a>` : `<div class="ag-poster">${poster}</div>`;
+    const head = `<a class="ag-poster" href="#conteudo/${encodeURIComponent(c.id)}" title="Abrir a página de ${esc(c.name)}">${poster}</a>`;
     const prog = c.status === "done" ? "Finalizado" : c.status === "dropped" ? (c.progress && c.progress !== "-" ? `Parou em ${esc(c.progress)}` : "Dropado") : pc !== null ? `${pc}% <small>concluído</small>` : c.progress && c.progress !== "-" ? esc(c.progress) + (showTotal ? ` <small>de ${total}</small>` : "") : c.status === "todo" ? "Ainda não começou" : "—";
     return `<li class="ag-card k-${it.cls}" data-id="${esc(c.id)}">${head}
-      <div class="ag-cbody"><b class="ag-ctitle">${esc(c.name)}</b>
+      <div class="ag-cbody"><a class="ag-ctitle" href="#conteudo/${encodeURIComponent(c.id)}">${esc(c.name)}</a>
         <div class="ag-cprog"><span>${prog}</span>${pct ? `<span class="ag-bar" role="img" aria-label="${pct}% visto"><i style="width:${pct}%"></i></span>` : ""}</div>
         ${agWhenHtml(c, it.cls)}
         ${state.canEdit ? `<div class="ag-cacts"><div class="ag-cact-row">${c.status === "watching" && pc !== null ? (pc < 100 ? `<button class="btn sm" type="button" data-ag="plus-pct" data-id="${esc(c.id)}" title="Avançar 5%">+5%</button>` : "") : c.status === "watching" && n ? `<button class="btn sm" type="button" data-ag="plus" data-id="${esc(c.id)}" title="Avançar um episódio">+1 ep.</button>` : ""}${c.status !== "done" ? `<button class="btn sm ghost ag-done-btn" type="button" data-ag="c-done" data-id="${esc(c.id)}" title="Marcar como finalizado"><span aria-hidden="true">✓</span> Finalizado</button>` : `<button class="btn sm ghost ag-done-btn" type="button" data-ag="c-reopen" data-id="${esc(c.id)}" title="Voltar para Vendo/jogando"><span aria-hidden="true">↺</span> Reabrir</button>`}</div><button class="btn sm ghost ag-edit-btn" type="button" data-ag="c-edit" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.name)}"><span aria-hidden="true">✎</span> Editar</button></div>` : ""}

@@ -24,7 +24,7 @@ function switchView(v) {
   const live = v === "agenda" || v === "enquetes";
   document.body.dataset.area = live ? "live" : "covers";
   const root = $("#crumb-root"); if (root) root.textContent = v === "palette" ? "UAENA" : live ? "Live do Tohr" : "Lee Mujin Service";
-  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Home e Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes e pesquisas · Central do Tohr" : v === "palette" ? "IU's Palette · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v && !location.hash.startsWith("#" + v + "/") && !(v === "enquetes" && location.hash.startsWith("#formulario/"))) history.replaceState(null, "", "#" + v); } catch (e) {} }
+  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Home e Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes e pesquisas · Central do Tohr" : v === "palette" ? "IU's Palette · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v && !location.hash.startsWith("#" + v + "/") && !(v === "enquetes" && location.hash.startsWith("#formulario/")) && !(v === "agenda" && location.hash.startsWith("#conteudo/"))) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
   if (v === "planilha" && state.canEdit && typeof loadLog === "function") loadLog();
   if (v === "artista") { renderArtist(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
@@ -39,7 +39,8 @@ function switchView(v) {
 document.addEventListener("click", (ev) => {
   const pb = ev.target.closest(".play"); if (pb) { togglePlay(pb); return; }
   const th = ev.target.closest("[data-theme-set]"); if (th) { setTheme(th.dataset.themeSet); return; }
-  const tab = ev.target.closest(".tab"); if (tab) { if (tab.dataset.view === "enquetes" && state.polls) { state.polls.dir = null; state.polls.form = null; state.polls.one = null; } /* the tab always opens the list */ switchView(tab.dataset.view); return; }
+  const tab = ev.target.closest(".tab"); if (tab) { if (tab.dataset.view === "enquetes" && state.polls) { state.polls.dir = null; state.polls.form = null; state.polls.one = null; }
+    if (tab.dataset.view === "agenda") state.agContent = null; /* the tab always opens the list */ switchView(tab.dataset.view); return; }
   const seg = ev.target.closest(".seg button[data-k], .seg button[data-f]");
   if (seg) {
     if (seg.dataset.k) { state.kind = seg.dataset.k; state.rLimit = 40; }
@@ -199,6 +200,12 @@ function routeFromHash() {
     if (!$("#v-enquetes").hidden) { renderPolls(); window.scrollTo && window.scrollTo(0, 0); } else switchView("enquetes");
     return;
   }
+  if (h.startsWith("conteudo/")) { // a content of the live (Reacts): its page
+    let id = h.slice(9); try { id = decodeURIComponent(id); } catch (e) {}
+    agcOpen(id);
+    if (!$("#v-agenda").hidden) { renderAgenda(); window.scrollTo && window.scrollTo(0, 0); } else switchView("agenda");
+    return;
+  }
   if (h.startsWith("formulario/")) { // a form: #formulario/<id> or #formulario/<id>/respostas
     let [id, sub] = h.slice(11).split("/"); try { id = decodeURIComponent(id); } catch (e) {}
     const P = state.polls = state.polls || { list: [], folders: [], tab: lsGet("mujin_poll_tab", "open") };
@@ -214,6 +221,7 @@ function routeFromHash() {
   }
   if (h.startsWith("convidado/")) { try { state.guestKey = decodeURIComponent(h.slice(10)); } catch (e) { state.guestKey = h.slice(10); } switchView("convidado"); return; }
   if (h.startsWith("artista/")) { try { state.artistName = decodeURIComponent(h.slice(8)); } catch (e) { state.artistName = h.slice(8); } state.picker = null; switchView("artista"); return; }
+  if (h === "agenda" && state.agContent) { state.agContent = null; if (!$("#v-agenda").hidden) renderAgenda(); }
   if (["ranking", "episodios", "grupos", "conexoes", "agenda", "planilha", "palette"].includes(h)) switchView(h);
   else if (!h) switchView("agenda"); // the site opens on the live calendar
 }

@@ -166,6 +166,7 @@ function gsGo(it) {
       state.agFilter = "all"; state.agType = "";
       const k = agFiltered(agData()).findIndex((c) => c.id === it.id); state.agPage = k >= 0 && typeof AG_PAGE !== "undefined" ? Math.floor(k / AG_PAGE) : 0;
     }
+    if (it.kind === "content") return go("conteudo/" + encodeURIComponent(it.id)); // its own page
     go("agenda"); renderAgenda();
     if (it.kind === "agenda") return gsShow(`.ag-week .ag-day:nth-child(${it.day + 1})`);
     if (it.kind === "content") return gsShow(`.ag-card[data-id="${CSS.escape(it.id)}"]`);
