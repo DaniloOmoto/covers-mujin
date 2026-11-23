@@ -175,3 +175,11 @@ test("Agenda: ordem dos blocos", async () => {
   await call("PUT", { agLayout: { order: ["week", "links"], hidden: ["status"] } }, { "x-app-password": "pw" });
   assert.deepEqual((await call("GET"))[1].agLayout, { order: ["week", "links", "status", "videos", "specials", "reacts"], hidden: ["status"] });
 });
+
+test("Reacts: status Dropado e a data", async () => {
+  const { cleanAgenda } = await import("../api/_lib.js");
+  const week = Array.from({ length: 7 }, (_, i) => ({ date: "2026-11-" + String(16 + i), off: true, items: [] }));
+  const a = cleanAgenda({ week, links: [], contents: [{ id: "c1", type: "Anime", name: "X", status: "dropped", progress: "Ep. 4", dropped: "2026-11-20" }, { id: "c2", type: "Anime", name: "Y", status: "nada" }] });
+  assert.equal(a.contents[0].status, "dropped"); assert.equal(a.contents[0].dropped, "2026-11-20");
+  assert.equal(a.contents[1].status, "todo");
+});

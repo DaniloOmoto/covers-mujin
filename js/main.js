@@ -24,7 +24,7 @@ function switchView(v) {
   const live = v === "agenda" || v === "enquetes";
   document.body.dataset.area = live ? "live" : "covers";
   const root = $("#crumb-root"); if (root) root.textContent = v === "palette" ? "UAENA" : live ? "Live do Tohr" : "Lee Mujin Service";
-  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Home e Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes · Central do Tohr" : v === "palette" ? "IU's Palette · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v && !location.hash.startsWith("#" + v + "/") && !(v === "enquetes" && location.hash.startsWith("#formulario/"))) history.replaceState(null, "", "#" + v); } catch (e) {} }
+  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Home e Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes e pesquisas · Central do Tohr" : v === "palette" ? "IU's Palette · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v && !location.hash.startsWith("#" + v + "/") && !(v === "enquetes" && location.hash.startsWith("#formulario/"))) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
   if (v === "planilha" && state.canEdit && typeof loadLog === "function") loadLog();
   if (v === "artista") { renderArtist(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
@@ -231,6 +231,29 @@ function navReveal(tab) {
   if (l < navEl.scrollLeft + 24 || r > navEl.scrollLeft + navEl.clientWidth - 24) navEl.scrollTo({ left: Math.max(0, l - 24), behavior: "smooth" });
 }
 if (navEl) { navEl.addEventListener("scroll", navFade, { passive: true }); window.addEventListener("resize", navFade); setTimeout(navFade, 0); }
+// phones: the ☰ button opens the side menu over the page; a tab, the ×, the shadow or Esc closes it
+function navMenu(open) {
+  const b = $("#nav-open"); document.body.classList.toggle("nav-open", open);
+  if (b) { b.setAttribute("aria-expanded", String(open)); b.setAttribute("aria-label", open ? "Fechar o menu" : "Abrir o menu"); }
+  if (open) { const t = $(".side .tab[aria-selected='true']") || $(".side .tab"); if (t) setTimeout(() => t.focus(), 60); }
+  else if (b && document.activeElement && document.activeElement.closest && document.activeElement.closest(".side")) b.focus();
+}
+document.addEventListener("click", (ev) => {
+  if (ev.target.closest && ev.target.closest("#nav-open")) return navMenu(!document.body.classList.contains("nav-open"));
+  if (document.body.classList.contains("nav-open") && ev.target.closest && (ev.target.closest("[data-nav-close]") || ev.target.closest(".side .tab") || ev.target.closest(".side a"))) navMenu(false);
+});
+document.addEventListener("keydown", (ev) => {
+  if (!document.body.classList.contains("nav-open")) return;
+  if (ev.key === "Escape") { ev.preventDefault(); return navMenu(false); }
+  if (ev.key === "Tab") { // the keyboard stays inside the open menu
+    const els = [...document.querySelectorAll(".side button, .side a")].filter((e) => e.offsetParent); if (!els.length) return;
+    if (ev.shiftKey && document.activeElement === els[0]) { ev.preventDefault(); els[els.length - 1].focus(); }
+    else if (!ev.shiftKey && document.activeElement === els[els.length - 1]) { ev.preventDefault(); els[0].focus(); }
+  }
+});
+window.matchMedia && matchMedia("(min-width: 861px)").addEventListener("change", (m) => { if (m.matches) navMenu(false); });
+// the top bar shows where you are (the same text as the breadcrumb)
+{ const c = $("#crumb"), t = $("#mtop-sec"); if (c && t && window.MutationObserver) { const sync = () => (t.textContent = c.textContent || "Central do Tohr"); new MutationObserver(sync).observe(c, { childList: true, characterData: true, subtree: true }); sync(); } }
 window.addEventListener("hashchange", routeFromHash);
 window.addEventListener("popstate", routeFromLocation);
 routeFromLocation();

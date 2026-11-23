@@ -35,19 +35,6 @@
 .credit-reacts a { color: var(--accent); font-weight: 600; text-decoration: none; }
 .credit-reacts a:hover { text-decoration: underline; }
 @media (min-width: 861px) { .credit-reacts { display: none; } }
-@media (max-width: 860px) {
-  /* compact pill in the phone header: photo + "tohr | Cinefy" */
-  .side-reacts { padding: 4px 10px 4px 4px; border-radius: 99px; gap: 7px; }
-  .side-reacts img { width: 26px; height: 26px; }
-  .side-reacts + .side-live { margin-top: 0; }
-  .side-live .tw-who, .side-live > .i { display: none; }
-  .side-live { padding: 4px 10px 4px 4px; }
-  .reacts.side-live img.tw-ic { width: 26px; height: 26px; border-radius: 50%; }
-  .reacts img.cf-ic { border-radius: 50%; }
-  .side-reacts span { font-size: 0; }
-  .side-reacts b { font-size: 12.5px; }
-  .side-reacts .i { width: 14px; height: 14px; }
-}
 
 /* back to top */
 #to-top { position: fixed; right: max(18px, env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 19; display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px 10px 12px; border-radius: 99px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.14); animation: toTopIn .18s ease-out; }
@@ -282,46 +269,6 @@ html.sc-open { overflow: hidden; }
 /* ---------- phone header: brand + theme/login on one line, the two links side by side, tabs below ---------- */
 .auth-short { display: none; }
 .auth .auth-ic { width: 14px; height: 14px; display: none; }
-@media (max-width: 860px) {
-  .side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "brand foot" "cine live" "nav nav"; gap: 12px 8px; padding-top: 12px; padding-bottom: 0; }
-  .side .brand { grid-area: brand; padding: 0; min-width: 0; gap: 8px; margin-right: 4px; }
-  .side .brand .logo { width: 30px; height: 30px; }
-  .side .brand > div { min-width: 0; }
-  .side .brand small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
-  .side-foot { grid-area: foot; justify-self: end; margin: 0; gap: 6px; }
-  .theme-switch { width: auto; padding: 2px; border-radius: 8px; }
-  .theme-switch button { width: 27px; padding: 5px 0; border-radius: 6px; }
-  .theme-switch .i { width: 15px; height: 15px; }
-  .auth .btn { height: 30px; padding: 0 9px; }
-  .auth .auth-long { display: none; }
-  .auth .auth-short { display: inline; }
-  .auth .auth-ic { display: block; }
-  .auth .auth-state.on { display: inline-flex; flex: none; font-size: 0; width: 8px; height: 8px; padding: 0; border-radius: 50%; background: var(--ok); }
-  .auth .auth-state.on::before { display: none; }
-  /* the two links: same size, side by side */
-  .side-reacts { grid-area: cine; width: 100%; min-width: 0; justify-content: center; min-height: 40px; border-radius: 12px; padding: 6px 10px; gap: 8px; }
-  .side-reacts.side-live { grid-area: live; }
-  .side-reacts > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .side-reacts > .i { display: none; }
-  .side-live .tw-who { display: inline; }
-  .side-live b { font-size: 12.5px; }
-  .reacts.side-live img.tw-ic, .side-reacts img { width: 24px; height: 24px; }
-  /* tabs: scroll sideways without a bar; fades at the edges show there is more */
-  .nav { grid-area: nav; margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding: 2px max(16px, env(safe-area-inset-left, 0px)) 10px; scrollbar-width: none; scroll-padding-inline: 16px; }
-  .nav::-webkit-scrollbar { display: none; }
-  .nav.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
-  .nav.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px); mask-image: linear-gradient(90deg, transparent, #000 40px); }
-  .nav.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
-  .tab { padding: 7px 12px; gap: 7px; border-radius: 99px; font-size: 14px; }
-  .tab .i { width: 16px; height: 16px; }
-  .tab .num { display: none; }
-}
-@media (max-width: 380px) {
-  .side .brand small { display: none; }
-  .side-live .tw-who { display: none; }
-  .auth .auth-short { display: none; }
-  .auth .btn { padding: 0 8px; }
-}
 /* ---------- IU's Palette (lilac mode only) ---------- */
 #t-palette { display: none; }
 :root[data-iu] #t-palette, :root[data-pal] #t-palette { display: flex; }
@@ -394,3 +341,32 @@ html.sc-open { overflow: hidden; }
 .a-alias-form { margin: 10px 0 0; max-width: 560px; }
 .a-alias-form .hint { margin: 4px 0 0; }
 .c-artist.is-alias { border-color: color-mix(in srgb, #7c3aed 55%, var(--line)); background: color-mix(in srgb, #7c3aed 6%, var(--surface)); }
+
+/* ---------- phones: a top bar with ☰, and the side menu slides in from the left */
+.mtop, .side-close, .side-back { display: none; }
+@media (max-width: 860px) {
+  .mtop { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 10px; padding: 8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)); padding-top: max(8px, env(safe-area-inset-top, 0px)); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .mtop-menu { position: relative; width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); cursor: pointer; }
+  .mtop-menu .i { width: 20px; height: 20px; }
+  .mtop-menu .tab-badge { position: absolute; top: -5px; right: -5px; margin: 0; }
+  .mtop-brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; color: var(--ink); text-decoration: none; }
+  .mtop-brand img { width: 30px; height: 30px; border-radius: 50%; flex: none; }
+  .mtop-brand span { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+  .mtop-brand b { font-size: 14.5px; }
+  .mtop-brand small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mtop-live { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px 0 6px; border-radius: 99px; border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 13px; font-weight: 600; }
+  .mtop-live img { width: 24px; height: 24px; border-radius: 50%; }
+  .mtop-live .live-dot { margin: 0; }
+  /* the menu */
+  .side { position: fixed; z-index: 90; top: 0; bottom: 0; left: 0; height: auto; width: min(300px, 86vw); overflow-y: auto; overscroll-behavior: contain; padding-top: max(16px, env(safe-area-inset-top, 0px)); padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)); border-right: 1px solid var(--line); box-shadow: 12px 0 40px rgba(0, 0, 0, .25); transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; }
+  body.nav-open .side { transform: none; visibility: visible; transition: transform .22s ease; }
+  .side-back { position: fixed; inset: 0; z-index: 89; background: rgba(0, 0, 0, .45); }
+  body.nav-open .side-back { display: block; }
+  body.nav-open { overflow: hidden; }
+  .side-close { display: grid; place-items: center; position: absolute; top: max(12px, env(safe-area-inset-top, 0px)); right: 10px; width: 36px; height: 36px; border: 0; border-radius: 10px; background: none; color: var(--muted); font-size: 22px; cursor: pointer; }
+  .side-close:hover { background: var(--hover); color: var(--ink); }
+  .side .brand { padding-right: 40px; }
+  .tab { padding: 10px 10px; font-size: 15px; }
+  .side :focus-visible, .mtop :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .side, body.nav-open .side { transition: none; } }

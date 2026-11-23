@@ -40,7 +40,7 @@ export function describeEpisode(old, nw) {
   return { area: "episodios", action: "editado", title: epLabel(nw), details: d.length ? d : ["Salvo sem mudanças"] };
 }
 
-const STATUS = { watching: "Vendo/jogando", todo: "Não iniciado", paused: "Pausado", done: "Finalizado" };
+const STATUS = { watching: "Vendo/jogando", todo: "Não iniciado", paused: "Pausado", done: "Finalizado", dropped: "Dropado" };
 const WD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const wd = (date) => WD[new Date(Date.parse(date + "T12:00:00Z")).getUTCDay()] || "";
 // The live calendar and the Reacts list. The counters kept by the history (seen, last…) follow the progress, so they

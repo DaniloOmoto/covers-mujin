@@ -5,7 +5,7 @@
 // ======================================================================
 const AG_TZ = "America/Sao_Paulo";
 const AG_DAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
-const AG_STATUS = [["watching", "Vendo/jogando"], ["todo", "Não iniciado"], ["paused", "Pausado"], ["done", "Finalizado"]];
+const AG_STATUS = [["watching", "Vendo/jogando"], ["todo", "Não iniciado"], ["paused", "Pausado"], ["done", "Finalizado"], ["dropped", "Dropado"]];
 // first version, from the spreadsheet (week of 26/10/2026)
 const AG_SEED = {
   week: [
@@ -290,7 +290,7 @@ document.addEventListener("click", async (ev) => {
     return;
   }
   if (act === "hist") { state.agHist = !state.agHist; lsSet("mujin_ag_hist", state.agHist ? "1" : ""); renderAgenda(); return; }
-  if (act === "filter") { state.agFilter = b.dataset.v; renderAgenda(); }
+  if (act === "filter") { state.agFilter = b.dataset.v; state.agPage = 0; renderAgenda(); }
   if (act === "past") { // a past day on a phone: open or fold it (the share button inside the header keeps its own action)
     if (ev.target.closest(".ag-day-share")) return;
     const day = b.closest(".ag-day"), d = b.dataset.v, open = !state.agPastOpen.has(d);
@@ -299,7 +299,7 @@ document.addEventListener("click", async (ev) => {
     const t = day.querySelector(".ag-past-toggle"); if (t) { t.setAttribute("aria-expanded", String(open)); t.setAttribute("aria-label", t.getAttribute("aria-label").replace(/^(Esconder|Mostrar)/, open ? "Esconder" : "Mostrar")); }
     return;
   }
-  else if (act === "type") { state.agType = b.dataset.v; renderAgenda(); }
+  else if (act === "type") { state.agType = b.dataset.v; state.agPage = 0; renderAgenda(); }
   else if (act === "edit") { state.agEdit = { week: agClone(a.week) }; renderAgenda(); window.scrollTo && window.scrollTo(0, 0); }
   else if (act === "edit-links") { state.agEdit = { links: agClone(a.links) }; renderAgenda(); }
   else if (act === "cancel") { state.agEdit = null; renderAgenda(); }

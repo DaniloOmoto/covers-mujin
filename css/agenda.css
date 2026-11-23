@@ -177,7 +177,6 @@ a.ag-poster:hover .ag-img { transform: scale(1.03); }
 .btn.ghost.ag-edit-btn { color: var(--ink); padding: 3px 8px; }
 .ag-edit-btn span { font-size: 13px; color: var(--muted); }
 .ag-linklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
-@media (max-width: 860px) { #t-enquetes + .nav-group-covers + #t-ranking { margin-left: 6px; position: relative; } #t-enquetes + .nav-group-covers + #t-ranking::before { content: ""; position: absolute; left: -6px; top: 7px; bottom: 7px; width: 1px; background: var(--line-strong); } }
 @media (max-width: 560px) {
   .ag-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
   .ag-seg { display: flex; }
@@ -1062,3 +1061,21 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .ag-title .i { width: 26px; height: 26px; padding: 5px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); box-sizing: content-box; }
 #ag-body > .ag-title:first-child, #ag-body > .ag-arr-open + .ag-title, #ag-body > .ag-arr + .ag-title { margin-top: 4px; }
 .yt-promo, .ag-links { margin-bottom: 18px; }
+/* the page header of Home e Agenda: the same size as "Agenda da live", with a house; "Organizar página" above the subtitle */
+.ag-home-head { align-items: center; }
+.ag-home-head .ag-home-title { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.ag-home-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.ag-home-side #ag-arr-slot:empty { display: none; }
+/* Reacts do Incentive: "Dropado", the sort and display choice, pages and the scrolling box */
+.ag-st.st-dropped { background: #7f1d1d; color: #fff; }
+.ag-card:has(.st-dropped) .ag-poster img { filter: grayscale(.7); }
+.ag-view-bar { display: flex; gap: 10px 16px; flex-wrap: wrap; align-items: center; }
+.ag-view-l { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.ag-view-l select { width: auto; height: 30px; padding: 2px 8px; font-size: 13px; }
+.ag-cards-wrap.is-scroll { max-height: 640px; overflow-y: auto; padding: 4px 6px 4px 2px; border-radius: 10px; scrollbar-gutter: stable; }
+.ag-cards-wrap.is-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ag-pager { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; margin-top: 16px; }
+.ag-pg { min-width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.ag-pg.on { background: var(--accent); border-color: var(--accent); color: var(--primary-ink, #fff); font-weight: 700; }
+.ag-pager .hint { margin-left: 8px; }
+@media (max-width: 560px) { .ag-cards-wrap.is-scroll { max-height: 520px; } }
