@@ -370,3 +370,6 @@ html.sc-open { overflow: hidden; }
   .side :focus-visible, .mtop :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .side, body.nav-open .side { transition: none; } }
+/* what the site search found: a short glow */
+.gs-flash { animation: gsFlash 2.2s ease-out; border-radius: 12px; }
+@keyframes gsFlash { 0%, 40% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }

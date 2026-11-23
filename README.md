@@ -315,7 +315,15 @@ Há easter eggs sobre a IU escondidos no site (código em `js/easter-iu.js`):
 
 ## Busca em todo o site
 
-O botão **Buscar** no topo (ou **Ctrl+K**, **⌘K** no Mac, ou a tecla **/**) abre uma busca que encontra **artistas, músicas, convidados e episódios** de qualquer aba. Use ↑ ↓ e Enter, ou clique. O artista abre a página dele; a música abre o ranking de músicas com a linha dela aberta; o convidado abre a página do convidado; o episódio rola até o card dele.
+O botão **Buscar** no topo (ou **Ctrl+K**, **⌘K** no Mac, ou a tecla **/**) abre uma busca em **todo o site**, de qualquer aba. Use ↑ ↓ e Enter, ou clique. Os resultados vêm em grupos:
+
+- **Seções e ferramentas** (Home e Agenda, Enquetes e pesquisas, Ranking, Episódios, Grupos, Conexões, Planilha, Arquivo de agendas, Formulários, Histórico; também por palavras como "backup", "maratona", "votar");
+- **Agenda da semana** (os conteúdos de cada dia: abre a Agenda e destaca o dia), **Conteúdos da live e Reacts** (abre a página do card e destaca), **Programação especial** (vai ao banner);
+- **Enquetes e pesquisas** (cards, enquetes, pelas opções também, e formulários, pelas perguntas também), **Vídeos novos** e **Links oficiais** (abrem numa aba nova);
+- **Artistas**, **Músicas**, **Convidados**, **Episódios** e **Grupos** (pelo nome, outros nomes e integrantes);
+- e **Buscar "…" nas agendas antigas**, que abre o Arquivo de agendas já com a busca.
+
+O artista abre a página dele; a música abre o ranking de músicas com a linha dela aberta; o convidado abre a página do convidado; o episódio rola até o card dele; o grupo abre a aba Grupos já filtrada.
 
 ## Minimizar quadros, modo compacto e Spotify
 
