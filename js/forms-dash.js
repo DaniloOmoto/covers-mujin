@@ -69,16 +69,45 @@ function fdDuplicates(groups, ignored) {
 }
 
 // ---------- the editor's choices for one form (this browser)
+// Saved on the server with the form (PUT /api/polls?form=<id>&view=1), so every editor on any device sees the same.
+// What an earlier version kept in this browser (localStorage) is sent up once and then forgotten here.
 const fdOvKey = (fid) => "mujin_fd_" + fid;
-function fdOv(fid) { try { return JSON.parse(lsGet(fdOvKey(fid), "{}")) || {}; } catch (e) { return {}; } }
-function fdOvSet(fid, fn) { const o = fdOv(fid); fn(o); lsSet(fdOvKey(fid), JSON.stringify(o)); }
+const fdLocal = (fid) => { try { return JSON.parse(lsGet(fdOvKey(fid), "{}")) || {}; } catch (e) { return {}; } };
+function fdOv(fid) {
+  const d = ((state.polls && state.polls.formData) || {})[fid];
+  if (d && d.view) return JSON.parse(JSON.stringify(d.view));
+  return fdLocal(fid);
+}
+let fdSaveT = null;
+function fdOvSet(fid, fn) {
+  const o = fdOv(fid); fn(o);
+  const d = ((state.polls && state.polls.formData) || {})[fid];
+  if (d && d.responses) d.view = o; else lsSet(fdOvKey(fid), JSON.stringify(o));
+  clearTimeout(fdSaveT); fdSaveT = setTimeout(() => fdOvPush(fid, o), 400); // a few clicks in a row: one save
+}
+async function fdOvPush(fid, o) {
+  if (!state.canEdit) return;
+  try {
+    const j = await api("/api/polls?form=" + encodeURIComponent(fid) + "&view=1", { method: "PUT", body: JSON.stringify({ view: o }) });
+    const d = (state.polls.formData || {})[fid]; if (d) d.view = j.view;
+    try { localStorage.removeItem(fdOvKey(fid)); } catch (e) {}
+  } catch (e) { toast("Não foi possível salvar o ajuste no servidor: " + errMsg(e)); }
+}
+// on opening the dashboard: anything left in this browser goes to the server (when the server has nothing yet)
+function fdOvMigrate(fid) {
+  const d = ((state.polls && state.polls.formData) || {})[fid], local = fdLocal(fid);
+  if (!state.canEdit || !d || !d.responses || !local.q || !Object.keys(local.q).length) return;
+  if (d.view && Object.keys(d.view.q || {}).length) { try { localStorage.removeItem(fdOvKey(fid)); } catch (e) {} return; }
+  d.view = local; fdOvPush(fid, local);
+}
 const fdQ = (o, qid) => { o.q = o.q || {}; return (o.q[qid] = o.q[qid] || {}); };
+const fdQr = (o, qid) => ((o && o.q) || {})[qid] || {}; // reading only
 
 // ---------- one question -> its items (what the bars show)
 const fdIsOth = (x) => String(x).startsWith(FORM_OTHER);
 const fdGiven = (v) => v != null && v !== "" && !(Array.isArray(v) && !v.length);
 function fdItems(f, q, R, S, mode) {
-  const P = state.polls, ov = fdQ(fdOv(f.id), q.id), full = !!R;
+  const P = state.polls, ov = fdQr(fdOv(f.id), q.id), full = !!R;
   const given = full ? R.map((r) => r.a[q.id]).filter(fdGiven) : null;
   const answered = full ? given.length : ((S.questions[q.id] || {}).answered || 0);
   const res = { answered, items: [], kind: "list", merged: 0 };
@@ -233,7 +262,7 @@ function fdDrawerHtml(f, R, mode) {
   else list.sort((a, b) => b.n - a.n || a.label.localeCompare(b.label, "pt"));
   const once = list.filter((it) => it.n === 1), foldOnce = !s && D.sort !== "az" && once.length > 3 && !D.once;
   const shown = foldOnce ? list.filter((it) => it.n > 1) : list;
-  const ov = fdQ(fdOv(f.id), q.id), dups = x.text && !x.off ? fdDuplicates(x.groups, ov.ignore) : [];
+  const ov = fdQr(fdOv(f.id), q.id), dups = x.text && !x.off ? fdDuplicates(x.groups, ov.ignore) : [];
   const row = (it) => {
     const vars = it.variants && it.variants.length > 1 ? it.variants : null, open = (D.open || {})[it.id], ren = D.rename === it.id;
     return `<li class="fdd-row">
@@ -254,7 +283,7 @@ function fdDrawerHtml(f, R, mode) {
     ${dups.length ? `<section class="fdd-dups"><h4>Possíveis duplicatas</h4><ul>${dups.map((d) => `<li><span><b title="${esc(d.a.label)}">${esc(d.a.label)}</b> <small>×${d.a.n}</small> e <b title="${esc(d.b.label)}">${esc(d.b.label)}</b> <small>×${d.b.n}</small></span><span class="fdd-dup-acts"><button class="btn sm" type="button" data-fd="join" data-a="${esc(d.a.id)}" data-b="${esc(d.b.id)}">Juntar</button><button class="btn sm ghost" type="button" data-fd="ignore" data-v="${esc(d.pair)}">Ignorar</button></span></li>`).join("")}</ul></section>` : ""}
     <ul class="fdd-list">${shown.map(row).join("") || `<li class="fd-sub">Nada com essa busca.</li>`}</ul>
     ${foldOnce ? `<button type="button" class="fdd-once" data-fd="once">${plural(once.length, "resposta apareceu só 1 vez", "respostas apareceram só 1 vez")} · mostrar</button>` : D.once && once.length > 3 && !s ? `<button type="button" class="fdd-once" data-fd="once">esconder as que apareceram só 1 vez</button>` : ""}
-    ${x.text ? `<p class="fd-sub fdd-note">Juntar, ignorar, renomear e tirar do grupo mudam só a forma de mostrar, e ficam guardados neste navegador. ${x.off ? `<button type="button" class="fd-link" data-fd="regroup" data-q="${esc(q.id)}">Juntar parecidas de novo</button>` : `<button type="button" class="fd-link" data-fd="nogroup" data-q="${esc(q.id)}">Não juntar parecidas nesta pergunta</button>`}${Object.keys(ov).length ? ` · <button type="button" class="fd-link" data-fd="ovreset" data-q="${esc(q.id)}">desfazer tudo desta pergunta</button>` : ""}</p>` : ""}
+    ${x.text ? `<p class="fd-sub fdd-note">Juntar, ignorar, renomear e tirar do grupo mudam só a forma de mostrar (as respostas não mudam) e ficam salvos no servidor: valem para todos os editores, em qualquer aparelho. ${x.off ? `<button type="button" class="fd-link" data-fd="regroup" data-q="${esc(q.id)}">Juntar parecidas de novo</button>` : `<button type="button" class="fd-link" data-fd="nogroup" data-q="${esc(q.id)}">Não juntar parecidas nesta pergunta</button>`}${Object.keys(ov).length ? ` · <button type="button" class="fd-link" data-fd="ovreset" data-q="${esc(q.id)}">desfazer tudo desta pergunta</button>` : ""}</p>` : ""}
   </aside>`;
 }
 

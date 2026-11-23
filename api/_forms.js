@@ -100,3 +100,23 @@ export function summarize(form, responses) {
 }
 // the list of forms, as each caller sees it: everyone gets the questions and how many answered
 export const formMeta = (f, count) => ({ ...f, count, open: formOpen(f) });
+
+// How editors chose to show one form's text answers in the dashboard (juntar, ignorar, renomear, tirar do grupo, não
+// juntar parecidas): kept apart from the answers, which never change. { q: { [question id]: { off, split, merge,
+// ignore, rename } } }
+export const FORMVIEW_KEY = "mujin:formview";
+export function cleanView(v) {
+  const out = {}, q = v && typeof v === "object" && v.q && typeof v.q === "object" ? v.q : {};
+  const s = (x, n) => String(x == null ? "" : x).slice(0, n);
+  for (const [id, o] of Object.entries(q).slice(0, MAX_QUESTIONS)) {
+    if (!/^q\d{1,4}$/.test(id) || !o || typeof o !== "object") continue;
+    const c = {};
+    if (o.off) c.off = true;
+    const split = (Array.isArray(o.split) ? o.split : []).map((x) => s(x, 300).trim()).filter(Boolean).slice(0, 300); if (split.length) c.split = [...new Set(split)];
+    const merge = (Array.isArray(o.merge) ? o.merge : []).filter((p) => Array.isArray(p) && p.length === 2).map((p) => [s(p[0], 300), s(p[1], 300)]).filter((p) => p[0] && p[1]).slice(0, 300); if (merge.length) c.merge = merge;
+    const ignore = (Array.isArray(o.ignore) ? o.ignore : []).map((x) => s(x, 610)).filter(Boolean).slice(0, 500); if (ignore.length) c.ignore = [...new Set(ignore)];
+    const rename = Object.entries(o.rename && typeof o.rename === "object" ? o.rename : {}).map(([k, n]) => [s(k, 300), s(n, 80).trim()]).filter(([k, n]) => k && n).slice(0, 300); if (rename.length) c.rename = Object.fromEntries(rename);
+    if (Object.keys(c).length) out[id] = c;
+  }
+  return { q: out };
+}

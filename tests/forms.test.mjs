@@ -92,3 +92,22 @@ test("formulário: lista suspensa e opção Outro", () => {
   assert.deepEqual(s.questions.q2.counts, { o1: 1, __other: 1 });
   assert.deepEqual(s.questions.q3.counts, { o1: 1, o2: 0, __other: 2 });
 });
+
+test("formulário: ajustes do painel guardados no servidor", async () => {
+  process.env.APP_PASSWORD = "pw";
+  const { cleanView } = await import("../api/_forms.js");
+  assert.deepEqual(cleanView({ q: { q1: { off: 1, split: ["kai", "kai", ""], merge: [["a", "b"], ["x"]], ignore: ["a|b"], rename: { "g": "Kai (TXT)", "h": "" } }, zz: { off: true }, q2: {} } }),
+    { q: { q1: { off: true, split: ["kai"], merge: [["a", "b"]], ignore: ["a|b"], rename: { g: "Kai (TXT)" } } } });
+  const { default: handler } = await import("../api/polls.js");
+  const call = (method, url, body, headers = {}) => new Promise((ok) => {
+    const res = { statusCode: 200, setHeader() {}, end(b) { ok([this.statusCode, JSON.parse(b)]); } };
+    handler({ method, url, query: Object.fromEntries(new URL(url, "http://x").searchParams), headers, body: body ? JSON.stringify(body) : undefined, socket: { remoteAddress: "1.2.3.9" } }, res);
+  });
+  const pw = { "x-app-password": "pw" };
+  await call("PUT", "/api/polls?form=f-view", { form: F }, pw);
+  assert.equal((await call("PUT", "/api/polls?form=f-view&view=1", { view: { q: { q1: { off: true } } } }))[0], 401);
+  assert.deepEqual((await call("PUT", "/api/polls?form=f-view&view=1", { view: { q: { q1: { rename: { kai: "Kai" } } } } }, pw))[1].view, { q: { q1: { rename: { kai: "Kai" } } } });
+  assert.deepEqual((await call("GET", "/api/polls?form=f-view", null, pw))[1].view, { q: { q1: { rename: { kai: "Kai" } } } });
+  assert.equal("view" in (await call("GET", "/api/polls?form=f-view"))[1], false); // visitors don't get it
+  await call("DELETE", "/api/polls?form=f-view", null, pw);
+});
