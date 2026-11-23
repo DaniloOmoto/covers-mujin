@@ -217,7 +217,7 @@ function folderViewHtml(f, mine) {
         ${s.polls.length ? `<button class="btn sm ghost" type="button" data-poll="fclose" data-v="${esc(f.id)}">${s.open ? pollIco.lock + " Encerrar todas" : pollIco.open + " Reabrir todas"}</button>` : ""}
         ${P.delArm === "f:" + f.id ? `<button class="btn sm danger-solid" type="button" data-poll="fdel" data-v="${esc(f.id)}">Excluir o card${s.polls.length ? ` e ${plural(s.polls.length, "categoria", "categorias")}` : ""}?</button>` : `<button class="btn sm ghost danger" type="button" data-poll="fdel" data-v="${esc(f.id)}">${pollIco.del} Excluir</button>`}` : ""}
       </div></div>`;
-  return `<a class="poll-back" href="#enquetes" data-poll="up">← Todas as enquetes</a>${head}
+  return `<a class="poll-back" href="#enquetes" data-poll="up">← Enquetes e pesquisas</a>${head}
     ${state.canEdit ? (P.editing === "new" ? `<article class="panel poll-card is-editing poll-new-card"><h2 class="poll-form-title">Nova categoria</h2>${pollFormHtml(null)}</article>` : `<div class="poll-new"><button class="btn sm primary" type="button" data-poll="new">+ Nova categoria</button></div>`) : ""}
     ${s.polls.length ? folderBodyHtml(f, s.polls, mine) : pollEmpty(state.canEdit ? "Crie a primeira categoria em “+ Nova categoria”." : "As categorias aparecem aqui assim que forem abertas.", "Nenhuma categoria ainda.")}`;
 }

@@ -1123,3 +1123,11 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .fb .check { flex-wrap: wrap; row-gap: 2px; }
 .fb .check small { flex-basis: 100%; padding-left: 26px; }
 @media (min-width: 1100px) { .fb .fb-q-top { grid-template-columns: 1fr 260px; } }
+/* forms and polls use the page's whole width: creating (enquete, card, categoria, formulário) and answering */
+.poll-new-card, .poll-one, .form-fill, .form-sent, .fd-empty { max-width: none; }
+.poll-one .poll-opts, .pstep .poll-opts, .form-fill .form-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.form-fill .form-q textarea, .form-fill .form-q input[type="text"] { width: 100%; }
+.form-select, .form-other-sel { max-width: 520px; }
+.poll-form textarea, .poll-form input[type="datetime-local"] { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; color: inherit; }
+.poll-form textarea { resize: vertical; line-height: 1.5; }
+.poll-form textarea:focus, .poll-form input[type="datetime-local"]:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }

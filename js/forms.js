@@ -119,7 +119,7 @@ async function formSave(f) {
 function formPageHtml() {
   const P = state.polls, data = (P.formData || {})[P.form], meta = (P.forms || []).find((f) => f.id === P.form);
   const f = (data && data.form) || meta;
-  const back = `<button class="btn sm ghost poll-back" type="button" data-form="back">← Formulários</button>`;
+  const back = `<button class="btn sm ghost poll-back" type="button" data-form="back">← Enquetes e pesquisas</button>`;
   if (!f) return back + (data && data.error ? `<p class="err">${esc(data.error)}</p>` : loadingHtml());
   if (!$("#v-enquetes").hidden) document.title = f.title + " · Formulários · Central do Tohr";
   const canDash = state.canEdit || f.results === "public", tab = P.formTab === "dash" && canDash ? "dash" : "answer";
