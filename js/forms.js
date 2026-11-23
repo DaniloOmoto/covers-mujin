@@ -14,7 +14,7 @@ const pct = (n, t) => (t ? Math.round((n / t) * 100) : 0);
 // ---------- address and data
 function formGo(id, tab) {
   const P = pollState();
-  P.form = id || null; P.formTab = tab === "dash" ? "dash" : "answer"; P.dir = null; P.fdq = {}; P.fdMore = {}; P.fdOne = 0; P.formEdit = null; P.formAgain = null;
+  P.form = id || null; P.formTab = tab === "dash" ? "dash" : "answer"; P.dir = null; P.fdq = {}; P.fdMore = {}; P.fdView = {}; P.fdOne = 0; P.formEdit = null; P.formAgain = null;
   const target = id ? "#formulario/" + encodeURIComponent(id) + (P.formTab === "dash" ? "/respostas" : "") : "#enquetes";
   if (!id) P.tab = "forms";
   if (location.hash !== target) { try { history.pushState(null, "", target); } catch (e) {} }
@@ -182,6 +182,37 @@ async function formSubmit(el) {
 const formDay = (iso) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 // one bar row: label, track with the bar, count and percent (hover shows the exact numbers)
 const formBar = (label, n, total, max, base) => `<li class="fd-row" data-tip="${esc(label)}: ${n} (${pct(n, base)}%)"><span class="fd-lbl">${esc(label)}</span><span class="fd-track"><i style="width:${max ? Math.max(n ? 1.5 : 0, (n / max) * 100) : 0}%"></i></span><span class="fd-val"><b>${n}</b> <small>${pct(n, base)}%</small></span></li>`;
+// text answers -> groups of the same answer: equal once case, accents, punctuation and spaces are ignored, or very
+// close (a typo or two, scaled to the length; or one is the other plus words, like "jujutsu" and "jujutsu kaisen").
+// Each group: { label (the most used spelling), n, variants: [[spelling, count], ...] }, biggest first.
+const formGKey = (t) => normText(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+// on a tie, the name of a group is the best-written spelling: not all caps or all lower case, words capitalized
+const formNice = (t) => (t !== t.toUpperCase() && t !== t.toLowerCase() ? 2 : t === t.toLowerCase() ? 1 : 0) + (t.match(/(^|\s)\p{Lu}/gu) || []).length * 0.1;
+function formGroups(texts) {
+  const byKey = new Map();
+  for (const t of texts) {
+    const k = formGKey(t); if (!k) continue;
+    const g = byKey.get(k) || { key: k, n: 0, sp: new Map() };
+    g.n++; const sp = String(t).trim().replace(/\s+/g, " "); g.sp.set(sp, (g.sp.get(sp) || 0) + 1); byKey.set(k, g);
+  }
+  const groups = [...byKey.values()].sort((a, b) => b.n - a.n || a.key.length - b.key.length);
+  const close = (a, b) => {
+    const L = Math.max(a.length, b.length), S = Math.min(a.length, b.length);
+    if (S >= 4) { const cap = L >= 12 ? 2 : 1; if (levCap(a, b, cap) <= cap) return true; }
+    if (S >= 4) { const [x, y] = a.length <= b.length ? [a, b] : [b, a]; if ((" " + y + " ").includes(" " + x + " ") && x.split(" ").length * 2 >= y.split(" ").length) return true; }
+    return false;
+  };
+  const out = [];
+  for (const g of groups.slice(0, 600)) { // the biggest group a similar answer finds takes it
+    const host = out.find((h) => h.keys.some((k) => close(k, g.key)));
+    if (host) { host.n += g.n; host.keys.push(g.key); for (const [t, c] of g.sp) host.sp.set(t, (host.sp.get(t) || 0) + c); }
+    else out.push({ n: g.n, keys: [g.key], sp: new Map(g.sp) });
+  }
+  for (const g of groups.slice(600)) out.push({ n: g.n, keys: [g.key], sp: g.sp });
+  // the name: the best-written spelling of the answer given most often (by its key), so "demon" ×2 beats "Demon Slayer" ×1
+  const keyN = (t) => (byKey.get(formGKey(t)) || { n: 0 }).n;
+  return out.map((g) => { const variants = [...g.sp].sort((a, b) => keyN(b[0]) - keyN(a[0]) || b[1] - a[1] || formNice(b[0]) - formNice(a[0])); return { label: variants[0][0], n: g.n, variants }; }).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+}
 function formDashHtml(f, data) {
   if (!data || (!data.responses && !data.summary)) return data && data.error ? `<p class="err">${esc(data.error)}</p>` : loadingHtml();
   const P = state.polls, full = !!data.responses, R = data.responses || [];
@@ -217,10 +248,20 @@ function formDashHtml(f, data) {
     } else if (!full) body = `<p class="hint">As respostas em texto só quem edita vê.</p>`;
     else {
       const q2 = normText((P.fdq || {})[q.id] || ""), list = R.filter((r) => r.a[q.id] && (!q2 || normText(r.a[q.id]).includes(q2)));
-      const shown = (P.fdMore || {})[q.id] ? list : list.slice(0, 8);
-      body = `${given.length > 5 ? `<input type="search" class="fd-q" data-q="${esc(q.id)}" placeholder="Buscar nas respostas" value="${esc((P.fdq || {})[q.id] || "")}" aria-label="Buscar nas respostas de ${esc(q.text)}">` : ""}
-        <ul class="fd-texts" data-texts="${esc(q.id)}">${shown.map((r) => `<li><p>${esc(r.a[q.id]).replace(/\n/g, "<br>")}</p><small>${pollWhen(r.at)}</small></li>`).join("") || `<li class="hint">Nada com essa busca.</li>`}</ul>
-        ${list.length > shown.length ? `<button class="btn sm ghost" type="button" data-form="more" data-q="${esc(q.id)}">Ver todas (${list.length})</button>` : ""}`;
+      const mode = (P.fdView || {})[q.id] || "groups", more = (P.fdMore || {})[q.id];
+      let inner;
+      if (mode === "groups") { // the same answer written in different ways, counted together
+        const G = formGroups(list.map((r) => r.a[q.id])), shownG = more ? G : G.slice(0, 10), mx = G.length ? G[0].n : 0;
+        inner = `<p class="hint fd-gsum">${plural(list.length, "resposta", "respostas")} em ${plural(G.length, "grupo", "grupos")}${G.length < list.length ? ` · ${list.length - G.length} iguais ou parecidas juntadas` : ""}</p>
+          <ul class="fd-bars fd-groups">${shownG.map((g) => `<li class="fd-row" data-tip="${esc(g.label)}: ${g.n} (${pct(g.n, list.length)}%)"><span class="fd-lbl">${esc(g.label)}${g.variants.length > 1 ? `<small class="fd-var" title="${esc(g.variants.map(([t, n]) => `${t} (${n})`).join(", "))}">${g.variants.length} formas: ${g.variants.slice(0, 4).map(([t, n]) => esc(t) + (n > 1 ? " ×" + n : "")).join(" · ")}${g.variants.length > 4 ? " …" : ""}</small>` : ""}</span><span class="fd-track"><i style="width:${mx ? Math.max(1.5, (g.n / mx) * 100) : 0}%"></i></span><span class="fd-val"><b>${g.n}</b> <small>${pct(g.n, list.length)}%</small></span></li>`).join("") || `<li class="hint">Nada com essa busca.</li>`}</ul>
+          ${G.length > shownG.length ? `<button class="btn sm ghost" type="button" data-form="more" data-q="${esc(q.id)}">Ver todos os grupos (${G.length})</button>` : ""}`;
+      } else {
+        const shown = more ? list : list.slice(0, 8);
+        inner = `<ul class="fd-texts" data-texts="${esc(q.id)}">${shown.map((r) => `<li><p>${esc(r.a[q.id]).replace(/\n/g, "<br>")}</p><small>${pollWhen(r.at)}</small></li>`).join("") || `<li class="hint">Nada com essa busca.</li>`}</ul>
+          ${list.length > shown.length ? `<button class="btn sm ghost" type="button" data-form="more" data-q="${esc(q.id)}">Ver todas (${list.length})</button>` : ""}`;
+      }
+      body = `<div class="fd-text-bar"><div class="fd-seg" role="group" aria-label="Como mostrar as respostas de ${esc(q.text)}"><button type="button" data-form="tview" data-q="${esc(q.id)}" data-v="groups" aria-pressed="${mode === "groups"}">Agrupadas</button><button type="button" data-form="tview" data-q="${esc(q.id)}" data-v="all" aria-pressed="${mode === "all"}">Todas</button></div>
+        ${given.length > 5 ? `<input type="search" class="fd-q" data-q="${esc(q.id)}" placeholder="Buscar nas respostas" value="${esc((P.fdq || {})[q.id] || "")}" aria-label="Buscar nas respostas de ${esc(q.text)}">` : ""}</div>${inner}`;
     }
     return `<section class="panel fd-card${q.type === "long" || q.type === "short" ? " is-text" : ""}">${head}${body}</section>`;
   }).join("")}</div>`;
@@ -270,6 +311,7 @@ document.addEventListener("click", async (ev) => {
   if (act === "again") { P.formAgain = P.form; return renderPolls(); }
   if (act === "again-cancel") { P.formAgain = null; return renderPolls(); }
   if (act === "copy" && f) return pollCopy(location.origin + "/#formulario/" + encodeURIComponent(f.id), "Link do formulário copiado.");
+  if (act === "tview") { P.fdView = P.fdView || {}; P.fdView[b.dataset.q] = b.dataset.v; (P.fdMore || {})[b.dataset.q] = false; return renderPolls(); }
   if (act === "more") { P.fdMore = P.fdMore || {}; P.fdMore[b.dataset.q] = true; return renderPolls(); }
   if (act === "one") { P.fdOne = Number(b.dataset.v); return renderPolls(); }
   if (act === "csv" && data && data.responses) return formCsv(f, data.responses);
