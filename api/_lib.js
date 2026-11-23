@@ -256,3 +256,16 @@ export function cleanAgenda(a) {
   })).filter((c) => c.id && c.name && !seen.has(c.id) && seen.add(c.id));
   return { week, links, contents };
 }
+
+// ---------- visits (Planilha → Visitas): counters per day, nothing about who. A hash per day (Brasília date):
+// views, visitors (browsers on their first visit that day), v:<section>, votes, answers. Kept 400 days.
+export const STATS_PREFIX = "mujin:stats:";
+export const STAT_VIEWS = ["agenda", "enquetes", "ranking", "episodios", "grupos", "conexoes", "planilha", "palette", "artista", "convidado", "conteudo", "formulario", "enquete"];
+export const statDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+export async function statInc(db, fields) {
+  try {
+    const k = STATS_PREFIX + statDay();
+    for (const [f, n] of Object.entries(fields)) await db.hincrby(k, f, n);
+    await db.expire(k, 400 * 86400);
+  } catch (e) {} // counting never gets in the way
+}

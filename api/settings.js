@@ -11,8 +11,11 @@
 // PUT /api/settings  { artistAlias: { name, aliases: [...] } } -> other names of an artist, counted together (password)
 // PUT /api/settings  { agLayout: { order, hidden } } -> the order of the Agenda's blocks, and which ones visitors don't see (password)
 // PUT /api/settings  { ytPromo }      -> the "Vídeos novos nos canais" banner of the Agenda (channels, how many, pinned) (password)
+// POST /api/settings?hit=1  { v, first } -> counts one page view (and one visitor on the first one of the day)  (public)
+// GET  /api/settings?stats=1&days=30     -> { days: [{ date, views, visitors, votes, answers, v: { section: n } }] } (password)
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
 // PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
+import { STATS_PREFIX, STAT_VIEWS, statDay, statInc } from "./_lib.js";
 import { redis, send, checkAuth, isEditor, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda, cleanArtistAliases } from "./_lib.js";
 import { logChange, describeAgenda, describeMarathon, withUndo, fieldOp } from "./_log.js";
 import { captureError } from "./_sentry.js";
@@ -144,6 +147,23 @@ export default async function handler(req, res) {
       const live = await twitchLive();
       if (live !== null) await db.set(LIVE_KEY, JSON.stringify({ live }), { ex: 60 }).catch(() => {});
       return send(res, 200, { live }, live === null ? { "Cache-Control": "no-store" } : LIVE_CACHE);
+    }
+    const qp = new URL(req.url, "http://x").searchParams;
+    if (req.method === "POST" && (qp.get("hit") || (req.query && req.query.hit))) { // a page view, anonymous
+      const body = (await readBody(req)) || {}, v = String(body.v || "");
+      if (!STAT_VIEWS.includes(v)) return send(res, 204, {});
+      await statInc(db, { views: 1, ["v:" + v]: 1, ...(body.first ? { visitors: 1 } : {}) });
+      return send(res, 204, {});
+    }
+    if (req.method === "GET" && (qp.get("stats") || (req.query && req.query.stats))) {
+      if (!checkAuth(req, res)) return;
+      const n = Math.min(400, Math.max(1, Number(qp.get("days") || (req.query && req.query.days)) || 30)), days = [];
+      for (let i = n - 1; i >= 0; i--) {
+        const date = statDay(new Date(Date.now() - i * 864e5)), h = (await db.hgetall(STATS_PREFIX + date)) || {}, v = {};
+        for (const [k, x] of Object.entries(h)) if (k.startsWith("v:")) v[k.slice(2)] = Number(x) || 0;
+        days.push({ date, views: Number(h.views) || 0, visitors: Number(h.visitors) || 0, votes: Number(h.votes) || 0, answers: Number(h.answers) || 0, v });
+      }
+      return send(res, 200, { days }, { "Cache-Control": "no-store" });
     }
     if (req.method === "GET" && (req.query ? req.query.favs : new URL(req.url, "http://x").searchParams.get("favs"))) {
       if (!checkAuth(req, res)) return;

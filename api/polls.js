@@ -10,7 +10,7 @@
 // PUT    /api/polls?form=f-1  { form }            -> creates or edits a form                                        (password)
 // DELETE /api/polls?form=f-1                     -> deletes the form and its answers; &resp=<rid> deletes one answer (password)
 import { createHash } from "node:crypto";
-import { redis, send, checkAuth, isEditor, readBody, requireDb } from "./_lib.js";
+import { redis, send, checkAuth, isEditor, readBody, requireDb, statInc } from "./_lib.js";
 import { captureError } from "./_sentry.js";
 import { logChange, fieldOp } from "./_log.js";
 import { FORMVIEW_KEY, cleanView } from "./_forms.js";
@@ -63,6 +63,7 @@ async function formRoute(req, res, db, formId, qs) {
     }
     const now = new Date().toISOString();
     await db.hset(respKey(formId), { [voter]: JSON.stringify({ at: had ? had.at : now, ...(had ? { edited: now } : {}), a: c.a }) });
+    if (!had) await statInc(db, { answers: 1 });
     return send(res, 200, { ok: true, edited: !!had, answers: c.a });
   }
   if (!checkAuth(req, res)) return;
@@ -145,6 +146,7 @@ export default async function handler(req, res) {
       if (n === 1) await db.expire(nk, days * 86400);
       if (n > IP_LIMIT) return send(res, 429, { error: "Muitos votos vindos da mesma rede nesta enquete.", poll: await pub(db, req, p) });
       await db.hincrby(voteKey(id), body.vote, 1);
+      await statInc(db, { votes: 1 });
       return send(res, 200, { poll: await pub(db, req, await load(db, id)), vote: body.vote });
     }
     if (!checkAuth(req, res)) return;

@@ -398,6 +398,10 @@ Na aba **Planilha** (com a senha), o quadro **Modificações** lista tudo o que 
 
 Cada pessoa pode escrever **Seu nome** no quadro: ele fica salvo naquele navegador e aparece como "por Fulano" nas modificações que ela fizer. Dá para filtrar por área e buscar. Ficam as **1.000 modificações mais recentes** (lista `mujin:log` no Redis). Só quem tem a senha vê. Código: `api/_log.js` (o que mudou, com testes em `tests/log.test.mjs`), `api/log.js` e `js/changelog.js`.
 
+## Visitas (Planilha)
+
+Com a senha, o quadro **Visitas** da aba Planilha mostra, para 7, 30 ou 90 dias: visitantes hoje e em 7 dias, páginas vistas, votos em enquetes e respostas de formulário; **Visitantes por dia** (passe o mouse para ver páginas, votos e respostas do dia) e **Seções mais abertas**. Não se guarda nada sobre quem visita: cada abertura de seção soma 1 no contador do dia (`mujin:stats:AAAA-MM-DD`, guardado por 400 dias) e cada navegador conta como 1 visitante na primeira visita do dia (a data fica só no navegador). Quem está logado não entra na conta. Rota `/api/settings?hit=1` (contar, pública) e `/api/settings?stats=1` (ler, com a senha); código em `js/stats.js`. O Vercel Analytics, se estiver ligado no projeto, continua funcionando à parte.
+
 ## Celular: menu ☰
 
 No celular (telas até 860 px) o topo é uma barra fixa com o botão **☰**, a foto e o nome do site com a seção aberta embaixo ("Home e Agenda", "Ranking"…) e o atalho **Live** para a Twitch, com a bolinha vermelha quando o canal está ao vivo. O ☰ abre o menu lateral por cima da página, com as mesmas seções, os links do Cinefy e da Twitch, o tema e o botão de entrar. Fecha ao escolher uma seção, no ×, tocando fora ou com Esc. O selo das Enquetes e pesquisas também aparece no ☰.

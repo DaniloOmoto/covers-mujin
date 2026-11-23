@@ -12,6 +12,7 @@ function vaPageview(v) {
 }
 function switchView(v) {
   vaPageview(v);
+  if (typeof statHit === "function") setTimeout(() => statHit(v), 0); // the site's own visit counter (stats.js)
   // a share window belongs to the page it was opened on
   closeShareCard(); agImgClose(); closeReveal();
   const tabFor = v === "artista" ? "ranking" : v === "convidado" ? "episodios" : v;
@@ -27,6 +28,7 @@ function switchView(v) {
   if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Home e Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes e pesquisas · Central do Tohr" : v === "palette" ? "IU's Palette · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v && !location.hash.startsWith("#" + v + "/") && !(v === "enquetes" && location.hash.startsWith("#formulario/")) && !(v === "agenda" && location.hash.startsWith("#conteudo/"))) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
   if (v === "planilha" && state.canEdit && typeof loadLog === "function") loadLog();
+  if (v === "planilha" && state.canEdit && typeof loadStats === "function") loadStats();
   if (v === "artista") { renderArtist(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
   if (v === "conexoes") { renderConnections(); hydrateArt(); }
   if (v === "agenda" && typeof renderAgenda === "function") renderAgenda();
