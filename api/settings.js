@@ -5,12 +5,16 @@
 // PUT /api/settings  { palette: { ep, data } } -> fills one episode of the IU's Palette tab (Color Switch songs, video) (password)
 // PUT /api/settings  { special: { event } | { del: id } } -> adds/edits/removes a special event shown above the agenda (password)
 // PUT /api/settings  { upload: { data: "data:image/jpeg;base64,…" } } -> { url } an uploaded cover for a special event (password)
+// GET /api/settings?archive=1          -> { weeks: [week, ...] } every week the agenda has shown, newest first (public)
+// PUT /api/settings  { archive: { fromBackups: true } } -> adds the weeks found in the backups to the archive (password)
+// PUT /api/settings  { agSched: { at: "YYYY-MM-DDTHH:MM", week } | null } -> schedules a week to be published (Brasília time) (password)
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
 // PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
-import { redis, send, checkAuth, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda } from "./_lib.js";
+import { redis, send, checkAuth, isEditor, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda } from "./_lib.js";
 import { logChange, describeAgenda, describeMarathon, withUndo, fieldOp } from "./_log.js";
 import { captureError } from "./_sentry.js";
 import { put as blobPut } from "@vercel/blob";
+import { listBackups, readBackup } from "./_backup.js";
 
 // favorite episodes of the editor mode: kept out of the browser so they follow the password to any device.
 // Changes come as add/remove lists (not the whole list), so two devices saving at once don't undo each other.
@@ -42,6 +46,7 @@ export function cleanPalette(all) {
 // an uploaded cover kept inline when the Blob store can't take it (made small by the browser first)
 const SP_IMG_DATA = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]{100,900000}$/;
 export const SP_TYPES = ["award", "game", "show", "marathon", "birthday", "community", "other"];
+const SP_STAMP = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/;
 const SP_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, SP_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const spLink = (u) => { u = String(u || "").trim(); return /^#[\w\-/%.]{1,120}$/.test(u) || /^https:\/\/[^\s<>"']{3,300}$/.test(u) ? u : ""; };
 export function cleanSpecial(e) {
@@ -57,14 +62,48 @@ export function cleanSpecial(e) {
     img: /^https:\/\/[^\s<>"']{3,400}$/.test(String(e.img || "")) || SP_IMG_DATA.test(String(e.img || "")) ? String(e.img) : "",
     showFrom: Math.max(0, Math.min(60, Math.round(Number(e.showFrom ?? 7)) || 0)),
     export: e.export !== false, bar: !!e.bar, theme: !!e.theme,
+    // scheduled: hidden from visitors until this moment (Brasília time)
+    pubAt: SP_STAMP.test(String(e.pubAt || "")) ? String(e.pubAt) : "",
     buttons: (Array.isArray(e.buttons) ? e.buttons : []).map((b) => ({ label: t(b && b.label, 30), url: spLink(b && b.url) })).filter((b) => b.label && b.url).slice(0, 3) };
-  for (const k of ["desc", "start", "end", "endDate", "where", "chip", "color", "img"]) if (!out[k]) delete out[k];
+  for (const k of ["desc", "start", "end", "endDate", "where", "chip", "color", "img", "pubAt"]) if (!out[k]) delete out[k];
   if (!out.buttons.length) delete out.buttons;
   return out;
 }
 // how the banners show: stacked, or a carousel that turns by itself every `secs` seconds
 export const cleanSpLayout = (v) => ({ mode: v && v.mode === "carousel" ? "carousel" : "stack", secs: Math.max(4, Math.min(30, Math.round(Number(v && v.secs)) || 8)) });
 export const cleanSpecials = (list) => (Array.isArray(list) ? list.map(cleanSpecial).filter(Boolean).slice(0, 30) : []);
+// Brasília time now, as "YYYY-MM-DDTHH:MM" (the stamps editors type are Brasília time)
+export function brNow(d = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+// Arquivo de agendas: every week the agenda showed, by its Monday (the last version saved of it)
+export const ARCHIVE_KEY = "mujin:agarchive";
+const ARCHIVE_MAX = 520; // ten years
+async function archiveWeeks(db, weeks) {
+  const add = {};
+  for (const w of weeks) if (Array.isArray(w) && w.length === 7 && w[0] && w[0].date) add[w[0].date] = JSON.stringify(w);
+  if (Object.keys(add).length) await db.hset(ARCHIVE_KEY, add);
+}
+// a week scheduled to be published: { at, week } (the week in the agenda's own format)
+export function cleanSched(v) {
+  if (!v || typeof v !== "object" || !SP_STAMP.test(String(v.at || ""))) return null;
+  const ag = cleanAgenda({ week: v.week, links: [], contents: [] });
+  return ag ? { at: String(v.at), week: ag.week } : null;
+}
+// its time came: the first request after it publishes it (once: only the request that removes it does)
+async function publishDue(db, req, all) {
+  const sched = cleanSched(parse(all.agsched));
+  if (!sched || sched.at > brNow()) return all;
+  if (!(await db.hdel(SETTINGS_KEY, "agsched"))) return { ...all, agsched: null };
+  const raw = all.agenda, cur = cleanAgenda(parse(raw));
+  const next = { week: sched.week, links: cur ? cur.links : [], contents: cur ? cur.contents : [] };
+  await db.hset(SETTINGS_KEY, { agenda: JSON.stringify(next) });
+  await archiveWeeks(db, [cur && cur.week, next.week]);
+  const d = describeAgenda(cur, next);
+  await logChange(req, withUndo({ ...d, title: "Agenda publicada no horário agendado", details: d.details }, [fieldOp(SETTINGS_KEY, "agenda", raw, next)]));
+  return { ...all, agenda: JSON.stringify(next), agsched: null };
+}
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
 
 // Live or not, without an API key: Twitch's own preview image exists only while the channel is live
@@ -98,9 +137,20 @@ export default async function handler(req, res) {
       if (!checkAuth(req, res)) return;
       return send(res, 200, { favs: applyFavs(parse(await db.hget(SETTINGS_KEY, "favs")), null) }, { "Cache-Control": "no-store" });
     }
+    if (req.method === "GET" && (req.query ? req.query.archive : new URL(req.url, "http://x").searchParams.get("archive"))) {
+      const all = (await db.hgetall(ARCHIVE_KEY)) || {};
+      const weeks = Object.entries(all).map(([, v]) => cleanAgenda({ week: parse(v), links: [], contents: [] })).filter(Boolean).map((a) => a.week)
+        .sort((a, b) => b[0].date.localeCompare(a[0].date)).slice(0, ARCHIVE_MAX);
+      return send(res, 200, { weeks }, { "Cache-Control": "no-store" });
+    }
     if (req.method === "GET") {
-      const all = (await db.hgetall(SETTINGS_KEY)) || {};
-      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)), specials: cleanSpecials(parse(all.specials)), spLayout: cleanSpLayout(parse(all.splayout)) }, { "Cache-Control": "no-store" });
+      let all = (await db.hgetall(SETTINGS_KEY)) || {};
+      if (all.agsched) all = await publishDue(db, req, all);
+      const editor = isEditor(req), now = brNow();
+      // scheduled banners stay hidden from visitors until their time
+      const specials = cleanSpecials(parse(all.specials)).filter((e) => editor || !e.pubAt || e.pubAt <= now);
+      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)), specials, spLayout: cleanSpLayout(parse(all.splayout)),
+        ...(editor ? { agSched: cleanSched(parse(all.agsched)) } : {}) }, { "Cache-Control": "no-store" });
     }
     if (!checkAuth(req, res)) return;
     if (!requireDb(res)) return;
@@ -122,6 +172,33 @@ export default async function handler(req, res) {
           } catch (e) { console.warn("blob upload", e && e.message); }
         }
         return send(res, 200, { url: data, stored: "inline" });
+      }
+      if (body.agSched !== undefined) {
+        const raw = await db.hget(SETTINGS_KEY, "agsched"), before = cleanSched(parse(raw));
+        if (body.agSched === null) {
+          if (!before) return send(res, 200, { agSched: null });
+          await db.hdel(SETTINGS_KEY, "agsched");
+          await logChange(req, withUndo({ area: "agenda", action: "excluído", title: "Agendamento da semana cancelado", details: [`Era para publicar em ${before.at.replace("T", " ")}`] }, [fieldOp(SETTINGS_KEY, "agsched", raw, null)]));
+          return send(res, 200, { agSched: null });
+        }
+        const next = cleanSched(body.agSched);
+        if (!next) return send(res, 400, { error: "Escolha a data e a hora da publicação." });
+        if (next.at <= brNow()) return send(res, 400, { error: "Escolha um horário que ainda não passou." });
+        await db.hset(SETTINGS_KEY, { agsched: JSON.stringify(next) });
+        const fmt = (iso) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
+        await logChange(req, withUndo({ area: "agenda", action: before ? "editado" : "criado", title: "Semana agendada", details: [`Semana de ${fmt(next.week[0].date)} a ${fmt(next.week[6].date)}, publicada em ${fmt(next.at)} às ${next.at.slice(11)}`] }, [fieldOp(SETTINGS_KEY, "agsched", raw, next)]));
+        return send(res, 200, { agSched: next });
+      }
+      if (body.archive !== undefined) { // bring back the weeks the backups still hold (the newest 30 days)
+        const have = new Set(Object.keys((await db.hgetall(ARCHIVE_KEY)) || {})), found = new Map();
+        let read = 0;
+        for (const { b } of await listBackups()) {
+          try { const data = await readBackup(b); read++; const ag = cleanAgenda(data && data.agenda); if (ag && !have.has(ag.week[0].date) && !found.has(ag.week[0].date)) found.set(ag.week[0].date, ag.week); } catch (e) {}
+        }
+        const cur = cleanAgenda(parse(await db.hget(SETTINGS_KEY, "agenda")));
+        if (cur && !have.has(cur.week[0].date)) found.set(cur.week[0].date, cur.week);
+        await archiveWeeks(db, [...found.values()]);
+        return send(res, 200, { added: found.size, read });
       }
       if (body.spLayout !== undefined) {
         const raw = await db.hget(SETTINGS_KEY, "splayout"), next = cleanSpLayout(body.spLayout);
@@ -163,6 +240,7 @@ export default async function handler(req, res) {
         if (!ag) return send(res, 400, { error: "Agenda inválida." });
         const raw = await db.hget(SETTINGS_KEY, "agenda"), before = cleanAgenda(parse(raw));
         await db.hset(SETTINGS_KEY, { agenda: JSON.stringify(ag) });
+        await archiveWeeks(db, [before && before.week, ag.week]);
         await logChange(req, withUndo(describeAgenda(before, ag), [fieldOp(SETTINGS_KEY, "agenda", raw, ag)]));
         return send(res, 200, { agenda: ag });
       }

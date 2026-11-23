@@ -145,6 +145,7 @@ function setAuth(pw) {
   renderAuth(); render();
   if (typeof renderPolls === "function") renderPolls();
   if (pw && typeof favSync === "function") favSync(); // the editor mode's favorites live on the server
+  if (typeof loadAgenda === "function" && state.agLoaded) loadAgenda(); // editors also get the scheduled week and banners
   try { if (window.Sentry) window.Sentry.setUser({ id: state.canEdit ? "editor" : "viewer" }); } catch (e) {}
   if (pw && !$("#v-planilha").hidden) loadBackups();
 }

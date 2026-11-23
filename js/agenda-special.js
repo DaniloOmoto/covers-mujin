@@ -41,6 +41,9 @@ const spDateLabel = (e) => (e.endDate ? `${spDay1(e.date)} a ${spDay1(e.endDate)
 const spH = (t) => (t.endsWith(":00") ? String(Number(t.slice(0, 2))) + "h" : t.replace(":", "h"));
 const spTimeLabel = (e) => (e.start ? spH(e.start) + (e.end ? " às " + spH(e.end) : "") : "");
 const spHidden = () => { try { return new Set(JSON.parse(lsGet("mujin_sp_hidden", "[]"))); } catch (e) { return new Set(); } };
+// scheduled and not published yet (only editors get these from the server)
+const spPending = (e) => { if (!e.pubAt) return false; const n = agNow(); return e.pubAt > n.date + "T" + n.time; };
+const spPubLabel = (e) => `${e.pubAt.slice(8, 10)}/${e.pubAt.slice(5, 7)} às ${hLabel(e.pubAt.slice(11))}`;
 // what the agenda shows now: from showFrom days before until it ends
 function spVisible(all = false) {
   const now = Date.now(), hid = spHidden();
@@ -63,11 +66,11 @@ function spCardHtml(e) {
   const T = spType(e), live = spLive(e);
   const bg = e.img ? `linear-gradient(90deg, rgba(10,8,20,.92) 0%, rgba(10,8,20,.72) 55%, rgba(10,8,20,.25) 100%), url('${esc(e.img)}') center/cover, ${spBg(e)}` : spBg(e);
   const btns = (e.buttons || []).map((b, i) => `<a class="sp-btn${i ? " ghost" : ""}" href="${esc(b.url)}"${b.url.startsWith("#") ? "" : ' target="_blank" rel="noopener noreferrer"'}>${esc(b.label)}</a>`).join("");
-  return `<article class="sp${live ? " is-live" : ""}" style="background:${bg}" data-sp-id="${esc(e.id)}">
+  return `<article class="sp${live ? " is-live" : ""}${spPending(e) ? " is-sched" : ""}" style="background:${bg}" data-sp-id="${esc(e.id)}">
     ${e.img ? "" : `<span class="sp-art" aria-hidden="true">${T.icon}</span>`}
     <button class="sp-x" type="button" data-sp="hide" data-id="${esc(e.id)}" title="Esconder este aviso" aria-label="Esconder ${esc(e.title)}">×</button>
     <div class="sp-body">
-      <span class="sp-tag">${T.icon} ${e.type === "other" ? "Programação especial" : "Programação especial · " + esc(T.label)}</span>
+      ${spPending(e) ? `<span class="sp-sched">Agendado · publica em ${esc(spPubLabel(e))}</span>` : ""}<span class="sp-tag">${T.icon} ${e.type === "other" ? "Programação especial" : "Programação especial · " + esc(T.label)}</span>
       <h3>${esc(e.title)}</h3>${e.desc ? `<p>${esc(e.desc)}</p>` : ""}
       <div class="sp-meta"><span>📅 <b>${esc(spDateLabel(e))}</b></span>${e.start ? `<span>⏰ <b>${esc(spTimeLabel(e))}</b></span>` : ""}${e.where ? `<span>📍 ${esc(e.where)}</span>` : ""}<span class="sp-count-txt" data-sp-count-txt="${esc(e.id)}">${esc(spCountText(e))}</span></div>
       <div class="sp-acts">${btns}
@@ -170,6 +173,7 @@ function spFormHtml(e) {
     </fieldset>
     <div class="sp-checks">
       <label class="field sp-days"><span>Aparece</span><span class="sp-img-row"><input name="showFrom" type="number" min="0" max="60" value="${esc(String(v.showFrom ?? 7))}"> <small>dias antes, e some sozinho quando acaba</small></span></label>
+      <label class="field sp-days"><span>Publicação</span><span class="sp-img-row"><label class="check"><input type="checkbox" name="pubOn"${v.pubAt ? " checked" : ""}>Agendar para</label> <input name="pubDate" type="date" value="${esc((v.pubAt || "").slice(0, 10))}" aria-label="Dia da publicação"> <input name="pubTime" type="time" value="${esc((v.pubAt || "").slice(11))}" aria-label="Hora da publicação"> <small>até lá, só quem edita vê o banner</small></span></label>
       <label class="check"><input type="checkbox" name="export"${v.export !== false ? " checked" : ""}> Mostrar no Exportar imagem / PDF da semana</label>
       <label class="check"><input type="checkbox" name="bar"${v.bar ? " checked" : ""}> Faixa no topo de todas as abas no dia</label>
       <label class="check"><input type="checkbox" name="theme"${v.theme ? " checked" : ""}> Site com a cor do evento no dia</label>
@@ -183,8 +187,10 @@ async function spSave(f) {
   const ev = { id, type: f.type.value, title: f.title.value, desc: f.desc.value, date: f.date.value, endDate: f.endDate.value > f.date.value ? f.endDate.value : "", start: f.start.value, end: f.end.value, where: f.where.value,
     chip: f.chip.value, img: f.img.value.trim(), color: f.ownColor.checked ? f.color.value : "", showFrom: Number(f.showFrom.value) || 0,
     export: f.export.checked, bar: f.bar.checked, theme: f.theme.checked,
+    pubAt: f.pubOn.checked && f.pubDate.value && f.pubTime.value ? f.pubDate.value + "T" + f.pubTime.value : "",
     buttons: [0, 1, 2].map((i) => ({ label: f["bl" + i].value.trim(), url: f["bu" + i].value.trim() })).filter((b) => b.label && b.url) };
   if (!ev.title.trim() || !ev.date) { toast("Escreva o título e a data."); return; }
+  if (f.pubOn.checked && !ev.pubAt) { toast("Escolha o dia e a hora da publicação."); return; }
   if (ev.img && !/^https:\/\/|^data:image\//.test(ev.img)) { toast("A imagem precisa ser um link https."); return; }
   const bad = ev.buttons.find((b) => !/^#|^https:\/\//.test(b.url)); if (bad) { toast(`O botão "${bad.label}" precisa de um link https ou começando com #.`); return; }
   try {
