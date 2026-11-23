@@ -839,13 +839,33 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .form-card-main { padding: 14px; }
 .form-card-dash { align-self: flex-end; margin: -6px 12px 12px auto; }
 /* text answers: grouped (same or similar answers together) or all */
-.fd-text-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.fd-text-bar .fd-q { flex: 1; min-width: 140px; margin: 0; }
 .fd-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .fd-seg button { border: 0; background: none; font: inherit; font-size: 12.5px; padding: 5px 10px; color: var(--muted); cursor: pointer; }
 .fd-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-.fd-gsum { margin: 2px 0 0; }
-.fd-groups .fd-lbl { white-space: normal; display: flex; flex-direction: column; }
-.fd-groups .fd-lbl, .fd-groups .fd-row { align-items: start; }
-.fd-groups .fd-track, .fd-groups .fd-val { margin-top: 4px; }
-.fd-var { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+/* dashboard, second pass: stacked rows (label + number, then a full-width bar), card header with the view switch */
+.fd-bars { gap: 12px; margin-top: 6px; }
+.fd-row { display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
+.fd-row-top { display: flex; align-items: baseline; gap: 10px; }
+.fd-row .fd-lbl { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.fd-row.is-top .fd-lbl { font-weight: 700; }
+.fd-row .fd-val { flex: none; }
+.fd-row .fd-val small { margin-left: 2px; }
+.fd-row .fd-track { height: 8px; }
+.fd-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fd-card-head h3 { flex: 1; min-width: 0; }
+.fd-card-head .hint { margin: 0; }
+.fd-merged { color: var(--accent); border-bottom: 1px dotted currentColor; cursor: help; }
+.fd-merged::before { content: "· "; color: var(--muted); }
+.fd-var { display: flex; flex-wrap: wrap; gap: 4px; }
+.fd-var span { font-size: 11.5px; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--muted) 14%, transparent); color: var(--muted); }
+.fd-var b { color: var(--ink); font-weight: 600; }
+.fd-q { margin: 2px 0 0; }
+.fd-dayline { margin: -4px 0 14px; color: var(--muted); font-size: 13px; }
+.fd-dayline b { color: var(--ink); }
+.fd-cols { height: 120px; gap: 4px; padding-top: 18px; justify-content: stretch; }
+.fd-col { max-width: none; }
+.fd-col i { max-width: 28px; width: 100%; margin: 0 auto; }
+.fd-col em { font-style: normal; font-size: 11px; font-weight: 700; text-align: center; color: var(--ink); font-variant-numeric: tabular-nums; margin-bottom: 2px; }
+.fd-col small { display: block; }
+.fd-col.is-today small { color: var(--ink); font-weight: 600; }
+@media (max-width: 560px) { .fd-card-head > .hint { flex-basis: 100%; } .fd-card-head h3 { flex-basis: auto; } }

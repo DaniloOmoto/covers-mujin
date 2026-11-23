@@ -181,7 +181,8 @@ async function formSubmit(el) {
 // ---------- Respostas: the dashboard
 const formDay = (iso) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 // one bar row: label, track with the bar, count and percent (hover shows the exact numbers)
-const formBar = (label, n, total, max, base) => `<li class="fd-row" data-tip="${esc(label)}: ${n} (${pct(n, base)}%)"><span class="fd-lbl">${esc(label)}</span><span class="fd-track"><i style="width:${max ? Math.max(n ? 1.5 : 0, (n / max) * 100) : 0}%"></i></span><span class="fd-val"><b>${n}</b> <small>${pct(n, base)}%</small></span></li>`;
+// label and number on one line, a full-width bar below (the most chosen in bold); extra: a line under the bar
+const formBar = (label, n, total, max, base, extra = "") => `<li class="fd-row${n && n === max ? " is-top" : ""}" data-tip="${esc(label)}: ${plural(n, "resposta", "respostas")} (${pct(n, base)}%)"><span class="fd-row-top"><span class="fd-lbl">${esc(label)}</span><span class="fd-val"><b>${n}</b> <small>${pct(n, base)}%</small></span></span><span class="fd-track"><i style="width:${max ? Math.max(n ? 2 : 0, (n / max) * 100) : 0}%"></i></span>${extra}</li>`;
 // text answers -> groups of the same answer: equal once case, accents, punctuation and spaces are ignored, or very
 // close (a typo or two, scaled to the length; or one is the other plus words, like "jujutsu" and "jujutsu kaisen").
 // Each group: { label (the most used spelling), n, variants: [[spelling, count], ...] }, biggest first.
@@ -228,13 +229,22 @@ function formDashHtml(f, data) {
     const first = formDay(R[R.length - 1].at), days = [];
     for (let d = today, k = 0; k < 30 && (k < 14 || d >= first); k++) { days.unshift(d); const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() - 1); d = t.toISOString().slice(0, 10); }
     const per = days.map((d) => [d, R.filter((r) => formDay(r.at) === d).length]), mx = Math.max(1, ...per.map((x) => x[1]));
-    html += `<section class="panel fd-card"><h3>Respostas por dia</h3><div class="fd-cols" role="img" aria-label="Respostas por dia, ${per.map(([d, n]) => `${d.slice(8)}/${d.slice(5, 7)}: ${n}`).join(", ")}">${per.map(([d, n]) => `<span class="fd-col" data-tip="${d.slice(8)}/${d.slice(5, 7)}: ${plural(n, "resposta", "respostas")}"><i style="height:${(n / mx) * 100}%"></i><small>${d.slice(8)}/${d.slice(5, 7)}</small></span>`).join("")}</div></section>`;
+    const busy = per.filter((x) => x[1]), dm = (d) => d.slice(8) + "/" + d.slice(5, 7);
+    if (busy.length <= 1) { // one day only: a sentence says it better than a chart with one bar
+      const d = formDay(R[0].at);
+      html += `<p class="fd-dayline">${R.length === 1 ? "A resposta chegou" : `Todas as ${R.length} respostas chegaram`} em <b>${dm(d)}</b>${d === today ? " (hoje)" : ""}. O gráfico por dia aparece quando houver respostas em dias diferentes.</p>`;
+    } else {
+      const peak = busy.reduce((a, b) => (b[1] > a[1] ? b : a));
+      html += `<section class="panel fd-card"><div class="fd-card-head"><h3>Respostas por dia</h3><span class="hint">últimos ${per.length} dias · mais respostas em ${dm(peak[0])} (${peak[1]})</span></div>
+        <div class="fd-cols" role="img" aria-label="Respostas por dia, ${per.map(([d, n]) => `${dm(d)}: ${n}`).join(", ")}">${per.map(([d, n], k) => `<span class="fd-col${d === today ? " is-today" : ""}" data-tip="${dm(d)}: ${plural(n, "resposta", "respostas")}">${n ? `<em>${n}</em>` : ""}<i style="height:${(n / mx) * 100}%"></i>${(per.length - 1 - k) % 7 === 0 || k === 0 ? `<small>${d === today ? "hoje" : dm(d)}</small>` : ""}</span>`).join("")}</div></section>`;
+    }
   }
   // one card per question
   html += `<div class="fd-grid">${f.questions.map((q, i) => {
     const given = full ? R.map((r) => r.a[q.id]).filter((v) => v != null && v !== "" && !(Array.isArray(v) && !v.length)) : null;
     const answered = full ? given.length : (S.questions[q.id] || {}).answered || 0;
-    const head = `<h3><span class="fd-n">${i + 1}</span>${esc(q.text)}</h3><p class="hint">${plural(answered, "resposta", "respostas")}${total > answered ? ` · ${total - answered} em branco` : ""}${q.type === "multi" ? " · várias escolhas: o % é sobre quem respondeu" : ""}</p>`;
+    const blank = total > answered ? ` · ${total - answered} em branco` : "";
+    let head = `<h3><span class="fd-n">${i + 1}</span>${esc(q.text)}</h3><p class="hint">${plural(answered, "resposta", "respostas")}${blank}${q.type === "multi" ? " · várias escolhas: o % é sobre quem respondeu" : ""}</p>`;
     let body = "";
     if (q.type === "single" || q.type === "multi" || q.type === "scale") {
       const rows = q.type === "scale" ? Array.from({ length: q.max }, (_, k) => ({ id: k + 1, text: String(k + 1) + (k === 0 && q.lo ? " · " + q.lo : k + 1 === q.max && q.hi ? " · " + q.hi : "") })) : q.options;
@@ -249,19 +259,23 @@ function formDashHtml(f, data) {
     else {
       const q2 = normText((P.fdq || {})[q.id] || ""), list = R.filter((r) => r.a[q.id] && (!q2 || normText(r.a[q.id]).includes(q2)));
       const mode = (P.fdView || {})[q.id] || "groups", more = (P.fdMore || {})[q.id];
-      let inner;
+      let inner, sub = `${plural(list.length, "resposta", "respostas")}`;
       if (mode === "groups") { // the same answer written in different ways, counted together
         const G = formGroups(list.map((r) => r.a[q.id])), shownG = more ? G : G.slice(0, 10), mx = G.length ? G[0].n : 0;
-        inner = `<p class="hint fd-gsum">${plural(list.length, "resposta", "respostas")} em ${plural(G.length, "grupo", "grupos")}${G.length < list.length ? ` · ${list.length - G.length} iguais ou parecidas juntadas` : ""}</p>
-          <ul class="fd-bars fd-groups">${shownG.map((g) => `<li class="fd-row" data-tip="${esc(g.label)}: ${g.n} (${pct(g.n, list.length)}%)"><span class="fd-lbl">${esc(g.label)}${g.variants.length > 1 ? `<small class="fd-var" title="${esc(g.variants.map(([t, n]) => `${t} (${n})`).join(", "))}">${g.variants.length} formas: ${g.variants.slice(0, 4).map(([t, n]) => esc(t) + (n > 1 ? " ×" + n : "")).join(" · ")}${g.variants.length > 4 ? " …" : ""}</small>` : ""}</span><span class="fd-track"><i style="width:${mx ? Math.max(1.5, (g.n / mx) * 100) : 0}%"></i></span><span class="fd-val"><b>${g.n}</b> <small>${pct(g.n, list.length)}%</small></span></li>`).join("") || `<li class="hint">Nada com essa busca.</li>`}</ul>
+        const merged = list.length - G.length;
+        sub = `${plural(list.length, "resposta", "respostas")} · ${plural(G.length, "grupo", "grupos")}${merged ? ` <span class="fd-merged" title="Respostas iguais (sem contar maiúsculas, acentos e pontuação) ou muito parecidas contam juntas">${merged} ${merged === 1 ? "juntada" : "juntadas"} (iguais ou parecidas)</span>` : ""}`;
+        // the ways each group was written, as small chips under its bar
+        const forms = (g) => (g.variants.length > 1 ? `<span class="fd-var" aria-label="Escrito como">${g.variants.slice(0, 6).map(([t, n]) => `<span>${esc(t)}${n > 1 ? ` <b>×${n}</b>` : ""}</span>`).join("")}${g.variants.length > 6 ? `<span>+${g.variants.length - 6}</span>` : ""}</span>` : "");
+        inner = `<ul class="fd-bars fd-groups">${shownG.map((g) => formBar(g.label, g.n, list.length, mx, list.length, forms(g))).join("") || `<li class="hint">Nada com essa busca.</li>`}</ul>
           ${G.length > shownG.length ? `<button class="btn sm ghost" type="button" data-form="more" data-q="${esc(q.id)}">Ver todos os grupos (${G.length})</button>` : ""}`;
       } else {
         const shown = more ? list : list.slice(0, 8);
         inner = `<ul class="fd-texts" data-texts="${esc(q.id)}">${shown.map((r) => `<li><p>${esc(r.a[q.id]).replace(/\n/g, "<br>")}</p><small>${pollWhen(r.at)}</small></li>`).join("") || `<li class="hint">Nada com essa busca.</li>`}</ul>
           ${list.length > shown.length ? `<button class="btn sm ghost" type="button" data-form="more" data-q="${esc(q.id)}">Ver todas (${list.length})</button>` : ""}`;
       }
-      body = `<div class="fd-text-bar"><div class="fd-seg" role="group" aria-label="Como mostrar as respostas de ${esc(q.text)}"><button type="button" data-form="tview" data-q="${esc(q.id)}" data-v="groups" aria-pressed="${mode === "groups"}">Agrupadas</button><button type="button" data-form="tview" data-q="${esc(q.id)}" data-v="all" aria-pressed="${mode === "all"}">Todas</button></div>
-        ${given.length > 5 ? `<input type="search" class="fd-q" data-q="${esc(q.id)}" placeholder="Buscar nas respostas" value="${esc((P.fdq || {})[q.id] || "")}" aria-label="Buscar nas respostas de ${esc(q.text)}">` : ""}</div>${inner}`;
+      const seg = given.length > 1 ? `<div class="fd-seg" role="group" aria-label="Como mostrar as respostas de ${esc(q.text)}"><button type="button" data-form="tview" data-q="${esc(q.id)}" data-v="groups" aria-pressed="${mode === "groups"}">Agrupadas</button><button type="button" data-form="tview" data-q="${esc(q.id)}" data-v="all" aria-pressed="${mode === "all"}">Todas</button></div>` : "";
+      head = `<div class="fd-card-head"><h3><span class="fd-n">${i + 1}</span>${esc(q.text)}</h3>${seg}</div><p class="hint">${q2 ? "Com a busca: " : ""}${sub}${blank}</p>`;
+      body = `${given.length > 5 ? `<input type="search" class="fd-q" data-q="${esc(q.id)}" placeholder="Buscar nas respostas" value="${esc((P.fdq || {})[q.id] || "")}" aria-label="Buscar nas respostas de ${esc(q.text)}">` : ""}${inner}`;
     }
     return `<section class="panel fd-card${q.type === "long" || q.type === "short" ? " is-text" : ""}">${head}${body}</section>`;
   }).join("")}</div>`;
