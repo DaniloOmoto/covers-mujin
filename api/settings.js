@@ -9,6 +9,8 @@
 // PUT /api/settings  { archive: { fromBackups: true } } -> adds the weeks found in the backups to the archive (password)
 // PUT /api/settings  { agSched: { at: "YYYY-MM-DDTHH:MM", week } | null } -> schedules a week to be published (Brasília time) (password)
 // PUT /api/settings  { artistAlias: { name, aliases: [...] } } -> other names of an artist, counted together (password)
+// PUT /api/settings  { agLayout: { order, hidden } } -> the order of the Agenda's blocks, and which ones visitors don't see (password)
+// PUT /api/settings  { ytPromo }      -> the "Vídeos novos nos canais" banner of the Agenda (channels, how many, pinned) (password)
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
 // PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
 import { redis, send, checkAuth, isEditor, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda, cleanArtistAliases } from "./_lib.js";
@@ -16,6 +18,7 @@ import { logChange, describeAgenda, describeMarathon, withUndo, fieldOp } from "
 import { captureError } from "./_sentry.js";
 import { put as blobPut } from "@vercel/blob";
 import { listBackups, readBackup } from "./_backup.js";
+import { cleanPromo } from "./_ytpromo.js";
 
 // favorite episodes of the editor mode: kept out of the browser so they follow the password to any device.
 // Changes come as add/remove lists (not the whole list), so two devices saving at once don't undo each other.
@@ -105,6 +108,14 @@ async function publishDue(db, req, all) {
   await logChange(req, withUndo({ ...d, title: "Agenda publicada no horário agendado", details: d.details }, [fieldOp(SETTINGS_KEY, "agenda", raw, next)]));
   return { ...all, agenda: JSON.stringify(next), agsched: null };
 }
+// the Agenda page in blocks: their order and the ones hidden from visitors (the week can't be hidden)
+export const AG_BLOCKS = ["status", "links", "videos", "specials", "week", "reacts"];
+export function cleanAgLayout(v) {
+  const given = Array.isArray(v && v.order) ? v.order.filter((x, i, a) => AG_BLOCKS.includes(x) && a.indexOf(x) === i) : [];
+  const order = given.concat(AG_BLOCKS.filter((x) => !given.includes(x)));
+  const hidden = Array.isArray(v && v.hidden) ? [...new Set(v.hidden.filter((x) => AG_BLOCKS.includes(x) && x !== "week"))] : [];
+  return { order, hidden };
+}
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
 
 // Live or not, without an API key: Twitch's own preview image exists only while the channel is live
@@ -150,7 +161,7 @@ export default async function handler(req, res) {
       const editor = isEditor(req), now = brNow();
       // scheduled banners stay hidden from visitors until their time
       const specials = cleanSpecials(parse(all.specials)).filter((e) => editor || !e.pubAt || e.pubAt <= now);
-      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)), specials, spLayout: cleanSpLayout(parse(all.splayout)), artistAliases: cleanArtistAliases(parse(all.artistaliases)),
+      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)), specials, spLayout: cleanSpLayout(parse(all.splayout)), artistAliases: cleanArtistAliases(parse(all.artistaliases)), ytPromo: cleanPromo(parse(all.ytpromo)), agLayout: cleanAgLayout(parse(all.aglayout)),
         ...(editor ? { agSched: cleanSched(parse(all.agsched)) } : {}) }, { "Cache-Control": "no-store" });
     }
     if (!checkAuth(req, res)) return;
@@ -173,6 +184,25 @@ export default async function handler(req, res) {
           } catch (e) { console.warn("blob upload", e && e.message); }
         }
         return send(res, 200, { url: data, stored: "inline" });
+      }
+      if (body.agLayout !== undefined) {
+        const raw = await db.hget(SETTINGS_KEY, "aglayout"), before = cleanAgLayout(parse(raw)), next = cleanAgLayout(body.agLayout);
+        await db.hset(SETTINGS_KEY, { aglayout: JSON.stringify(next) });
+        const NAMES = { status: "Aviso da live", links: "Links", videos: "Vídeos novos", specials: "Programação especial", week: "Semana", reacts: "Reacts" };
+        const d = [JSON.stringify(before.order) !== JSON.stringify(next.order) && "Ordem: " + next.order.map((x) => NAMES[x]).join(" → "),
+          ...next.hidden.filter((x) => !before.hidden.includes(x)).map((x) => `${NAMES[x]}: escondido`), ...before.hidden.filter((x) => !next.hidden.includes(x)).map((x) => `${NAMES[x]}: visível`)].filter(Boolean);
+        await logChange(req, withUndo({ area: "agenda", action: "editado", title: "Organização da página da Agenda", details: d.length ? d : ["Salvo sem mudanças"] }, [fieldOp(SETTINGS_KEY, "aglayout", raw, next)]));
+        return send(res, 200, { agLayout: next });
+      }
+      if (body.ytPromo !== undefined) {
+        const raw = await db.hget(SETTINGS_KEY, "ytpromo"), before = cleanPromo(parse(raw)), next = cleanPromo(body.ytPromo);
+        await db.hset(SETTINGS_KEY, { ytpromo: JSON.stringify(next) });
+        const d = [before.on !== next.on && (next.on ? "Ligado" : "Desligado"), before.title !== next.title && `Título: ${next.title}`,
+          JSON.stringify(before.channels) !== JSON.stringify(next.channels) && `Canais: ${next.channels.map((c) => c.label).join(", ") || "nenhum"}`,
+          before.per !== next.per && `${next.per} por canal`, before.max !== next.max && `Até ${next.max} vídeos`, before.shorts !== next.shorts && (next.shorts ? "Com Shorts" : "Sem Shorts"),
+          JSON.stringify(before.pinned) !== JSON.stringify(next.pinned) && `${next.pinned.length} em destaque`].filter(Boolean);
+        await logChange(req, withUndo({ area: "agenda", action: "editado", title: "Vídeos novos nos canais", details: d.length ? d : ["Salvo sem mudanças"] }, [fieldOp(SETTINGS_KEY, "ytpromo", raw, next)]));
+        return send(res, 200, { ytPromo: next });
       }
       if (body.artistAlias !== undefined) {
         const e = body.artistAlias || {}, name = String(e.name || "").trim().slice(0, 80);
