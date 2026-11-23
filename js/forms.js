@@ -20,7 +20,7 @@ function formGo(id, tab) {
   const P = pollState();
   P.form = id || null; P.formTab = tab === "dash" ? "dash" : "answer"; P.dir = null; P.fdOne = 0; P.fdFilter = null; P.fdDrawer = null; P.fdEdited = false; P.fdMenu = false; P.formEdit = null; P.formAgain = null;
   const target = id ? "#formulario/" + encodeURIComponent(id) + (P.formTab === "dash" ? "/respostas" : "") : "#enquetes";
-  if (!id) P.tab = "forms";
+  if (!id && P.tab === "forms") P.tab = "open";
   if (location.hash !== target) { try { history.pushState(null, "", target); } catch (e) {} }
   if (id) formLoad(id);
   renderPolls(); window.scrollTo && window.scrollTo(0, 0);
@@ -34,20 +34,14 @@ async function formLoad(id) {
 const formPut = (f) => { const L = state.polls.forms, i = L.findIndex((x) => x.id === f.id); if (i >= 0) L[i] = f; else L.unshift(f); };
 
 // ---------- the list (tab "Formulários")
-function formsTabHtml() {
-  const P = state.polls, mine = formMine(), list = P.forms || [];
-  const card = (f) => `<article class="panel poll-card form-card${f.open ? "" : " is-closed"}">
-    <button class="form-card-main" type="button" data-form="open" data-id="${esc(f.id)}">
-      <span class="form-card-ic">${formIco}</span>
-      <span><b>${esc(f.title)}</b>${f.desc ? `<small>${esc(f.desc.split("\n")[0].slice(0, 140))}</small>` : ""}
-      <span class="form-card-meta">${plural(f.questions.length, "pergunta", "perguntas")} · ${plural(f.count, "resposta", "respostas")}${f.open ? (f.closesAt ? " · " + pollLeft(f) : "") : " · encerrado"}${mine[f.id] ? ' · <em class="form-done">você respondeu</em>' : ""}</span></span>${pollIco.arrow}</button>
-    ${state.canEdit || f.results === "public" ? `<button class="btn sm ghost form-card-dash" type="button" data-form="dash" data-id="${esc(f.id)}">Respostas</button>` : ""}
-  </article>`;
-  const open = list.filter((f) => f.open), closed = list.filter((f) => !f.open);
-  return `${state.canEdit && P.formEdit === "new" ? `<article class="panel poll-card is-editing poll-new-card"><h2 class="poll-form-title">Novo formulário</h2>${formBuilderHtml()}</article>` : ""}
-    ${open.length ? `<div class="poll-grid form-grid">${open.map(card).join("")}</div>` : ""}
-    ${closed.length ? `<h2 class="poll-sec">Encerrados <small>${closed.length}</small></h2><div class="poll-grid form-grid">${closed.map(card).join("")}</div>` : ""}
-    ${!list.length ? pollEmpty(state.canEdit ? "Crie um formulário com perguntas abertas, de escolha, escala ou número. As respostas aparecem num painel." : "Quando houver um formulário para responder, ele aparece aqui.", "Nenhum formulário ainda.") : ""}`;
+// a form in the list of Enquetes e pesquisas: the same tile as cards and polls
+function formTileHtml(f, mine) {
+  return ptTile({ kind: "form", open: `data-form="open" data-id="${esc(f.id)}"`, title: f.title, desc: f.desc ? f.desc.split("\n")[0].slice(0, 160) : f.questions.slice(0, 3).map((q) => q.text).join(" · "),
+    closed: !f.open, waiting: f.open && !mine[f.id],
+    status: !f.open ? ["closed", "Encerrado"] : mine[f.id] ? ["done", "Você respondeu"] : ["open", f.closesAt ? pollLeft(f).replace(/^encerra em /, "mais ") : "Aberto"],
+    meta: [plural(f.questions.length, "pergunta", "perguntas"), plural(f.count || 0, "resposta", "respostas")],
+    cta: f.open && !mine[f.id] ? "Responder" : "Abrir",
+    extra: state.canEdit || f.results === "public" ? `<button class="btn sm ghost" type="button" data-form="dash" data-id="${esc(f.id)}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Ver respostas</button>` : "" });
 }
 
 // ---------- the builder (with the password)
@@ -211,7 +205,7 @@ document.addEventListener("click", async (ev) => {
   if (act === "open") return formGo(b.dataset.id);
   if (act === "dash") return formGo(b.dataset.id, "dash");
   if (act === "back") { formGo(null); return loadPolls(); } // fresh counts
-  if (act === "new") { P.formEdit = "new"; P.fDraft = formDraftFrom(null); P.tab = "forms"; P.fbFresh = true; renderPolls(); const t = $("[data-form-builder] input[name=title]"); if (t) t.focus(); return; }
+  if (act === "new") { P.formEdit = "new"; P.fDraft = formDraftFrom(null); P.fbFresh = true; renderPolls(); const t = $("[data-form-builder] input[name=title]"); if (t) t.focus(); return; }
   if (act === "cancel") { P.formEdit = null; P.fDraft = null; return renderPolls(); }
   if (act === "edit" && f) { P.formEdit = f.id; P.fDraft = formDraftFrom(f); P.fbFresh = true; return renderPolls(); }
   if (act.startsWith("q-")) {

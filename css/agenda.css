@@ -1079,3 +1079,42 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .ag-pg.on { background: var(--accent); border-color: var(--accent); color: var(--primary-ink, #fff); font-weight: 700; }
 .ag-pager .hint { margin-left: 8px; }
 @media (max-width: 560px) { .ag-cards-wrap.is-scroll { max-height: 520px; } }
+
+/* ---------- Enquetes e pesquisas: one kind of tile for cards, polls and forms */
+.pt-grid { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); align-items: stretch; }
+.pt { --pt: var(--accent); position: relative; padding: 0; gap: 0; overflow: hidden; display: flex; flex-direction: column; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.pt::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--pt); opacity: .85; }
+.pt-card { --pt: #d97706; }
+.pt-poll { --pt: var(--accent); }
+.pt-form { --pt: #10b981; }
+.pt:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(0, 0, 0, .14); border-color: color-mix(in srgb, var(--pt) 45%, var(--line)); }
+.pt.is-closed { opacity: .82; }
+.pt.is-closed::before { background: var(--line-strong); }
+.pt-main { flex: 1; display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 16px 16px 14px; border: 0; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.pt-main:focus-visible { outline: 2px solid var(--pt); outline-offset: -2px; border-radius: inherit; }
+.pt-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pt-ic { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--pt) 16%, transparent); color: var(--pt); }
+.pt-ic .i { width: 18px; height: 18px; }
+.pt-kind { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.pt-top .poll-st { margin-left: auto; white-space: nowrap; }
+.pt-title { font-size: 16.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pt-desc { font-size: 13px; color: var(--muted); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pt-lead { font-size: 13px; color: var(--ink); }
+.pt-lead small { color: var(--muted); }
+.pt-prog { margin: 0; }
+.pt-foot { margin-top: auto; padding-top: 8px; display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
+.pt-meta { flex: 1; min-width: 0; font-size: 12.5px; color: var(--muted); }
+.pt-cta { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 700; color: var(--pt); }
+.pt-cta .i { width: 16px; height: 16px; transition: transform .15s; }
+.pt:hover .pt-cta .i { transform: translateX(3px); }
+.pt.is-waiting .pt-cta { background: var(--pt); color: #fff; padding: 4px 8px 4px 12px; border-radius: 99px; }
+.pt-poll.is-waiting .pt-cta { color: var(--primary-ink, #fff); }
+.pt-extra { display: flex; gap: 6px; padding: 0 12px 12px; }
+.poll-one { max-width: 640px; }
+.poll-one .poll-card { margin: 0; }
+/* the week of the Agenda: bigger text */
+.ag-wd { font-size: 14.5px; }
+.ag-time { font-size: 13px; }
+.ag-items li { font-size: 14px; line-height: 1.4; }
+.ag-items small { font-size: 11px; }
+.ag-none { font-size: 13.5px; }

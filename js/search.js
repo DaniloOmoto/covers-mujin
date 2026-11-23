@@ -153,7 +153,7 @@ function gsGo(it) {
   if (it.kind === "poll") return go(it.go);
   if (it.kind === "page") {
     if (it.id === "arquivo") { go("agenda"); state.agEdit = null; return agArchOpen(); }
-    if (it.id === "formularios") { const P = pollState(); P.tab = "forms"; P.form = null; P.dir = null; return go("enquetes"); }
+    if (it.id === "formularios") { const P = pollState(); P.tab = "open"; P.form = null; P.dir = null; P.one = null; return go("enquetes"); }
     if (it.id === "historico") { state.agArch = null; state.agHist = true; go("agenda"); renderAgenda(); return gsShow(".ag-contents"); }
     return go(it.id);
   }
