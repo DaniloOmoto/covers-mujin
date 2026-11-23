@@ -209,7 +209,9 @@ function formGroups(texts) {
     else out.push({ n: g.n, keys: [g.key], sp: new Map(g.sp) });
   }
   for (const g of groups.slice(600)) out.push({ n: g.n, keys: [g.key], sp: g.sp });
-  return out.map((g) => { const variants = [...g.sp].sort((a, b) => b[1] - a[1] || formNice(b[0]) - formNice(a[0])); return { label: variants[0][0], n: g.n, variants }; }).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+  // the name: the best-written spelling of the answer given most often (by its key), so "demon" ×2 beats "Demon Slayer" ×1
+  const keyN = (t) => (byKey.get(formGKey(t)) || { n: 0 }).n;
+  return out.map((g) => { const variants = [...g.sp].sort((a, b) => keyN(b[0]) - keyN(a[0]) || b[1] - a[1] || formNice(b[0]) - formNice(a[0])); return { label: variants[0][0], n: g.n, variants }; }).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
 }
 function formDashHtml(f, data) {
   if (!data || (!data.responses && !data.summary)) return data && data.error ? `<p class="err">${esc(data.error)}</p>` : loadingHtml();
