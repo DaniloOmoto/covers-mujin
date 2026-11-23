@@ -25,10 +25,22 @@ function agPump() {
 }
 // swap only the card grid, so a form being filled in is not lost
 function agRefreshCards() { const g = $("#ag-cards"); if (!g) return; const a = agData(); g.outerHTML = agCardsHtml(a, agFiltered(a)); }
+// how the cards are ordered (saved in this browser): by andamento, or by dates, name or progress
+const AG_SORTS = [["status", "Andamento"], ["last", "Visto/jogado por último"], ["startNew", "Iniciado por último"], ["startOld", "Iniciado primeiro"], ["finished", "Terminado por último"], ["az", "Nome (A–Z)"], ["progress", "Mais avançado"]];
+// and how they're shown: a page at a time, a box that scrolls, or all of them
+const AG_VIEWS = [["pages", "Páginas"], ["scroll", "Lista com rolagem"], ["grid", "Todos"]];
+const AG_PAGE = 12;
+state.agSort = lsGet("mujin_ag_sort", "status"); state.agView = lsGet("mujin_ag_view", "pages"); state.agPage = 0;
+const agLastOf = (c) => c.last || c.finished || c.dropped || c.started || "";
+function agProgressPct(c) { const pc = agPct(c.progress); if (pc !== null) return pc; if (c.status === "done") return 100; const p = agPoster(c), total = c.total || (p && p.total) || 0, n = agNum(c.progress); return total > 1 && n ? Math.min(100, (n / total) * 100) : n ? 0.5 : 0; }
 const agFiltered = (a) => {
-  const order = { watching: 0, paused: 1, todo: 2, done: 3 };
+  const order = { watching: 0, paused: 1, todo: 2, done: 3, dropped: 4 }, s = state.agSort;
+  const byDate = (get, asc) => (x, y) => { const p = get(x), q = get(y); if (!p !== !q) return p ? -1 : 1; return asc ? p.localeCompare(q) : q.localeCompare(p); }; // no date: at the end
+  const cmp = s === "last" ? byDate(agLastOf) : s === "startNew" ? byDate((c) => c.started || "") : s === "startOld" ? byDate((c) => c.started || "", true)
+    : s === "finished" ? byDate((c) => c.finished || c.dropped || "") : s === "az" ? (x, y) => byName(x.name, y.name) : s === "progress" ? (x, y) => agProgressPct(y) - agProgressPct(x)
+    : (x, y) => (state.agFilter === "all" ? order[x.status] - order[y.status] : 0);
   return a.contents.filter((c) => (state.agFilter === "all" || c.status === state.agFilter) && (!state.agType || c.type === state.agType))
-    .slice().sort((x, y) => (state.agFilter === "all" ? order[x.status] - order[y.status] : 0));
+    .slice().sort((x, y) => cmp(x, y) || byName(x.name, y.name));
 };
 function agTypeCls(type) {
   const t = normText(type);
@@ -40,7 +52,10 @@ const agIsGame = (type) => agTypeCls(type) === "game";
 function agCardsHtml(a, list) {
   const label = Object.fromEntries(AG_STATUS);
   if (!list.length) return `<p class="hint" id="ag-cards">Nada aqui.</p>`;
-  return `<ul class="ag-cards" id="ag-cards">${list.map((c) => {
+  const pages = state.agView === "pages" ? Math.ceil(list.length / AG_PAGE) : 1, pg = Math.min(state.agPage || 0, pages - 1);
+  const shown = state.agView === "pages" ? list.slice(pg * AG_PAGE, (pg + 1) * AG_PAGE) : list;
+  const pager = pages > 1 ? `<nav class="ag-pager" aria-label="Páginas dos Reacts"><button class="icon-btn" type="button" data-ag="page" data-v="${pg - 1}" aria-label="Página anterior"${pg ? "" : " disabled"}>‹</button>${Array.from({ length: pages }, (_, k) => `<button type="button" class="ag-pg${k === pg ? " on" : ""}" data-ag="page" data-v="${k}" aria-label="Página ${k + 1}"${k === pg ? ' aria-current="page"' : ""}>${k + 1}</button>`).join("")}<button class="icon-btn" type="button" data-ag="page" data-v="${pg + 1}" aria-label="Próxima página"${pg < pages - 1 ? "" : " disabled"}>›</button><span class="hint">${pg * AG_PAGE + 1}–${Math.min(list.length, (pg + 1) * AG_PAGE)} de ${list.length}</span></nav>` : "";
+  return `<div id="ag-cards" class="ag-cards-wrap${state.agView === "scroll" ? " is-scroll" : ""}"${state.agView === "scroll" ? ' tabindex="0" aria-label="Reacts do Incentive (role para ver mais)"' : ""}><ul class="ag-cards">${shown.map((c) => {
     const p = agPoster(c), it = { cls: agTypeCls(c.type) }, n = agNum(c.progress), total = c.total || (p && p.total) || 0;
     const pc = agPct(c.progress), showTotal = pc === null && total > 1 && /ep|cap/i.test(c.progress || "ep");
     const pct = pc !== null ? pc : showTotal && n ? Math.min(100, Math.round((n / total) * 100)) : c.status === "done" ? 100 : 0;
@@ -49,16 +64,16 @@ function agCardsHtml(a, list) {
       ? `<img class="ag-img${src === (p && p.alt) ? " wide" : ""}" src="${esc(src)}"${src === p.url && p.alt && !bad.has(p.alt) ? ` data-alt="${esc(p.alt)}"` : ""} alt="" loading="lazy" referrerpolicy="no-referrer">`
       : "";
     const ph = `<span class="ag-ph" aria-hidden="true">${agIcon(it.cls)}<b>${esc(c.name)}</b></span>`;
-    const poster = `${ph}${img}<span class="ag-badge">${esc(c.type)}</span><span class="ag-st st-${c.status}">${esc(c.status === "watching" ? (it.cls === "game" ? "Jogando" : "Vendo") : label[c.status] || "")}</span>`;
+    const poster = `${ph}${img}<span class="ag-badge">${esc(c.type)}</span><span class="ag-st st-${esc(c.status)}">${esc(c.status === "watching" ? (it.cls === "game" ? "Jogando" : "Vendo") : label[c.status] || "")}</span>`;
     const head = p && p.link ? `<a class="ag-poster" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer" title="Abrir ficha de ${esc(c.name)}">${poster}</a>` : `<div class="ag-poster">${poster}</div>`;
-    const prog = c.status === "done" ? "Finalizado" : pc !== null ? `${pc}% <small>concluído</small>` : c.progress && c.progress !== "-" ? esc(c.progress) + (showTotal ? ` <small>de ${total}</small>` : "") : c.status === "todo" ? "Ainda não começou" : "—";
+    const prog = c.status === "done" ? "Finalizado" : c.status === "dropped" ? (c.progress && c.progress !== "-" ? `Parou em ${esc(c.progress)}` : "Dropado") : pc !== null ? `${pc}% <small>concluído</small>` : c.progress && c.progress !== "-" ? esc(c.progress) + (showTotal ? ` <small>de ${total}</small>` : "") : c.status === "todo" ? "Ainda não começou" : "—";
     return `<li class="ag-card k-${it.cls}" data-id="${esc(c.id)}">${head}
       <div class="ag-cbody"><b class="ag-ctitle">${esc(c.name)}</b>
         <div class="ag-cprog"><span>${prog}</span>${pct ? `<span class="ag-bar" role="img" aria-label="${pct}% visto"><i style="width:${pct}%"></i></span>` : ""}</div>
         ${agWhenHtml(c, it.cls)}
         ${state.canEdit ? `<div class="ag-cacts"><div class="ag-cact-row">${c.status === "watching" && pc !== null ? (pc < 100 ? `<button class="btn sm" type="button" data-ag="plus-pct" data-id="${esc(c.id)}" title="Avançar 5%">+5%</button>` : "") : c.status === "watching" && n ? `<button class="btn sm" type="button" data-ag="plus" data-id="${esc(c.id)}" title="Avançar um episódio">+1 ep.</button>` : ""}${c.status !== "done" ? `<button class="btn sm ghost ag-done-btn" type="button" data-ag="c-done" data-id="${esc(c.id)}" title="Marcar como finalizado"><span aria-hidden="true">✓</span> Finalizado</button>` : `<button class="btn sm ghost ag-done-btn" type="button" data-ag="c-reopen" data-id="${esc(c.id)}" title="Voltar para Vendo/jogando"><span aria-hidden="true">↺</span> Reabrir</button>`}</div><button class="btn sm ghost ag-edit-btn" type="button" data-ag="c-edit" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.name)}"><span aria-hidden="true">✎</span> Editar</button></div>` : ""}
       </div></li>`;
-  }).join("")}</ul>`;
+  }).join("")}</ul>${pager}</div>`;
 }
 function agContentsHtml(a) {
   const types = [...new Set(a.contents.map((c) => c.type))].sort(byName);
@@ -68,7 +83,9 @@ function agContentsHtml(a) {
   return `<div class="panel-head"><div><h2>Reacts do Incentive</h2><p class="hint">O que está sendo visto nas lives e onde parou</p></div><span class="spacer"></span><button class="btn sm ghost" type="button" data-ag="hist" aria-expanded="${!!state.agHist}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Histórico</button>${state.canEdit ? `<button class="btn sm" type="button" data-ag="c-new">+ Adicionar</button>` : ""}<span class="pill">${a.contents.length}</span></div>
     ${state.agHist ? agHistoryHtml(a) : ""}
     <div class="ag-filters"><div class="seg ag-seg" role="group" aria-label="Andamento">${[...AG_STATUS, ["all", "Todos"]].map(([v, l]) => `<button type="button" data-ag="filter" data-v="${v}" aria-pressed="${state.agFilter === v}">${l} <small>${count(v)}</small></button>`).join("")}</div>
-    <div class="chips ag-types">${["", ...types].map((t) => `<button class="u-chip${state.agType === t ? " on" : ""}" type="button" data-ag="type" data-v="${esc(t)}">${t ? esc(t) : "Todos os tipos"}</button>`).join("")}</div></div>
+    <div class="chips ag-types">${["", ...types].map((t) => `<button class="u-chip${state.agType === t ? " on" : ""}" type="button" data-ag="type" data-v="${esc(t)}">${t ? esc(t) : "Todos os tipos"}</button>`).join("")}</div>
+    <div class="ag-view-bar"><label class="ag-view-l">Ordenar <select data-ag-sort>${AG_SORTS.map(([v, l]) => `<option value="${v}"${state.agSort === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="ag-view-l">Exibir <select data-ag-view>${AG_VIEWS.map(([v, l]) => `<option value="${v}"${state.agView === v ? " selected" : ""}>${l}</option>`).join("")}</select></label></div></div>
     ${state.agCEdit ? agContentFormHtml(a) : ""}
     ${agCardsHtml(a, list)}`;
 }
@@ -121,6 +138,9 @@ function agTrackHistory(prev, next) {
     if (!c.started && c.status !== "todo" && (p ? p.status === "todo" : c.status === "watching")) c.started = today;
     if (c.status === "done") { if (!c.finished && (!p || p.status !== "done")) { c.finished = today; c.last = c.last || today; } }
     else delete c.finished;
+    // "Dropado": the day it was given up
+    if (c.status === "dropped") { if (!c.dropped && (!p || p.status !== "dropped")) c.dropped = today; }
+    else delete c.dropped;
     // episodes seen this month (series only; a first big number is an old progress being typed in, not watched now)
     const delta = n - pn;
     // this month's count typed by hand in the form: it wins over the automatic count
@@ -162,6 +182,7 @@ function agWhenHtml(c, cls) {
   const tip = [c.started && "Começou em " + fmtDate(c.started), c.finished && "terminou em " + fmtDate(c.finished)].filter(Boolean).join(", ");
   let txt = "";
   if (c.status === "done" && c.finished) txt = "Terminou em " + agShortDate(c.finished);
+  else if (c.status === "dropped") txt = c.dropped ? "Dropado em " + agShortDate(c.dropped) : c.last ? `${cls === "game" ? "Jogado" : "Visto"} por último ${agAgo(c.last)}` : "";
   else if ((c.status === "watching" || c.status === "paused") && c.last) txt = `${cls === "game" ? "Jogado" : "Visto"} por último ${agAgo(c.last)}`;
   else if (c.status === "watching" && c.started) txt = "Começou " + agAgo(c.started);
   return txt ? `<small class="ag-when"${tip ? ` title="${esc(tip)}"` : ""}>${esc(txt)}</small>` : "";
@@ -315,3 +336,15 @@ function agMakeHistImage(a) {
   return agShot("agh-shot", html, `Historico dos Reacts ${f}.png`, "#121418");
 }
 const agHistCaption = () => "📺 Histórico dos Reacts do Incentive nas lives do Tohr";
+
+document.addEventListener("change", (ev) => {
+  const t = ev.target; if (!t.matches) return;
+  if (t.matches("[data-ag-sort]")) { state.agSort = t.value; lsSet("mujin_ag_sort", t.value); state.agPage = 0; renderAgenda(); const n = $("[data-ag-sort]"); if (n) n.focus(); }
+  else if (t.matches("[data-ag-view]")) { state.agView = t.value; lsSet("mujin_ag_view", t.value); state.agPage = 0; renderAgenda(); const n = $("[data-ag-view]"); if (n) n.focus(); }
+});
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest && ev.target.closest('[data-ag="page"]'); if (!b || b.disabled) return;
+  state.agPage = Number(b.dataset.v); agRefreshCards();
+  const w = $("#ag-cards"); if (w) { const r = w.getBoundingClientRect(); if (r.top < 0) w.scrollIntoView({ block: "start", behavior: "smooth" }); }
+  const cur = $(".ag-pager .ag-pg.on"); if (cur) cur.focus();
+});

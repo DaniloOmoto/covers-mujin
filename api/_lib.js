@@ -211,7 +211,7 @@ export function cleanMarathon(m) {
 
 // Live calendar ("Agenda"): the week's schedule, official links and the list of contents being watched.
 // { week: [7 × { date, off, start, end, items[] }], links: [{ label, url }], contents: [{ id, type, name, status, progress, img?, total?, started?, finished?, last?, seen?, seenD? }] }
-const AG_STATUS = ["watching", "todo", "done", "paused"];
+const AG_STATUS = ["watching", "todo", "done", "paused", "dropped"];
 // episodes seen per day ("YYYY-MM-DD": n), for the week and month filters; the last 1000 days are kept
 function cleanSeenDays(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
@@ -249,6 +249,7 @@ export function cleanAgenda(a) {
     // history: when it started / ended, when the progress last moved, episodes seen per month ("YYYY-MM": n)
     ...(date(c && c.started) ? { started: date(c.started) } : {}),
     ...(date(c && c.finished) ? { finished: date(c.finished) } : {}),
+    ...(date(c && c.dropped) ? { dropped: date(c.dropped) } : {}), // the day it was given up ("Dropado")
     ...(date(c && c.last) ? { last: date(c.last) } : {}),
     ...(cleanSeen(c && c.seen) ? { seen: cleanSeen(c.seen) } : {}),
     ...(cleanSeenDays(c && c.seenD) ? { seenD: cleanSeenDays(c.seenD) } : {}),
