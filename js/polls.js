@@ -172,15 +172,16 @@ function folderStats(f, mine) {
 const PT_KIND = { card: ["Card", "trophy"], poll: ["Enquete", "poll"], form: ["Formulário", "form"] };
 function ptTile(t) {
   const [kindLabel] = PT_KIND[t.kind], ic = t.kind === "card" ? pollIco.trophy : t.kind === "form" ? formIco : '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>';
+  // every tile has the same rows in the same places (empty ones keep their room), so a row of tiles lines up
   return `<article class="panel pt pt-${t.kind}${t.closed ? " is-closed" : ""}${t.waiting ? " is-waiting" : ""}" id="${esc(t.domId || "")}">
     <button class="pt-main" type="button" ${t.open} aria-label="${esc(kindLabel + ": " + t.title + (t.status ? " · " + t.status[1] : ""))}">
       <span class="pt-top"><span class="pt-ic" aria-hidden="true">${ic}</span><span class="pt-kind">${kindLabel}</span>${t.status ? `<span class="poll-st ${t.status[0]}">${t.status[0] === "open" ? '<i class="poll-dot"></i>' : ""}${esc(t.status[1])}</span>` : ""}</span>
       <b class="pt-title">${esc(t.title)}</b>
-      ${t.desc ? `<span class="pt-desc">${esc(t.desc)}</span>` : ""}
-      ${t.lead ? `<span class="pt-lead">${t.lead}</span>` : ""}
-      ${t.prog != null ? `<span class="pf-prog pt-prog" aria-hidden="true"><i style="--w:${t.prog}%"></i></span>` : ""}
-      <span class="pt-foot"><span class="pt-meta">${t.meta.filter(Boolean).map(esc).join(" · ")}</span><span class="pt-cta">${esc(t.cta)} ${pollIco.arrow}</span></span>
-    </button>${t.extra ? `<div class="pt-extra">${t.extra}</div>` : ""}
+      <span class="pt-desc${t.desc ? "" : " is-empty"}">${t.desc ? esc(t.desc) : "&nbsp;"}</span>
+      <span class="pt-lead${t.lead ? "" : " is-empty"}">${t.lead || "&nbsp;"}</span>
+      <span class="pf-prog pt-prog${t.prog == null ? " is-none" : ""}" aria-hidden="true"><i style="--w:${t.prog || 0}%"></i></span>
+    </button>
+    <div class="pt-foot"><span class="pt-meta">${t.meta.filter(Boolean).map(esc).join(" · ")}</span>${t.extra || ""}<button class="pt-cta" type="button" ${t.open} tabindex="-1" aria-hidden="true">${esc(t.cta)} ${pollIco.arrow}</button></div>
   </article>`;
 }
 function pollTileHtml(p, mine) {
@@ -201,7 +202,7 @@ function folderCardHtml(f, mine) {
     meta: [plural(s.polls.length, "categoria", "categorias"), s.open && s.open < s.polls.length ? `${s.open} abertas` : "", s.hidden ? "" : plural(s.votes, "voto", "votos")],
     cta: s.open || !s.polls.length || s.hidden ? "Abrir" : "Ver resultado" });
 }
-const pollTileInCard = (p, mine) => pollTileHtml(p, mine).replace(`data-poll="one" data-id="${esc(p.id)}"`, `data-poll="dir" data-v="${esc(p.folder)}"`);
+const pollTileInCard = (p, mine) => pollTileHtml(p, mine).split(`data-poll="one" data-id="${esc(p.id)}"`).join(`data-poll="dir" data-v="${esc(p.folder)}"`);
 function folderViewHtml(f, mine) {
   const P = state.polls, s = folderStats(f, mine), pct = s.open ? Math.round((s.voted / s.open) * 100) : 0;
   const head = P.fEditing === f.id ? `<div class="panel poll-fhead is-editing">${folderFormHtml(f)}</div>`

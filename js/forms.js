@@ -41,7 +41,8 @@ function formTileHtml(f, mine) {
     status: !f.open ? ["closed", "Encerrado"] : mine[f.id] ? ["done", "Você respondeu"] : ["open", f.closesAt ? pollLeft(f).replace(/^encerra em /, "mais ") : "Aberto"],
     meta: [plural(f.questions.length, "pergunta", "perguntas"), plural(f.count || 0, "resposta", "respostas")],
     cta: f.open && !mine[f.id] ? "Responder" : "Abrir",
-    extra: state.canEdit || f.results === "public" ? `<button class="btn sm ghost" type="button" data-form="dash" data-id="${esc(f.id)}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Ver respostas</button>` : "" });
+    lead: f.open && mine[f.id] ? "Sua resposta foi enviada" : "",
+    extra: state.canEdit || f.results === "public" ? `<button class="pt-sub" type="button" data-form="dash" data-id="${esc(f.id)}" title="Ver as respostas" aria-label="Ver as respostas de ${esc(f.title)}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg> Respostas</button>` : "" });
 }
 
 // ---------- the builder (with the password)
