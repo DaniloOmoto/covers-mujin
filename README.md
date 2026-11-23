@@ -390,7 +390,9 @@ Na aba **Planilha** (com a senha), o quadro **Modificações** lista tudo o que 
 
 Cada pessoa pode escrever **Seu nome** no quadro: ele fica salvo naquele navegador e aparece como "por Fulano" nas modificações que ela fizer. Dá para filtrar por área e buscar. Ficam as **1.000 modificações mais recentes** (lista `mujin:log` no Redis). Só quem tem a senha vê. Código: `api/_log.js` (o que mudou, com testes em `tests/log.test.mjs`), `api/log.js` e `js/changelog.js`.
 
-## Enquetes
+## Enquetes e pesquisas
+
+A aba se chama **Enquetes e pesquisas**. Quando há enquetes ou formulários abertos, a aba mostra um selo: o número (vermelho) de votações que este navegador ainda não respondeu, ou um ponto verde quando tudo o que está aberto já foi respondido. O site confere ao abrir e a cada 10 minutos, então o selo aparece em qualquer aba.
 
 Aba **Enquetes**, em "Live do Tohr" (endereço `#enquetes`).
 

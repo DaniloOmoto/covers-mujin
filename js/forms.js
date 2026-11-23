@@ -194,7 +194,7 @@ async function formSubmit(el) {
       if (j.question) { const q = el.querySelector(`[data-q="${j.question}"]`); if (q) q.querySelector("[data-q-err]").textContent = j.error; }
       toast(j.error || "Não foi possível enviar agora."); btn.disabled = false; btn.textContent = P.formAgain === id ? "Salvar resposta" : "Enviar"; return;
     }
-    formSetMine(id, j.answers); P.formAgain = null; toast(j.edited ? "Resposta atualizada." : "Resposta enviada. Obrigado!");
+    formSetMine(id, j.answers); P.formAgain = null; if (typeof pollBadge === "function") pollBadge(); toast(j.edited ? "Resposta atualizada." : "Resposta enviada. Obrigado!");
     if (!j.edited) { const m = (P.forms || []).find((x) => x.id === id); if (m) m.count = (m.count || 0) + 1; if (f) f.count = (f.count || 0) + 1; }
     if (state.canEdit || f.results === "public") formLoad(id);
   } catch (e) { toast("Não foi possível enviar agora."); btn.disabled = false; return; }

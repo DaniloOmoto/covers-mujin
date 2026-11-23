@@ -25,8 +25,30 @@ async function loadPolls() {
     const j = await api("/api/polls");
     P.list = j.polls || []; P.folders = j.folders || []; P.forms = j.forms || [];
   } catch (e) { P.error = "Não foi possível carregar as enquetes agora."; }
-  P.loading = false; renderPolls();
+  P.loading = false; renderPolls(); pollBadge();
 }
+// the tab's badge: how many open polls and forms this browser hasn't answered yet (a dot when everything open was
+// answered). Looked up when the site opens and every 10 minutes, so it shows from any tab.
+function pollBadge() {
+  const el = $("#t-poll-badge"), P = state.polls; if (!el || !P) return;
+  const voted = myVotes(), done = typeof formMine === "function" ? formMine() : {};
+  const openP = (P.list || []).filter((p) => p.open), openF = (P.forms || []).filter((f) => f.open);
+  const waiting = openP.filter((p) => !voted[p.id]).length + openF.filter((f) => !done[f.id]).length, open = openP.length + openF.length;
+  el.hidden = !open; el.classList.toggle("is-dot", !waiting);
+  el.textContent = waiting ? String(waiting) : "";
+  el.title = waiting ? `${plural(waiting, "votação esperando", "votações esperando")} a sua resposta` : open ? `${plural(open, "votação aberta", "votações abertas")} (você já respondeu)` : "";
+  el.setAttribute("aria-label", el.title);
+}
+async function pollPeek() {
+  if (document.hidden && state.polls && state.polls.peeked) return;
+  try {
+    const r = await fetch("/api/polls"); if (!r.ok) return;
+    const j = await r.json(), P = pollState();
+    if (!P.loading) { P.list = j.polls || []; P.folders = j.folders || []; P.forms = j.forms || []; }
+    P.peeked = true; pollBadge();
+  } catch (e) {}
+}
+setTimeout(pollPeek, 1500); setInterval(pollPeek, 10 * 60000);
 const pollPut = (p) => { const L = state.polls.list, i = L.findIndex((x) => x.id === p.id); if (i >= 0) L[i] = p; else L.unshift(p); };
 const folderPut = (f) => { const L = state.polls.folders, i = L.findIndex((x) => x.id === f.id); if (i >= 0) L[i] = f; else L.unshift(f); };
 const pollWhen = (iso) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -276,7 +298,7 @@ function renderPolls() {
   if (P.focus && !P.loading) { const fp = P.list.find((p) => p.id === P.focus); if (fp && fp.folder && P.folders.some((f) => f.id === fp.folder)) { P.dir = fp.folder; P.step = P.step || {}; P.step[fp.folder] = fp.id; P.fmode = "step"; try { history.replaceState(null, "", "#enquetes/" + encodeURIComponent(fp.folder)); } catch (e) {} } }
   const dir = P.dir && P.folders.find((f) => f.id === P.dir);
   if (P.dir && !dir && !P.loading) P.dir = null;
-  if (!$("#v-enquetes").hidden) document.title = (dir ? dir.name + " · " : "") + "Enquetes · Central do Tohr";
+  if (!$("#v-enquetes").hidden) document.title = (dir ? dir.name + " · " : "") + "Enquetes e pesquisas · Central do Tohr";
   if (!P.list.length && !P.folders.length && P.loading) {
     el.innerHTML = `<div class="poll-grid">${'<article class="panel poll-card poll-skel"><i></i><i></i><i></i><i></i></article>'.repeat(2)}</div>`; return;
   }
@@ -333,7 +355,7 @@ async function pollVote(id, opt, btn) {
   if (j && j.poll) pollPut(j.poll);
   delete state.polls.pick[id];
   if (r.ok) {
-    setMyVote(id, opt);
+    setMyVote(id, opt); pollBadge();
     const p = state.polls.list.find((x) => x.id === id), mine = myVotes();
     const next = p && p.folder && state.polls.list.filter((x) => x.folder === p.folder && x.open && !mine[x.id]).length;
     toast(p && p.hiddenResults ? (next ? `Voto registrado! ${next === 1 ? "Falta 1 categoria" : `Faltam ${next} categorias`} neste card.` : "Voto registrado!") : next ? `Voto registrado! ${next === 1 ? "Falta 1 categoria" : `Faltam ${next} categorias`} neste card.` : "Voto registrado! Veja como está a votação.");
