@@ -33,8 +33,15 @@
 <link rel="stylesheet" href="/css/agenda.css">
 </head>
 <body>
+<header class="mtop">
+  <button class="mtop-menu" id="nav-open" type="button" aria-controls="side" aria-expanded="false" aria-label="Abrir o menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="tab-badge" id="mtop-badge" hidden></span></button>
+  <a class="mtop-brand" href="#agenda" aria-label="Central do Tohr: ir para a Home"><img src="/assets/img/tohr.jpg" alt="" width="30" height="30"><span><b>Central do Tohr</b><small id="mtop-sec">Home e Agenda</small></span></a>
+  <a class="mtop-live" href="https://www.twitch.tv/tohr" target="_blank" rel="noopener noreferrer" aria-label="Assistir a live na Twitch (abre em outra aba)"><img src="/assets/img/twitch.png" alt="" width="24" height="24">Live<i class="live-dot" data-live="" aria-hidden="true"></i></a>
+</header>
 <div class="app">
-  <aside class="side">
+  <div class="side-back" data-nav-close></div>
+  <aside class="side" id="side" aria-label="Menu">
+    <button class="side-close" type="button" data-nav-close aria-label="Fechar o menu">×</button>
     <div class="brand"><img class="logo logo-img logo-tohr" src="/assets/img/tohr.jpg" alt="" width="32" height="32"><div><b>Central do Tohr</b><small>Agenda e links principais</small></div></div>
     <nav class="nav" role="tablist" aria-label="Seções">
       <p class="nav-label">Live do Tohr</p>

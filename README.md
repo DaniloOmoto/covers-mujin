@@ -390,6 +390,10 @@ Na aba **Planilha** (com a senha), o quadro **Modificações** lista tudo o que 
 
 Cada pessoa pode escrever **Seu nome** no quadro: ele fica salvo naquele navegador e aparece como "por Fulano" nas modificações que ela fizer. Dá para filtrar por área e buscar. Ficam as **1.000 modificações mais recentes** (lista `mujin:log` no Redis). Só quem tem a senha vê. Código: `api/_log.js` (o que mudou, com testes em `tests/log.test.mjs`), `api/log.js` e `js/changelog.js`.
 
+## Celular: menu ☰
+
+No celular (telas até 860 px) o topo é uma barra fixa com o botão **☰**, a foto e o nome do site com a seção aberta embaixo ("Home e Agenda", "Ranking"…) e o atalho **Live** para a Twitch, com a bolinha vermelha quando o canal está ao vivo. O ☰ abre o menu lateral por cima da página, com as mesmas seções, os links do Cinefy e da Twitch, o tema e o botão de entrar. Fecha ao escolher uma seção, no ×, tocando fora ou com Esc. O selo das Enquetes e pesquisas também aparece no ☰.
+
 ## Enquetes e pesquisas
 
 A aba se chama **Enquetes e pesquisas**. Quando há enquetes ou formulários abertos, a aba mostra um selo: o número (vermelho) de votações que este navegador ainda não respondeu, ou um ponto verde quando tudo o que está aberto já foi respondido. O site confere ao abrir e a cada 10 minutos, então o selo aparece em qualquer aba.

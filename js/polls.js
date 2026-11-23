@@ -38,6 +38,8 @@ function pollBadge() {
   el.textContent = waiting ? String(waiting) : "";
   el.title = waiting ? `${plural(waiting, "votação esperando", "votações esperando")} a sua resposta` : open ? `${plural(open, "votação aberta", "votações abertas")} (você já respondeu)` : "";
   el.setAttribute("aria-label", el.title);
+  const m = $("#mtop-badge"); // the same on the phone's ☰ button
+  if (m) { m.hidden = el.hidden; m.className = el.className; m.textContent = el.textContent; m.title = el.title; }
 }
 async function pollPeek() {
   if (document.hidden && state.polls && state.polls.peeked) return;
