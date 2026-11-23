@@ -133,6 +133,7 @@ function renderAgenda() {
   const body = $("#ag-body"); if (!body) return;
   if (!state.agLoaded) { body.innerHTML = loadingHtml(); return; }
   if (state.agEdit) { body.innerHTML = agEditHtml(); return; }
+  if (state.agContent) { body.innerHTML = agContentPageHtml(); return; } // one content's page (agenda-content.js)
   if (state.agArch) { body.innerHTML = agArchHtml(); return; }
   const a = agData(), now = agNow(), st = agStatus(a.week);
   const first = a.week[0].date, last = a.week[6].date;

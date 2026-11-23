@@ -183,3 +183,21 @@ test("Reacts: status Dropado e a data", async () => {
   assert.equal(a.contents[0].status, "dropped"); assert.equal(a.contents[0].dropped, "2026-11-20");
   assert.equal(a.contents[1].status, "todo");
 });
+
+test("Visitas: contar sem guardar quem e ler com a senha", async () => {
+  process.env.APP_PASSWORD = "pw";
+  const { default: handler } = await import("../api/settings.js");
+  const call = (method, url, body, headers = {}) => new Promise((ok) => {
+    const res = { statusCode: 200, setHeader() {}, end(b) { ok([this.statusCode, b ? JSON.parse(b) : null]); } };
+    handler({ method, url, query: Object.fromEntries(new URL(url, "http://x").searchParams), headers, body: body ? JSON.stringify(body) : undefined }, res);
+  });
+  await call("POST", "/api/settings?hit=1", { v: "agenda", first: true });
+  await call("POST", "/api/settings?hit=1", { v: "ranking" });
+  await call("POST", "/api/settings?hit=1", { v: "agenda" });
+  await call("POST", "/api/settings?hit=1", { v: "<script>" }); // not a section: ignored
+  assert.equal((await call("GET", "/api/settings?stats=1"))[0], 401);
+  const [, j] = await call("GET", "/api/settings?stats=1&days=7", null, { "x-app-password": "pw" });
+  assert.equal(j.days.length, 7);
+  const t = j.days[6];
+  assert.equal(t.views, 3); assert.equal(t.visitors, 1); assert.deepEqual(t.v, { agenda: 2, ranking: 1 });
+});

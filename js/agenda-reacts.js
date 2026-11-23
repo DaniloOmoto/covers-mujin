@@ -20,7 +20,7 @@ function agPump() {
       .then((r) => (r.ok ? r.json() : r.status === 503 ? Promise.reject(new Error("rate")) : { url: null }))
       .then((j) => { state.agPosters[k] = j && j.url ? j : null; })
       .catch(() => { delete state.agPosters[k]; }) // try again next time the tab is opened
-      .finally(() => { agPosterBusy--; agPump(); clearTimeout(agPosterT); agPosterT = setTimeout(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdit) agRefreshCards(); }, 150); });
+      .finally(() => { agPosterBusy--; agPump(); clearTimeout(agPosterT); agPosterT = setTimeout(() => { const v = $("#v-agenda"); if (v && !v.hidden && !state.agEdit) { if (state.agContent) renderAgenda(); else agRefreshCards(); } }, 150); });
   }
 }
 // swap only the card grid, so a form being filled in is not lost
@@ -65,10 +65,10 @@ function agCardsHtml(a, list) {
       : "";
     const ph = `<span class="ag-ph" aria-hidden="true">${agIcon(it.cls)}<b>${esc(c.name)}</b></span>`;
     const poster = `${ph}${img}<span class="ag-badge">${esc(c.type)}</span><span class="ag-st st-${esc(c.status)}">${esc(c.status === "watching" ? (it.cls === "game" ? "Jogando" : "Vendo") : label[c.status] || "")}</span>`;
-    const head = p && p.link ? `<a class="ag-poster" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer" title="Abrir ficha de ${esc(c.name)}">${poster}</a>` : `<div class="ag-poster">${poster}</div>`;
+    const head = `<a class="ag-poster" href="#conteudo/${encodeURIComponent(c.id)}" title="Abrir a página de ${esc(c.name)}">${poster}</a>`;
     const prog = c.status === "done" ? "Finalizado" : c.status === "dropped" ? (c.progress && c.progress !== "-" ? `Parou em ${esc(c.progress)}` : "Dropado") : pc !== null ? `${pc}% <small>concluído</small>` : c.progress && c.progress !== "-" ? esc(c.progress) + (showTotal ? ` <small>de ${total}</small>` : "") : c.status === "todo" ? "Ainda não começou" : "—";
     return `<li class="ag-card k-${it.cls}" data-id="${esc(c.id)}">${head}
-      <div class="ag-cbody"><b class="ag-ctitle">${esc(c.name)}</b>
+      <div class="ag-cbody"><a class="ag-ctitle" href="#conteudo/${encodeURIComponent(c.id)}">${esc(c.name)}</a>
         <div class="ag-cprog"><span>${prog}</span>${pct ? `<span class="ag-bar" role="img" aria-label="${pct}% visto"><i style="width:${pct}%"></i></span>` : ""}</div>
         ${agWhenHtml(c, it.cls)}
         ${state.canEdit ? `<div class="ag-cacts"><div class="ag-cact-row">${c.status === "watching" && pc !== null ? (pc < 100 ? `<button class="btn sm" type="button" data-ag="plus-pct" data-id="${esc(c.id)}" title="Avançar 5%">+5%</button>` : "") : c.status === "watching" && n ? `<button class="btn sm" type="button" data-ag="plus" data-id="${esc(c.id)}" title="Avançar um episódio">+1 ep.</button>` : ""}${c.status !== "done" ? `<button class="btn sm ghost ag-done-btn" type="button" data-ag="c-done" data-id="${esc(c.id)}" title="Marcar como finalizado"><span aria-hidden="true">✓</span> Finalizado</button>` : `<button class="btn sm ghost ag-done-btn" type="button" data-ag="c-reopen" data-id="${esc(c.id)}" title="Voltar para Vendo/jogando"><span aria-hidden="true">↺</span> Reabrir</button>`}</div><button class="btn sm ghost ag-edit-btn" type="button" data-ag="c-edit" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.name)}"><span aria-hidden="true">✎</span> Editar</button></div>` : ""}
@@ -251,9 +251,10 @@ function agHistoryHtml(a, shot) {
   const chart = total
     ? `<div class="agh-chart${f.pick ? " picked" : ""}" style="grid-template-columns:repeat(${cols.length}, minmax(0, 1fr))" role="img" aria-label="Episódios vistos por mês: ${esc(cols.filter((c) => c.n).map((c, i) => `${mLabel(c.m, i)} ${c.n}`).join(", "))}">${cols.map((c, i) => {
         const tip = `<b>${colName(c.m)}: ${plural(c.n, "episódio", "episódios")}</b>${c.parts.slice(0, 6).map((x) => `<span>${esc(x.name)} <i>${x.n}</i></span>`).join("")}${c.parts.length > 6 ? `<span>+ ${c.parts.length - 6}</span>` : ""}${shot ? "" : `<span class="agh-tip-hint">Clique para ver só ${range.days ? "este dia" : "este mês"}</span>`}`;
-        const label = c.n && (c === peak || c.m === cur || c.m === f.pick) ? `<em>${c.n}</em>` : "";
+        // the count over the bar: on every bar when they fit (and always in the image), else on the peak, today and the pick
+        const label = c.n && (shot || cols.length <= 31 || c === peak || c.m === cur || c.m === f.pick) ? `<em>${c.n}</em>` : "";
         const tag = c.n && !shot ? "button" : "div";
-        return `<${tag} class="agh-col${c.m === f.pick ? " on" : ""}${c.m > cur ? " future" : ""}${c.m === cur ? " now" : ""}"${tag === "button" ? ` type="button" data-agh="pick" data-v="${c.m}" aria-pressed="${c.m === f.pick}"` : ""}>${label}<span class="agh-bar${c.n ? "" : " zero"}" style="height:${c.n ? Math.max(3, Math.round((c.n / max) * 100)) : 0}%"></span><small>${!range.days && cols.length > 18 && i % 2 ? "" : mLabel(c.m, i)}</small>${c.n ? `<div class="agh-tip" role="tooltip">${tip}</div>` : ""}</${tag}>`;
+        return `<${tag} class="agh-col${c.m === f.pick ? " on" : ""}${c.m > cur ? " future" : ""}${c.m === cur ? " now" : ""}"${tag === "button" ? ` type="button" data-agh="pick" data-v="${c.m}" aria-pressed="${c.m === f.pick}"` : ""}>${label}<span class="agh-bar${c.n ? "" : " zero"}" style="height:${c.n ? `max(3px, calc((100% - 34px) * ${(c.n / max).toFixed(3)}))` : 0}"></span><small${range.days && c.n && f.period !== "week" ? ' class="has-n"' : ""}>${range.days && f.period !== "week" && (shot || c.n) ? (c.n || i === 0 || i === cols.length - 1 ? String(Number(c.m.slice(8))) : "") : !range.days && cols.length > 18 && i % 2 ? "" : mLabel(c.m, i)}</small>${c.n ? `<div class="agh-tip" role="tooltip">${tip}</div>` : ""}</${tag}>`;
       }).join("")}</div>`
     : `<p class="hint">${!a.contents.some((c) => agSeenTotal(c)) ? "Ainda não há episódios contados. A partir de agora, cada avanço (+1 ep. ou o episódio editado) entra no mês em que foi visto."
         : range.days && !a.contents.some((c) => c.seenD) ? "A contagem por dia começou agora: episódios de antes só aparecem nos filtros de 12 meses, ano e tudo."

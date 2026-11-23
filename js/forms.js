@@ -27,7 +27,7 @@ function formGo(id, tab) {
 }
 async function formLoad(id) {
   const P = pollState(); P.formData = P.formData || {};
-  try { P.formData[id] = await api("/api/polls?form=" + encodeURIComponent(id)); }
+  try { P.formData[id] = await api("/api/polls?form=" + encodeURIComponent(id)); if (typeof fdOvMigrate === "function") fdOvMigrate(id); }
   catch (e) { P.formData[id] = { error: e.status === 404 ? "Esse formulário não existe mais." : "Não foi possível abrir o formulário agora." }; }
   if (P.form === id) renderPolls();
 }

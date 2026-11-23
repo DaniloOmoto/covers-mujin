@@ -10,9 +10,10 @@
 // PUT    /api/polls?form=f-1  { form }            -> creates or edits a form                                        (password)
 // DELETE /api/polls?form=f-1                     -> deletes the form and its answers; &resp=<rid> deletes one answer (password)
 import { createHash } from "node:crypto";
-import { redis, send, checkAuth, isEditor, readBody, requireDb } from "./_lib.js";
+import { redis, send, checkAuth, isEditor, readBody, requireDb, statInc } from "./_lib.js";
 import { captureError } from "./_sentry.js";
 import { logChange, fieldOp } from "./_log.js";
+import { FORMVIEW_KEY, cleanView } from "./_forms.js";
 import { FORM_KEY, respKey, FORM_IP_LIMIT, MAX_RESPONSES, cleanForm, cleanAnswers, formOpen, summarize, formMeta } from "./_forms.js";
 import { POLL_KEY, FOLDER_KEY, voteKey, IP_LIMIT, cleanPoll, cleanFolder, withVotes, forPublic } from "./_polls.js";
 
@@ -37,7 +38,7 @@ async function formRoute(req, res, db, formId, qs) {
   if (req.method === "GET") {
     if (!prev) return send(res, 404, { error: "Esse formulário não existe mais." });
     const all = (await db.hgetall(respKey(formId))) || {}, f = formMeta(prev, Object.keys(all).length);
-    if (isEditor(req)) return send(res, 200, { form: f, responses: respList(all) }, { "Cache-Control": "no-store" });
+    if (isEditor(req)) return send(res, 200, { form: f, responses: respList(all), view: cleanView(parse(await db.hget(FORMVIEW_KEY, formId))) }, { "Cache-Control": "no-store" });
     if (prev.results === "public") return send(res, 200, { form: f, summary: summarize(prev, respList(all)) }, { "Cache-Control": "no-store" });
     return send(res, 200, { form: f }, { "Cache-Control": "no-store" });
   }
@@ -62,10 +63,17 @@ async function formRoute(req, res, db, formId, qs) {
     }
     const now = new Date().toISOString();
     await db.hset(respKey(formId), { [voter]: JSON.stringify({ at: had ? had.at : now, ...(had ? { edited: now } : {}), a: c.a }) });
+    if (!had) await statInc(db, { answers: 1 });
     return send(res, 200, { ok: true, edited: !!had, answers: c.a });
   }
   if (!checkAuth(req, res)) return;
   if (!requireDb(res)) return;
+  if (req.method === "PUT" && (qs.get("view") || (req.query && req.query.view))) { // the dashboard's adjustments (password)
+    if (!prev) return send(res, 404, { error: "Esse formulário não existe mais." });
+    const body = (await readBody(req)) || {}, view = cleanView(body.view);
+    if (Object.keys(view.q).length) await db.hset(FORMVIEW_KEY, { [formId]: JSON.stringify(view) }); else await db.hdel(FORMVIEW_KEY, formId);
+    return send(res, 200, { view });
+  }
   if (req.method === "PUT") {
     const body = (await readBody(req)) || {};
     const f = cleanForm({ ...(body.form || {}), id: formId }, prev);
@@ -92,8 +100,9 @@ async function formRoute(req, res, db, formId, qs) {
       const left = (await db.hgetall(respKey(formId))) || {};
       return send(res, 200, { form: prev ? formMeta(prev, Object.keys(left).length) : null, responses: respList(left) });
     }
-    await db.hdel(FORM_KEY, formId); await db.del(respKey(formId));
-    if (prev) await logChange(req, { area: "enquetes", action: "formulário excluído", title: prev.title, details: [plural(Object.keys(all).length)], undo: [fieldOp(FORM_KEY, formId, prev, null), { key: respKey(formId), hash: true, before: all, after: {} }] });
+    const viewRaw = await db.hget(FORMVIEW_KEY, formId);
+    await db.hdel(FORM_KEY, formId); await db.del(respKey(formId)); await db.hdel(FORMVIEW_KEY, formId);
+    if (prev) await logChange(req, { area: "enquetes", action: "formulário excluído", title: prev.title, details: [plural(Object.keys(all).length)], undo: [fieldOp(FORM_KEY, formId, prev, null), { key: respKey(formId), hash: true, before: all, after: {} }, ...(viewRaw ? [fieldOp(FORMVIEW_KEY, formId, viewRaw, null)] : [])] });
     return send(res, 200, { ok: true });
   }
   return send(res, 405, { error: "Método não permitido." });
@@ -137,6 +146,7 @@ export default async function handler(req, res) {
       if (n === 1) await db.expire(nk, days * 86400);
       if (n > IP_LIMIT) return send(res, 429, { error: "Muitos votos vindos da mesma rede nesta enquete.", poll: await pub(db, req, p) });
       await db.hincrby(voteKey(id), body.vote, 1);
+      await statInc(db, { votes: 1 });
       return send(res, 200, { poll: await pub(db, req, await load(db, id)), vote: body.vote });
     }
     if (!checkAuth(req, res)) return;

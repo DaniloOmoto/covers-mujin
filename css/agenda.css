@@ -1151,3 +1151,49 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .pt-foot .pt-sub, .pt-foot .pt-meta + .pt-cta { margin-left: auto; }
 /* one column (phones): no row to line up with, so the empty rows go away */
 @media (max-width: 640px) { .pt-desc { min-height: 0; } .pt-desc.is-empty, .pt-lead.is-empty, .pt-prog.is-none { display: none; } .pt-foot { margin-top: 4px; } }
+/* the history chart: bars apart from each other, a baseline, and the days that have episodes named under their bar */
+.agh-chart { border-bottom: 1px solid var(--line-strong); padding-bottom: 0; }
+.agh-bar { width: min(26px, 72%); }
+.agh-col small.has-n { color: var(--ink); font-weight: 600; }
+.agh-shot .agh-chart { gap: 4px; }
+.agh-shot .agh-col em { font-size: 12px; font-weight: 700; }
+.agh-shot .agh-col small { font-size: 11px; }
+
+/* ---------- the page of one content (#conteudo/<id>) */
+a.ag-ctitle { color: inherit; text-decoration: none; }
+a.ag-ctitle:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.agc { margin: 6px 0 14px; }
+.agc-hero { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 22px; align-items: start; }
+.agc-poster { position: relative; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden; background: var(--track); }
+.agc-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.agc-poster .ag-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; text-align: center; }
+.agc-kind { display: flex; gap: 6px; align-items: center; margin: 0 0 6px; }
+.agc-kind .ag-badge, .agc-kind .ag-st { position: static; }
+.agc-main h2 { margin: 0 0 6px; font-size: 26px; line-height: 1.2; }
+.agc-prog { margin: 0 0 8px; font-size: 15px; font-family: var(--f-mono); }
+.agc-bar { display: block; max-width: 420px; margin-bottom: 14px; }
+.agc-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.agc-facts div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.agc-facts dt { font-size: 12px; color: var(--muted); }
+.agc-facts dd { margin: 2px 0 0; font-weight: 700; }
+.agc-facts small { font-weight: 400; color: var(--muted); }
+.agc-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.agc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.agc-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; max-height: 420px; overflow-y: auto; }
+.agc-list li { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--line); }
+.agc-d { display: flex; flex-direction: column; }
+.agc-d small { color: var(--muted); font-size: 12px; }
+.agc-bars { display: flex; flex-direction: column; gap: 8px; }
+.agc-mrow { display: grid; grid-template-columns: 58px 1fr 34px; align-items: center; gap: 10px; font-size: 13px; }
+.agc-mrow .fd-track { height: 8px; }
+.agc-mrow b { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .agc-hero { grid-template-columns: 110px minmax(0, 1fr); gap: 14px; } .agc-main h2 { font-size: 20px; } .agc-grid { grid-template-columns: 1fr; } }
+
+/* ---------- Visitas (Planilha) */
+.stats-panel .panel-head { flex-wrap: wrap; gap: 8px; }
+.st-tiles { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.st-tiles .st-sub { color: var(--muted); font-size: 11.5px; }
+.st-h { margin: 14px 0 8px; font-size: 14px; }
+.st-h small { font-weight: 400; color: var(--muted); }
+.st-cols { height: 140px; }
+.st-secs { max-width: 680px; }
