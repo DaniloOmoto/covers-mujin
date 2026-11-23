@@ -1063,7 +1063,7 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .yt-promo, .ag-links { margin-bottom: 18px; }
 /* the page header of Home e Agenda: the same size as "Agenda da live", with a house; "Organizar página" above the subtitle */
 .ag-home-head { align-items: center; }
-.ag-home-head .ag-home-title { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.ag-home-head .ag-home-title, .section-head .sec-title { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
 .ag-home-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .ag-home-side #ag-arr-slot:empty { display: none; }
 /* Reacts do Incentive: "Dropado", the sort and display choice, pages and the scrolling box */
@@ -1118,3 +1118,8 @@ button.agh-col { appearance: none; border: 0; background: none; padding: 0; font
 .ag-items li { font-size: 14px; line-height: 1.4; }
 .ag-items small { font-size: 11px; }
 .ag-none { font-size: 13.5px; }
+/* the form builder uses the whole width of the page (the poll and card forms stay narrow) */
+.poll-new-card.fb-card { max-width: none; }
+.fb .check { flex-wrap: wrap; row-gap: 2px; }
+.fb .check small { flex-basis: 100%; padding-left: 26px; }
+@media (min-width: 1100px) { .fb .fb-q-top { grid-template-columns: 1fr 260px; } }

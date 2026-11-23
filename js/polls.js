@@ -34,9 +34,10 @@ function pollBadge() {
   const voted = myVotes(), done = typeof formMine === "function" ? formMine() : {};
   const openP = (P.list || []).filter((p) => p.open), openF = (P.forms || []).filter((f) => f.open);
   const waiting = openP.filter((p) => !voted[p.id]).length + openF.filter((f) => !done[f.id]).length, open = openP.length + openF.length;
-  el.hidden = !open; el.classList.toggle("is-dot", !waiting);
+  // a red number with what this browser hasn't answered yet; nothing when everything open was answered
+  el.hidden = !waiting; el.classList.remove("is-dot");
   el.textContent = waiting ? String(waiting) : "";
-  el.title = waiting ? `${plural(waiting, "votação esperando", "votações esperando")} a sua resposta` : open ? `${plural(open, "votação aberta", "votações abertas")} (você já respondeu)` : "";
+  el.title = waiting ? `${plural(waiting, "enquete ou formulário sem resposta", "enquetes e formulários sem resposta")}` : "";
   el.setAttribute("aria-label", el.title);
   const m = $("#mtop-badge"); // the same on the phone's ☰ button
   if (m) { m.hidden = el.hidden; m.className = el.className; m.textContent = el.textContent; m.title = el.title; }
@@ -341,7 +342,7 @@ function renderPolls() {
     ${state.canEdit ? `<button class="btn sm" type="button" data-poll="fnew">${pollIco.folder} Novo card</button><button class="btn sm" type="button" data-form="new">${formIco} Novo formulário</button><button class="btn sm primary" type="button" data-poll="new">+ Nova enquete</button>` : ""}</div>`;
   const forms = `${state.canEdit && P.fEditing === "new" ? `<article class="panel poll-card is-editing poll-new-card"><h2 class="poll-form-title">Novo card</h2><p class="hint">Um card reúne várias enquetes, por exemplo uma premiação com uma enquete para cada categoria.</p>${folderFormHtml(null)}</article>` : ""}
     ${state.canEdit && P.editing === "new" ? `<article class="panel poll-card is-editing poll-new-card"><h2 class="poll-form-title">Nova enquete</h2>${pollFormHtml(null)}</article>` : ""}
-    ${state.canEdit && P.formEdit === "new" ? `<article class="panel poll-card is-editing poll-new-card"><h2 class="poll-form-title">Novo formulário</h2>${formBuilderHtml()}</article>` : ""}`;
+    ${state.canEdit && P.formEdit === "new" ? `<article class="panel poll-card is-editing poll-new-card fb-card"><h2 class="poll-form-title">Novo formulário</h2>${formBuilderHtml()}</article>` : ""}`;
   const formsF = P.forms || [], fMine = typeof formMine === "function" ? formMine() : {};
   if (q) { // search everything, folders included
     const hits = P.list.filter((p) => normText([p.question, ...p.options.map((o) => o.text), (P.folders.find((f) => f.id === p.folder) || {}).name || ""].join(" ")).includes(q));
