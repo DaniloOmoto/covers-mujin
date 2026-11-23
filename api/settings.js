@@ -8,9 +8,10 @@
 // GET /api/settings?archive=1          -> { weeks: [week, ...] } every week the agenda has shown, newest first (public)
 // PUT /api/settings  { archive: { fromBackups: true } } -> adds the weeks found in the backups to the archive (password)
 // PUT /api/settings  { agSched: { at: "YYYY-MM-DDTHH:MM", week } | null } -> schedules a week to be published (Brasília time) (password)
+// PUT /api/settings  { artistAlias: { name, aliases: [...] } } -> other names of an artist, counted together (password)
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
 // PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
-import { redis, send, checkAuth, isEditor, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda } from "./_lib.js";
+import { redis, send, checkAuth, isEditor, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda, cleanArtistAliases } from "./_lib.js";
 import { logChange, describeAgenda, describeMarathon, withUndo, fieldOp } from "./_log.js";
 import { captureError } from "./_sentry.js";
 import { put as blobPut } from "@vercel/blob";
@@ -149,7 +150,7 @@ export default async function handler(req, res) {
       const editor = isEditor(req), now = brNow();
       // scheduled banners stay hidden from visitors until their time
       const specials = cleanSpecials(parse(all.specials)).filter((e) => editor || !e.pubAt || e.pubAt <= now);
-      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)), specials, spLayout: cleanSpLayout(parse(all.splayout)),
+      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)), specials, spLayout: cleanSpLayout(parse(all.splayout)), artistAliases: cleanArtistAliases(parse(all.artistaliases)),
         ...(editor ? { agSched: cleanSched(parse(all.agsched)) } : {}) }, { "Cache-Control": "no-store" });
     }
     if (!checkAuth(req, res)) return;
@@ -172,6 +173,23 @@ export default async function handler(req, res) {
           } catch (e) { console.warn("blob upload", e && e.message); }
         }
         return send(res, 200, { url: data, stored: "inline" });
+      }
+      if (body.artistAlias !== undefined) {
+        const e = body.artistAlias || {}, name = String(e.name || "").trim().slice(0, 80);
+        if (!name) return send(res, 400, { error: "Artista inválido." });
+        const raw = await db.hget(SETTINGS_KEY, "artistaliases"), cur = cleanArtistAliases(parse(raw));
+        const k = (s) => String(s || "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+        const old = cur.find((x) => k(x.name) === k(name));
+        const wanted = (Array.isArray(e.aliases) ? e.aliases : []).map((a) => String(a || "").trim()).filter(Boolean);
+        // a name already used by another artist (as its name or one of its other names) can't be taken
+        const clash = wanted.find((a) => cur.some((x) => k(x.name) !== k(name) && [x.name, ...x.aliases].some((y) => k(y) === k(a))));
+        if (clash) return send(res, 400, { error: `“${clash}” já é outro nome de ${cur.find((x) => [x.name, ...x.aliases].some((y) => k(y) === k(clash))).name}.` });
+        const next = cleanArtistAliases([...cur.filter((x) => x !== old), { name, aliases: wanted }]);
+        await db.hset(SETTINGS_KEY, { artistaliases: JSON.stringify(next) });
+        const was = old ? old.aliases : [], now = (next.find((x) => k(x.name) === k(name)) || { aliases: [] }).aliases;
+        const d = [...now.filter((a) => !was.some((b) => k(b) === k(a))).map((a) => `+ ${a}`), ...was.filter((a) => !now.some((b) => k(b) === k(a))).map((a) => `− ${a}`)];
+        await logChange(req, withUndo({ area: "artistas", action: "editado", title: `Outros nomes de ${name}`, details: d.length ? d : ["Salvo sem mudanças"] }, [fieldOp(SETTINGS_KEY, "artistaliases", raw, next)]));
+        return send(res, 200, { artistAliases: next });
       }
       if (body.agSched !== undefined) {
         const raw = await db.hget(SETTINGS_KEY, "agsched"), before = cleanSched(parse(raw));

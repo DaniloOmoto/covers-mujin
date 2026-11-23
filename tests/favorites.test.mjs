@@ -140,3 +140,23 @@ test("Agenda: arquivo de semanas e semana agendada", async () => {
   assert.equal((await call("GET", "/api/settings", null, pw))[1].specials.find((e) => e.id === "sp-later").pubAt, "2099-01-01T09:00");
   assert.match(brNow(new Date("2026-11-23T15:30:00Z")), /^2026-11-23T12:30$/);
 });
+
+test("Artistas: outros nomes (alias)", async () => {
+  process.env.APP_PASSWORD = "pw";
+  const { cleanArtistAliases } = await import("../api/_lib.js");
+  assert.deepEqual(cleanArtistAliases([{ name: "IU", aliases: ["아이유", "iu", "아이유", " Lee Ji-eun "] }, { name: "Outro", aliases: ["아이유"] }, { name: "Vazio", aliases: [] }]), [{ name: "IU", aliases: ["아이유", "Lee Ji-eun"] }]);
+  const { default: handler } = await import("../api/settings.js");
+  const call = (method, url, body, headers = {}) => new Promise((ok) => {
+    const res = { statusCode: 200, setHeader() {}, end(b) { ok([this.statusCode, JSON.parse(b)]); } };
+    handler({ method, url, query: {}, headers, body: body ? JSON.stringify(body) : undefined }, res);
+  });
+  const pw = { "x-app-password": "pw" };
+  assert.equal((await call("PUT", "/api/settings", { artistAlias: { name: "IU", aliases: ["아이유"] } }))[0], 401);
+  assert.deepEqual((await call("PUT", "/api/settings", { artistAlias: { name: "IU", aliases: ["아이유", "Lee Ji-eun"] } }, pw))[1].artistAliases, [{ name: "IU", aliases: ["아이유", "Lee Ji-eun"] }]);
+  const [st, j] = await call("PUT", "/api/settings", { artistAlias: { name: "Sunmi", aliases: ["아이유"] } }, pw);
+  assert.equal(st, 400); assert.match(j.error, /IU/);
+  await call("PUT", "/api/settings", { artistAlias: { name: "iu", aliases: ["아이유"] } }, pw); // same artist, other case: replaces
+  assert.deepEqual((await call("GET", "/api/settings"))[1].artistAliases, [{ name: "iu", aliases: ["아이유"] }]);
+  await call("PUT", "/api/settings", { artistAlias: { name: "IU", aliases: [] } }, pw);
+  assert.deepEqual((await call("GET", "/api/settings"))[1].artistAliases, []);
+});

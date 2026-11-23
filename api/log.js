@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     catch (e) { console.error(e); return send(res, 500, { error: "Não foi possível desfazer agora." }); }
   }
   const start = Math.max(0, Number(q.get("start")) || 0), limit = Math.min(200, Math.max(1, Number(q.get("limit")) || 80));
-  const area = ["episodios", "agenda", "grupos", "enquetes", "backups"].includes(q.get("area")) ? q.get("area") : "";
+  const area = ["episodios", "artistas", "agenda", "grupos", "enquetes", "backups"].includes(q.get("area")) ? q.get("area") : "";
   try {
     const raw = (await redis().lrange(LOG_KEY, 0, LOG_MAX - 1)) || [];
     const all = raw.map((v) => { try { return typeof v === "string" ? JSON.parse(v) : v; } catch { return null; } }).filter((e) => e && (!area || e.area === area));
