@@ -202,7 +202,7 @@ function routeFromHash() {
   if (h.startsWith("formulario/")) { // a form: #formulario/<id> or #formulario/<id>/respostas
     let [id, sub] = h.slice(11).split("/"); try { id = decodeURIComponent(id); } catch (e) {}
     const P = state.polls = state.polls || { list: [], folders: [], tab: lsGet("mujin_poll_tab", "open") };
-    P.form = id; P.formTab = sub === "respostas" ? "dash" : "answer"; P.dir = null; P.fdq = {}; P.fdMore = {}; P.fdOne = 0;
+    P.form = id; P.formTab = sub === "respostas" ? "dash" : "answer"; P.dir = null; P.fdOne = 0; P.fdFilter = null; P.fdDrawer = null;
     if (typeof formLoad === "function") formLoad(id);
     if (!$("#v-enquetes").hidden) { renderPolls(); window.scrollTo && window.scrollTo(0, 0); } else switchView("enquetes");
     return;
