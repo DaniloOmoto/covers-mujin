@@ -398,6 +398,17 @@ Aba **Enquetes**, em "Live do Tohr" (endereço `#enquetes`).
 
 Para evitar votos repetidos: cada navegador vota uma vez por enquete, e cada rede (mesmo Wi-Fi) conta no máximo 3 votos por enquete. O endereço de IP não é guardado, só um código gerado a partir dele, que expira junto com a enquete. Dados no Redis: `mujin:polls`, `mujin:pollfolders` e `mujin:pollvotes:<id>`. Código: `api/_polls.js` (validação, com testes em `tests/polls.test.mjs`), `api/polls.js` e `js/polls.js`.
 
+
+### Formulários
+
+A terceira aba das Enquetes, **Formulários**, junta formulários com várias perguntas. Com a senha, **Novo formulário** abre o montador: título, descrição e perguntas de seis tipos (**Resposta curta**, **Parágrafo**, **Uma escolha**, **Várias escolhas**, **Escala** de 1 a 5 ou 1 a 10 com rótulos nas pontas, e **Número**), cada uma com explicação opcional, **Obrigatória**, ↑ ↓ para reordenar, ⧉ para duplicar e × para remover. Opções: data para encerrar, **Mostrar o resumo das respostas para todos** e **Quem respondeu pode mudar a resposta enquanto estiver aberto** (ligada por padrão).
+
+Cada formulário tem a própria página (`#formulario/<id>`, com o ícone de link para copiar) e duas abas:
+
+- **Responder:** as perguntas, com aviso nas obrigatórias que ficaram em branco. Cada navegador responde uma vez (o mesmo id das enquetes; o servidor também limita 5 respostas novas por rede); depois aparece "Resposta enviada" e, se permitido, **Mudar minha resposta**.
+- **Respostas** (`#formulario/<id>/respostas`), o painel: números do topo (respostas, hoje, a última, quantas foram mudadas), **Respostas por dia** (os últimos 14 dias, ou até 30), e um quadro por pergunta: barras com quantidade e % para escolhas e escalas (com a média), média/menor/maior para números e a lista dos textos, com busca. Passar o mouse numa barra mostra os números. **Uma por uma** mostra cada resposta inteira (‹ ›), com **Excluir esta resposta**, e **Baixar planilha (.csv)** exporta tudo (abre no Excel e no Google Planilhas). Quem visita só vê a aba Respostas quando o formulário mostra o resumo, e aí sem os textos.
+
+Com a senha também: **Editar** (mudar o texto de uma pergunta ou opção mantém as respostas), **Encerrar/Reabrir** e **Excluir** (com as respostas). Criar, editar, excluir formulários e respostas aparece em Modificações, com desfazer. Tudo passa por `/api/polls?form=<id>` (sem rota nova); regras em `api/_forms.js`, tela em `js/forms.js`, testes em `tests/forms.test.mjs`.
 ## Backups
 
 Todo dia, por volta das 06:00 (horário de Brasília), a Vercel copia todos os episódios para o **Vercel Blob**, um armazenamento separado do banco Redis. Ficam os 30 backups mais recentes.

@@ -4,10 +4,16 @@
 // DELETE /api/polls?id=enq-1                                                                     (password)
 // PUT    /api/polls?folder=pasta-1  { folder }   -> creates or edits a folder (name, description)      (password)
 // DELETE /api/polls?folder=pasta-1               -> deletes the folder AND its polls                    (password)
+// Formulários (api/_forms.js):
+// GET    /api/polls?form=f-1                     -> { form, responses } (editors) | { form, summary } (public results) | { form }
+// POST   /api/polls?form=f-1  { answers, voter }  -> saves one person's answers (again = changes them, if the form allows) (public)
+// PUT    /api/polls?form=f-1  { form }            -> creates or edits a form                                        (password)
+// DELETE /api/polls?form=f-1                     -> deletes the form and its answers; &resp=<rid> deletes one answer (password)
 import { createHash } from "node:crypto";
 import { redis, send, checkAuth, isEditor, readBody, requireDb } from "./_lib.js";
 import { captureError } from "./_sentry.js";
 import { logChange, fieldOp } from "./_log.js";
+import { FORM_KEY, respKey, FORM_IP_LIMIT, MAX_RESPONSES, cleanForm, cleanAnswers, formOpen, summarize, formMeta } from "./_forms.js";
 import { POLL_KEY, FOLDER_KEY, voteKey, IP_LIMIT, cleanPoll, cleanFolder, withVotes, forPublic } from "./_polls.js";
 
 const parse = (v) => { if (v == null) return null; if (typeof v === "object") return v; try { return JSON.parse(v); } catch { return null; } };
@@ -22,17 +28,96 @@ async function load(db, id) {
   return p ? withVotes(p, (await db.hgetall(voteKey(id))) || {}) : null;
 }
 
+// an answer's id for editors (to delete it) without showing the browser's id
+const ridOf = (voter) => createHash("sha256").update(String(voter) + "|mujin-form").digest("hex").slice(0, 16);
+const respList = (all) => Object.entries(all || {}).map(([v, x]) => { const r = parse(x); return r ? { rid: ridOf(v), at: r.at, ...(r.edited ? { edited: r.edited } : {}), a: r.a || {} } : null; }).filter(Boolean).sort((x, y) => String(y.at).localeCompare(String(x.at)));
+
+async function formRoute(req, res, db, formId, qs) {
+  const prev = parse(await db.hget(FORM_KEY, formId));
+  if (req.method === "GET") {
+    if (!prev) return send(res, 404, { error: "Esse formulário não existe mais." });
+    const all = (await db.hgetall(respKey(formId))) || {}, f = formMeta(prev, Object.keys(all).length);
+    if (isEditor(req)) return send(res, 200, { form: f, responses: respList(all) }, { "Cache-Control": "no-store" });
+    if (prev.results === "public") return send(res, 200, { form: f, summary: summarize(prev, respList(all)) }, { "Cache-Control": "no-store" });
+    return send(res, 200, { form: f }, { "Cache-Control": "no-store" });
+  }
+  if (req.method === "POST") { // one person's answers
+    if (!requireDb(res)) return;
+    const body = (await readBody(req)) || {}, voter = String(body.voter || "");
+    if (!/^[a-z0-9-]{16,64}$/i.test(voter)) return send(res, 400, { error: "Não foi possível enviar a resposta." });
+    if (!prev) return send(res, 404, { error: "Esse formulário não existe mais." });
+    if (!formOpen(prev)) return send(res, 400, { error: "Esse formulário já foi encerrado." });
+    const c = cleanAnswers(prev, body.answers);
+    if (c.error) return send(res, 400, { error: c.error, question: c.question });
+    const had = parse(await db.hget(respKey(formId), voter));
+    if (had && !prev.edit) return send(res, 409, { error: "Você já respondeu este formulário." });
+    if (!had) {
+      const n0 = Object.keys((await db.hgetall(respKey(formId))) || {}).length;
+      if (n0 >= MAX_RESPONSES) return send(res, 400, { error: "Este formulário já recebeu o máximo de respostas." });
+      // a few per network, so clearing the browser isn't enough to answer again and again
+      const days = prev.closesAt ? Math.max(1, Math.ceil((Date.parse(prev.closesAt) - Date.now()) / 864e5) + 1) : 365;
+      const nk = `mujin:formnet:${formId}:${netOf(req)}`, n = await db.incr(nk);
+      if (n === 1) await db.expire(nk, days * 86400);
+      if (n > FORM_IP_LIMIT) return send(res, 429, { error: "Muitas respostas vindas da mesma rede neste formulário." });
+    }
+    const now = new Date().toISOString();
+    await db.hset(respKey(formId), { [voter]: JSON.stringify({ at: had ? had.at : now, ...(had ? { edited: now } : {}), a: c.a }) });
+    return send(res, 200, { ok: true, edited: !!had, answers: c.a });
+  }
+  if (!checkAuth(req, res)) return;
+  if (!requireDb(res)) return;
+  if (req.method === "PUT") {
+    const body = (await readBody(req)) || {};
+    const f = cleanForm({ ...(body.form || {}), id: formId }, prev);
+    if (!f) return send(res, 400, { error: "O formulário precisa de um título e de pelo menos uma pergunta (escolhas com duas opções ou mais)." });
+    await db.hset(FORM_KEY, { [formId]: JSON.stringify(f) });
+    const d = !prev ? [f.desc || "", ...f.questions.map((q) => "+ " + q.text)]
+      : [prev.title !== f.title && `Título: ${f.title}`, !!prev.closed !== !!f.closed && (f.closed ? "Encerrado" : "Reaberto"),
+        (prev.results || "") !== f.results && (f.results === "public" ? "Resumo das respostas visível para todos" : "Respostas só para quem edita"),
+        ...f.questions.filter((q) => !prev.questions.some((x) => x.id === q.id)).map((q) => "+ " + q.text),
+        ...prev.questions.filter((q) => !f.questions.some((x) => x.id === q.id)).map((q) => "− " + q.text),
+        ...f.questions.filter((q) => { const o = prev.questions.find((x) => x.id === q.id); return o && JSON.stringify(o) !== JSON.stringify(q); }).map((q) => "Pergunta alterada: " + q.text)].filter(Boolean);
+    await logChange(req, { area: "enquetes", action: prev ? "formulário editado" : "formulário criado", title: f.title, details: d.filter(Boolean).length ? d.filter(Boolean) : ["Salvo sem mudanças"], undo: [fieldOp(FORM_KEY, formId, prev, f)] });
+    const all = (await db.hgetall(respKey(formId))) || {};
+    return send(res, 200, { form: formMeta(f, Object.keys(all).length), responses: respList(all) });
+  }
+  if (req.method === "DELETE") {
+    const all = (await db.hgetall(respKey(formId))) || {};
+    const rid = String(qs.get("resp") || (req.query && req.query.resp) || "");
+    if (rid) { // one answer (spam, a test)
+      const voter = Object.keys(all).find((v) => ridOf(v) === rid);
+      if (!voter) return send(res, 404, { error: "Essa resposta não existe mais." });
+      await db.hdel(respKey(formId), voter);
+      await logChange(req, { area: "enquetes", action: "resposta excluída", title: prev ? prev.title : formId, details: [], undo: [fieldOp(respKey(formId), voter, all[voter], null)] });
+      const left = (await db.hgetall(respKey(formId))) || {};
+      return send(res, 200, { form: prev ? formMeta(prev, Object.keys(left).length) : null, responses: respList(left) });
+    }
+    await db.hdel(FORM_KEY, formId); await db.del(respKey(formId));
+    if (prev) await logChange(req, { area: "enquetes", action: "formulário excluído", title: prev.title, details: [plural(Object.keys(all).length)], undo: [fieldOp(FORM_KEY, formId, prev, null), { key: respKey(formId), hash: true, before: all, after: {} }] });
+    return send(res, 200, { ok: true });
+  }
+  return send(res, 405, { error: "Método não permitido." });
+}
+const plural = (n) => n + (n === 1 ? " resposta" : " respostas");
+
 export default async function handler(req, res) {
   const db = redis();
   const qs = new URL(req.url, "http://x").searchParams;
   const id = String((req.query && req.query.id) || qs.get("id") || ""), fid = String((req.query && req.query.folder) || qs.get("folder") || "");
+  const formId = String((req.query && req.query.form) || qs.get("form") || "");
   try {
+    if (formId) {
+      if (!/^[a-z0-9][a-z0-9-]{0,60}$/.test(formId)) return send(res, 400, { error: "Formulário inválido." });
+      return await formRoute(req, res, db, formId, qs);
+    }
     if (req.method === "GET") {
       const all = (await db.hgetall(POLL_KEY)) || {};
       const polls = await Promise.all(Object.keys(all).map((k) => load(db, k)));
       const folders = Object.values((await db.hgetall(FOLDER_KEY)) || {}).map(parse).filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       const editor = isEditor(req), byId = Object.fromEntries(folders.map((f) => [f.id, f]));
-      return send(res, 200, { polls: polls.filter(Boolean).map((p) => forPublic(p, byId[p.folder], editor)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), folders }, { "Cache-Control": "no-store" });
+      const rawForms = Object.values((await db.hgetall(FORM_KEY)) || {}).map(parse).filter(Boolean);
+      const forms = await Promise.all(rawForms.map(async (f) => formMeta(f, Object.keys((await db.hgetall(respKey(f.id))) || {}).length)));
+      return send(res, 200, { polls: polls.filter(Boolean).map((p) => forPublic(p, byId[p.folder], editor)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), folders, forms: forms.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) }, { "Cache-Control": "no-store" });
     }
     if (req.method === "POST") { // a vote
       if (!requireDb(res)) return;

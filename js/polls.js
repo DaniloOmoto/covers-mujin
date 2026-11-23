@@ -23,7 +23,7 @@ async function loadPolls() {
   const P = pollState(); P.loading = true; P.error = ""; renderPolls();
   try {
     const j = await api("/api/polls");
-    P.list = j.polls || []; P.folders = j.folders || [];
+    P.list = j.polls || []; P.folders = j.folders || []; P.forms = j.forms || [];
   } catch (e) { P.error = "Não foi possível carregar as enquetes agora."; }
   P.loading = false; renderPolls();
 }
@@ -266,6 +266,10 @@ const pollEmpty = (sub, title) => `<div class="poll-empty">${pollIco.trophy.repl
 function renderPolls() {
   const el = $("#poll-body"); if (!el) return;
   const P = pollState(), mine = myVotes();
+  if (typeof formReadDraft === "function" && !P.fbFresh) formReadDraft(); // a form being built keeps what was typed
+  P.fbFresh = false;
+  P.forms = P.forms || [];
+  if (P.form) { el.innerHTML = formPageHtml(); return; } // one form: Responder | Respostas
   P.pick = P.pick || {}; P.more = P.more || new Set(); P.folders = P.folders || []; P.step = P.step || {};
   // a shared poll inside a folder: open its folder
   if (P.focus && !P.loading) { const fp = P.list.find((p) => p.id === P.focus); if (fp && fp.folder && P.folders.some((f) => f.id === fp.folder)) { P.dir = fp.folder; P.step = P.step || {}; P.step[fp.folder] = fp.id; P.fmode = "step"; try { history.replaceState(null, "", "#enquetes/" + encodeURIComponent(fp.folder)); } catch (e) {} } }
@@ -283,7 +287,7 @@ function renderPolls() {
   const bar = `<div class="poll-bar-top"><span class="hint">${waiting ? `${plural(waiting, "enquete esperando", "enquetes esperando")} o seu voto` : P.list.length ? "Você já votou em todas as enquetes abertas." : ""}</span>
     <span class="spacer"></span>
     ${P.list.length > 4 ? `<input type="search" id="poll-q" placeholder="Buscar enquete ou categoria" aria-label="Buscar enquete ou categoria" value="${esc(P.q || "")}">` : ""}
-    ${state.canEdit ? `<button class="btn sm" type="button" data-poll="fnew">${pollIco.folder} Novo card</button><button class="btn sm primary" type="button" data-poll="new">+ Nova enquete</button>` : ""}</div>`;
+    ${state.canEdit ? `<button class="btn sm" type="button" data-poll="fnew">${pollIco.folder} Novo card</button><button class="btn sm" type="button" data-form="new">${formIco} Novo formulário</button><button class="btn sm primary" type="button" data-poll="new">+ Nova enquete</button>` : ""}</div>`;
   const forms = `${state.canEdit && P.fEditing === "new" ? `<article class="panel poll-card is-editing poll-new-card"><h2 class="poll-form-title">Novo card</h2><p class="hint">Um card reúne várias enquetes, por exemplo uma premiação com uma enquete para cada categoria.</p>${folderFormHtml(null)}</article>` : ""}
     ${state.canEdit && P.editing === "new" ? `<article class="panel poll-card is-editing poll-new-card"><h2 class="poll-form-title">Nova enquete</h2>${pollFormHtml(null)}</article>` : ""}`;
   if (q) { // search everything, folders included
@@ -294,13 +298,15 @@ function renderPolls() {
   // two tabs: what can still be voted on, and what has ended
   const fOpen = (f) => { const st = folderStats(f, mine); return st.open > 0 || (!st.polls.length && state.canEdit); };
   const fClosed = (f) => { const st = folderStats(f, mine); return st.polls.length > 0 && st.open === 0; };
-  const tab = P.tab === "closed" ? "closed" : "open";
+  const tab = P.tab === "closed" ? "closed" : P.tab === "forms" ? "forms" : "open";
   const nOpen = P.folders.filter(fOpen).length + loose.filter((p) => p.open).length, nClosed = P.folders.filter(fClosed).length + loose.filter((p) => !p.open).length;
   const folders = P.folders.filter(tab === "open" ? fOpen : fClosed).sort((a, b) => folderStats(b, mine).waiting - folderStats(a, mine).waiting);
   const polls = loose.filter((p) => (tab === "open" ? p.open : !p.open)).sort((a, b) => !!mine[a.id] - !!mine[b.id]);
   const tabs = `<div class="poll-tabs" role="tablist" aria-label="Enquetes">
     <button type="button" role="tab" data-poll="tab" data-v="open" aria-selected="${tab === "open"}">Em aberto <small>${nOpen}</small></button>
-    <button type="button" role="tab" data-poll="tab" data-v="closed" aria-selected="${tab === "closed"}">Encerradas <small>${nClosed}</small></button></div>`;
+    <button type="button" role="tab" data-poll="tab" data-v="closed" aria-selected="${tab === "closed"}">Encerradas <small>${nClosed}</small></button>
+    ${P.forms.length || state.canEdit ? `<button type="button" role="tab" data-poll="tab" data-v="forms" aria-selected="${tab === "forms"}">Formulários <small>${P.forms.length}</small></button>` : ""}</div>`;
+  if (tab === "forms") { el.innerHTML = `${bar}${forms}${err}${tabs}${formsTabHtml()}`; return pollFocus(); }
   el.innerHTML = `${bar}${forms}${err}${tabs}
     ${folders.length ? `${polls.length ? `<h2 class="poll-sec">Cards <small>${folders.length}</small></h2>` : ""}<div class="poll-grid poll-folders">${folders.map((f) => folderCardHtml(f, mine)).join("")}</div>` : ""}
     ${polls.length ? `${folders.length ? `<h2 class="poll-sec">Enquetes avulsas <small>${polls.length}</small></h2>` : ""}<div class="poll-grid">${polls.map((p) => pollCardHtml(p, mine, false)).join("")}</div>` : ""}
