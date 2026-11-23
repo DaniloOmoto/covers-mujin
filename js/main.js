@@ -39,7 +39,7 @@ function switchView(v) {
 document.addEventListener("click", (ev) => {
   const pb = ev.target.closest(".play"); if (pb) { togglePlay(pb); return; }
   const th = ev.target.closest("[data-theme-set]"); if (th) { setTheme(th.dataset.themeSet); return; }
-  const tab = ev.target.closest(".tab"); if (tab) { if (tab.dataset.view === "enquetes" && state.polls) { state.polls.dir = null; state.polls.form = null; } /* the tab always opens the list */ switchView(tab.dataset.view); return; }
+  const tab = ev.target.closest(".tab"); if (tab) { if (tab.dataset.view === "enquetes" && state.polls) { state.polls.dir = null; state.polls.form = null; state.polls.one = null; } /* the tab always opens the list */ switchView(tab.dataset.view); return; }
   const seg = ev.target.closest(".seg button[data-k], .seg button[data-f]");
   if (seg) {
     if (seg.dataset.k) { state.kind = seg.dataset.k; state.rLimit = 40; }
@@ -195,7 +195,7 @@ function routeFromHash() {
   }
   if (h === "enquetes" || h.startsWith("enquetes/")) { // the polls page, or one folder of it
     let dir = h.slice(9); try { dir = decodeURIComponent(dir); } catch (e) {}
-    const P = state.polls = state.polls || { list: [], folders: [], tab: lsGet("mujin_poll_tab", "open") }; P.dir = dir || null; P.form = null;
+    const P = state.polls = state.polls || { list: [], folders: [], tab: lsGet("mujin_poll_tab", "open") }; P.dir = dir || null; P.form = null; P.one = null;
     if (!$("#v-enquetes").hidden) { renderPolls(); window.scrollTo && window.scrollTo(0, 0); } else switchView("enquetes");
     return;
   }

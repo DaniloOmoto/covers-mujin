@@ -55,7 +55,7 @@ function agCardsHtml(a, list) {
   const pages = state.agView === "pages" ? Math.ceil(list.length / AG_PAGE) : 1, pg = Math.min(state.agPage || 0, pages - 1);
   const shown = state.agView === "pages" ? list.slice(pg * AG_PAGE, (pg + 1) * AG_PAGE) : list;
   const pager = pages > 1 ? `<nav class="ag-pager" aria-label="Páginas dos Reacts"><button class="icon-btn" type="button" data-ag="page" data-v="${pg - 1}" aria-label="Página anterior"${pg ? "" : " disabled"}>‹</button>${Array.from({ length: pages }, (_, k) => `<button type="button" class="ag-pg${k === pg ? " on" : ""}" data-ag="page" data-v="${k}" aria-label="Página ${k + 1}"${k === pg ? ' aria-current="page"' : ""}>${k + 1}</button>`).join("")}<button class="icon-btn" type="button" data-ag="page" data-v="${pg + 1}" aria-label="Próxima página"${pg < pages - 1 ? "" : " disabled"}>›</button><span class="hint">${pg * AG_PAGE + 1}–${Math.min(list.length, (pg + 1) * AG_PAGE)} de ${list.length}</span></nav>` : "";
-  return `<div id="ag-cards" class="ag-cards-wrap${state.agView === "scroll" ? " is-scroll" : ""}"${state.agView === "scroll" ? ' tabindex="0" aria-label="Reacts do Incentive (role para ver mais)"' : ""}><ul class="ag-cards">${shown.map((c) => {
+  return `<div id="ag-cards" class="ag-cards-wrap${state.agView === "scroll" ? " is-scroll" : ""}"${state.agView === "scroll" ? ' tabindex="0" aria-label="Conteúdos da live e Reacts do Incentive (role para ver mais)"' : ""}><ul class="ag-cards">${shown.map((c) => {
     const p = agPoster(c), it = { cls: agTypeCls(c.type) }, n = agNum(c.progress), total = c.total || (p && p.total) || 0;
     const pc = agPct(c.progress), showTotal = pc === null && total > 1 && /ep|cap/i.test(c.progress || "ep");
     const pct = pc !== null ? pc : showTotal && n ? Math.min(100, Math.round((n / total) * 100)) : c.status === "done" ? 100 : 0;
@@ -80,7 +80,7 @@ function agContentsHtml(a) {
   const count = (s) => a.contents.filter((c) => (s === "all" || c.status === s) && (!state.agType || c.type === state.agType)).length;
   const list = agFiltered(a);
   agWantPosters(list);
-  return `<div class="panel-head"><div><h2>Reacts do Incentive</h2><p class="hint">O que está sendo visto nas lives e onde parou</p></div><span class="spacer"></span><button class="btn sm ghost" type="button" data-ag="hist" aria-expanded="${!!state.agHist}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Histórico</button>${state.canEdit ? `<button class="btn sm" type="button" data-ag="c-new">+ Adicionar</button>` : ""}<span class="pill">${a.contents.length}</span></div>
+  return `<div class="panel-head"><div><h2>Conteúdos da live e Reacts do Incentive</h2><p class="hint">O que está sendo visto nas lives e onde parou</p></div><span class="spacer"></span><button class="btn sm ghost" type="button" data-ag="hist" aria-expanded="${!!state.agHist}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Histórico</button>${state.canEdit ? `<button class="btn sm" type="button" data-ag="c-new">+ Adicionar</button>` : ""}<span class="pill">${a.contents.length}</span></div>
     ${state.agHist ? agHistoryHtml(a) : ""}
     <div class="ag-filters"><div class="seg ag-seg" role="group" aria-label="Andamento">${[...AG_STATUS, ["all", "Todos"]].map(([v, l]) => `<button type="button" data-ag="filter" data-v="${v}" aria-pressed="${state.agFilter === v}">${l} <small>${count(v)}</small></button>`).join("")}</div>
     <div class="chips ag-types">${["", ...types].map((t) => `<button class="u-chip${state.agType === t ? " on" : ""}" type="button" data-ag="type" data-v="${esc(t)}">${t ? esc(t) : "Todos os tipos"}</button>`).join("")}</div>
@@ -331,11 +331,11 @@ document.addEventListener("input", (ev) => {
 // the history as an image, in the dark look of the other cards (colors set on .agh-shot, see agenda.css)
 function agMakeHistImage(a) {
   const now = agNow().date, f = now.slice(8, 10) + "-" + now.slice(5, 7) + "-" + now.slice(0, 4);
-  const html = `<div class="agh-shot-head"><div><p>Central do Tohr</p><h1>Histórico dos Reacts do Incentive</h1><p class="agh-shot-sub">${esc(aghLabel(state.agh))}</p></div><img src="/assets/img/tohr.jpg" alt="" width="52" height="52"></div>
+  const html = `<div class="agh-shot-head"><div><p>Central do Tohr</p><h1>Histórico dos conteúdos da live e Reacts</h1><p class="agh-shot-sub">${esc(aghLabel(state.agh))}</p></div><img src="/assets/img/tohr.jpg" alt="" width="52" height="52"></div>
     ${agHistoryHtml(a, true)}<p class="agh-shot-foot"><span>Atualizado em ${fmtDate(now)}</span><span>central-do-tohr.vercel.app/#agenda</span></p>`;
   return agShot("agh-shot", html, `Historico dos Reacts ${f}.png`, "#121418");
 }
-const agHistCaption = () => "📺 Histórico dos Reacts do Incentive nas lives do Tohr";
+const agHistCaption = () => "📺 Histórico dos conteúdos da live e Reacts do Incentive do Tohr";
 
 document.addEventListener("change", (ev) => {
   const t = ev.target; if (!t.matches) return;
