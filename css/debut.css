@@ -2143,3 +2143,147 @@
 #v-debut .st-quitbar .msym { font-size: 18px; }
 #v-debut .st-quitbar .btn { display: inline-flex; align-items: center; gap: 4px; }
 #v-debut .dbn-chip.bot { opacity: .85; }
+
+/* ---------------------------------------------------------------- "Idols do Idol Draft" (the editors' tab), from the
+   Stitch "Idols do Debut" screen: header with numbers, filter chips, idol cards with photo and bars, and the idol's sheet */
+#v-dbedit > .section-head { display: none; }
+#v-dbedit .dbx { display: flex; flex-direction: column; gap: 20px; color: var(--c-on); font-family: var(--st-body); }
+#v-dbedit .dbx-panel { background: var(--c-low); border: 1px solid var(--st-line); border-radius: 16px; padding: 18px; }
+#v-dbedit .dbx-head { position: relative; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding: 24px; border-radius: 20px; overflow: hidden;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(225, 78, 246, .22), transparent 55%), radial-gradient(90% 120% at 100% 0%, rgba(47, 217, 244, .12), transparent 60%), var(--c-low); border: 1px solid var(--st-line); }
+#v-dbedit .dbx-kick { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 12px; color: var(--c-on-var); }
+#v-dbedit .dbx-kick span { padding: 3px 10px; border-radius: 6px; background: var(--c-sec-cont); color: var(--c-on-sec-cont); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+#v-dbedit .dbx-kick i { width: 6px; height: 6px; border-radius: 50%; background: var(--c-ter); box-shadow: 0 0 8px var(--c-ter); }
+#v-dbedit .dbx-head h1 { margin: 0; font-family: var(--st-head); font-size: clamp(28px, 4vw, 40px); line-height: 1.15; font-weight: 800; letter-spacing: -.02em; }
+#v-dbedit .dbx-head p:not(.dbx-kick) { margin: 6px 0 0; max-width: 620px; color: var(--c-on-var); font-size: 15px; }
+#v-dbedit .dbx-head-a { display: flex; gap: 10px; flex-wrap: wrap; }
+#v-dbedit .dbx-btn { font: inherit; display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--st-line2); background: var(--c-cont); color: var(--c-on); font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
+#v-dbedit .dbx-btn:hover:not(:disabled) { border-color: var(--c-pri); }
+#v-dbedit .dbx-btn .msym { font-size: 18px; }
+#v-dbedit .dbx-btn.pri { background: var(--c-pri-cont); border-color: transparent; color: #fff; box-shadow: 0 0 16px rgba(225, 78, 246, .35); }
+#v-dbedit .dbx-btn.pri:hover:not(:disabled) { filter: brightness(1.1); }
+#v-dbedit .dbx-btn.danger { color: #f43f5e; border-color: rgba(244, 63, 94, .5); background: rgba(244, 63, 94, .1); }
+#v-dbedit .dbx-btn:disabled { opacity: .5; cursor: not-allowed; }
+#v-dbedit .dbx-lock { display: flex; align-items: center; gap: 6px; margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--c-cont); color: var(--c-on-var); font-size: 13px; }
+#v-dbedit .dbx-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+#v-dbedit .dbx-kpi { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 14px; background: var(--c-low); border: 1px solid var(--st-line); min-width: 0; }
+#v-dbedit .dbx-kpi b { display: block; font-family: var(--st-head); font-size: 28px; font-weight: 800; line-height: 1.1; }
+#v-dbedit .dbx-kpi small { display: block; font-size: 11.5px; font-weight: 600; color: var(--c-on-var); }
+#v-dbedit .dbx-kpi-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--c-high); }
+#v-dbedit .dbx-kpi-ic .msym { font-size: 24px; }
+#v-dbedit .pink { color: var(--c-pri); } #v-dbedit .vio { color: var(--c-sec); } #v-dbedit .cyan { color: var(--c-ter); } #v-dbedit .gold { color: var(--c-gold); }
+#v-dbedit .dbx-filters { display: flex; flex-direction: column; gap: 12px; }
+#v-dbedit .dbx-frow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#v-dbedit .dbx-frow2 { justify-content: space-between; gap: 14px; }
+#v-dbedit .dbx-frow2 > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#v-dbedit .dbx-flab { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-on-var); margin-right: 4px; }
+#v-dbedit .dbx-search { flex: 1 1 280px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px; background: var(--c-lowest); border: 1px solid var(--st-line2); }
+#v-dbedit .dbx-search:focus-within { border-color: var(--c-ter); box-shadow: 0 0 10px rgba(47, 217, 244, .2); }
+#v-dbedit .dbx-search .msym { color: var(--c-outline); }
+#v-dbedit .dbx-search input { flex: 1; min-width: 0; border: 0; background: none; box-shadow: none; padding: 10px 0; color: var(--c-on); font: inherit; outline: none; }
+#v-dbedit .dbx-filters select { width: auto; flex: 0 1 auto; height: auto; min-height: 40px; line-height: 1.3; padding: 8px 32px 8px 12px; border-radius: 10px; background: var(--c-lowest); border: 1px solid var(--st-line2); color: var(--c-on); font: inherit; font-size: 13.5px; max-width: 100%; }
+#v-dbedit .dbx-sort { display: inline-flex; align-items: center; gap: 6px; color: var(--c-on-var); }
+#v-dbedit .dbx-chip { font: inherit; padding: 5px 12px; border-radius: 999px; border: 1px solid transparent; background: none; color: var(--c-on-var); font-size: 13px; font-weight: 600; cursor: pointer; }
+#v-dbedit .dbx-chip:hover { color: var(--c-on); background: var(--c-cont); }
+#v-dbedit .dbx-chip.on { background: var(--c-pri-cont); color: #fff; box-shadow: 0 0 12px rgba(225, 78, 246, .3); }
+#v-dbedit .dbx-only { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--c-on-var); }
+#v-dbedit .dbx-main { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 20px; align-items: start; }
+#v-dbedit .dbx-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+#v-dbedit .dbx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+#v-dbedit .dbx-card { align-self: start; font: inherit; text-align: left; color: inherit; display: flex; flex-direction: column; gap: 10px; padding: 10px 10px 12px; border-radius: 16px; background: var(--c-low); border: 1px solid var(--st-line); cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; min-width: 0; }
+#v-dbedit .dbx-card:hover { transform: translateY(-3px); border-color: rgba(225, 78, 246, .5); }
+#v-dbedit .dbx-card.on { border-color: var(--c-pri-cont); box-shadow: 0 0 20px rgba(225, 78, 246, .35); }
+#v-dbedit .dbx-card.out { opacity: .55; }
+#v-dbedit .dbx-ph { position: relative; display: block; aspect-ratio: 4 / 4.4; border-radius: 12px; overflow: hidden; background: var(--c-high); }
+#v-dbedit .dbx-ph > img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
+#v-dbedit .dbx-ph::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(to bottom, transparent, rgba(16, 12, 24, .92)); pointer-events: none; }
+#v-dbedit .dbx-ph-av { position: absolute; inset: 0; display: grid; place-items: center; }
+#v-dbedit .dbx-ph-av .db-pic .av, #v-dbedit .dbx-ph-av .db-av { width: 96px; height: 96px; font-size: 32px; }
+#v-dbedit .dbx-rar { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; color: #1b1203; }
+#v-dbedit .dbx-ph .dbx-rar { position: absolute; top: 8px; left: 8px; z-index: 1; }
+#v-dbedit .dbx-rar.gold { background: var(--c-gold); } #v-dbedit .dbx-rar.pink { background: var(--c-pri); } #v-dbedit .dbx-rar.vio { background: var(--c-sec); } #v-dbedit .dbx-rar.cyan { background: var(--c-ter); }
+#v-dbedit .dbx-flag { position: absolute; top: 8px; right: 8px; z-index: 1; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 700; background: rgba(16, 12, 24, .75); color: var(--c-pri); }
+#v-dbedit .dbx-flag.out { color: #f43f5e; }
+#v-dbedit .dbx-ph-t { position: absolute; left: 10px; right: 56px; bottom: 10px; z-index: 1; color: #fff; min-width: 0; }
+#v-dbedit .dbx-ph-t b { display: block; font-family: var(--st-head); font-size: 20px; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
+#v-dbedit .dbx-ph-t small { display: block; font-size: 11px; font-weight: 600; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#v-dbedit .dbx-ovr { position: absolute; right: 8px; bottom: 8px; z-index: 1; min-width: 40px; padding: 4px 6px; border-radius: 10px; text-align: center; font-family: var(--st-head); font-size: 20px; font-weight: 800; color: var(--c-pri); background: rgba(16, 12, 24, .82); border: 1px solid rgba(251, 171, 255, .35); }
+#v-dbedit .dbx-card.r-gold .dbx-ovr { color: var(--c-gold); border-color: rgba(251, 191, 36, .45); }
+#v-dbedit .dbx-card.r-gold .dbx-ph { box-shadow: 0 0 0 1px rgba(251, 191, 36, .45), 0 0 16px rgba(251, 191, 36, .18); }
+#v-dbedit .dbx-bars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 0 2px; }
+#v-dbedit .dbx-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; min-width: 0; margin: 0; padding: 0; }
+#v-dbedit .dbx-bar em { font-style: normal; font-size: 10px; font-weight: 700; color: var(--c-on-var); }
+#v-dbedit .dbx-bar i { display: block; width: 100%; height: 5px; border-radius: 99px; background: var(--c-lowest); overflow: hidden; }
+#v-dbedit .dbx-bar u { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--c-sec-cont), var(--c-sec)); }
+#v-dbedit .dbx-bar b { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#v-dbedit .dbx-bar.top em, #v-dbedit .dbx-bar.top b { color: var(--c-ter); }
+#v-dbedit .dbx-bar.top u { background: linear-gradient(90deg, #a855f7, var(--c-ter)); }
+#v-dbedit .dbx-foot { font-size: 12px; color: var(--c-on-var); padding: 0 2px; }
+#v-dbedit .dbx-foot b { color: var(--c-ter); }
+#v-dbedit .dbx-empty { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 40px 16px; color: var(--c-on-var); text-align: center; }
+#v-dbedit .dbx-empty .msym { font-size: 40px; color: var(--c-outline); }
+#v-dbedit .dbx-empty h3, #v-dbedit .dbx-empty p { margin: 0; }
+#v-dbedit .dbx-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 14px; background: var(--c-low); border: 1px solid var(--st-line); font-size: 13px; color: var(--c-on-var); }
+#v-dbedit .dbx-pager b { color: var(--c-on); }
+#v-dbedit .dbx-pages { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+#v-dbedit .dbx-pages button { font: inherit; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 8px; border: 0; background: none; color: var(--c-on); font-weight: 700; cursor: pointer; display: grid; place-items: center; }
+#v-dbedit .dbx-pages button:hover:not(:disabled) { background: var(--c-cont); }
+#v-dbedit .dbx-pages button.on { background: var(--c-pri-cont); color: #fff; box-shadow: 0 0 12px rgba(225, 78, 246, .35); }
+#v-dbedit .dbx-pages button:disabled { opacity: .35; cursor: default; }
+#v-dbedit .dbx-pages i { font-style: normal; padding: 0 4px; }
+#v-dbedit .dbx-side { position: sticky; top: 76px; min-width: 0; }
+#v-dbedit .dbx-sheet { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+#v-dbedit .dbx-sh-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#v-dbedit .dbx-sh-h h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+#v-dbedit .dbx-sh-id { display: flex; gap: 14px; align-items: flex-start; }
+#v-dbedit .dbx-sh-ph { position: relative; flex: none; width: 96px; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; background: var(--c-high); }
+#v-dbedit .dbx-sh-ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+#v-dbedit .dbx-sh-ph .dbx-ph-av .db-pic .av, #v-dbedit .dbx-sh-ph .dbx-ph-av .db-av { width: 64px; height: 64px; font-size: 22px; }
+#v-dbedit .dbx-sh-id > div { min-width: 0; }
+#v-dbedit .dbx-sh-id h3 { margin: 0; font-family: var(--st-head); font-size: 26px; font-weight: 800; line-height: 1.1; }
+#v-dbedit .dbx-sh-id h3 small { font-size: 15px; font-weight: 700; color: var(--c-on-var); }
+#v-dbedit .dbx-sh-id p { margin: 4px 0 8px; font-size: 12.5px; color: var(--c-ter); }
+#v-dbedit .dbx-sh-ovr { display: inline-flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 12px; background: var(--c-pri-cont); color: #fff; }
+#v-dbedit .dbx-sh-ovr b { font-family: var(--st-head); font-size: 30px; font-weight: 800; line-height: 1; }
+#v-dbedit .dbx-sh-ovr span { font-size: 10.5px; font-weight: 700; line-height: 1.2; text-transform: uppercase; opacity: .9; }
+#v-dbedit .dbx-sh-radar { padding: 12px; border-radius: 14px; background: var(--c-cont); }
+#v-dbedit .dbx-sh-rt { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--c-on-var); }
+#v-dbedit .dbx-sh-radar [data-dbe-radar] { display: grid; place-items: center; }
+#v-dbedit .dbx-sh-radar svg { width: 220px; max-width: 100%; height: auto; }
+#v-dbedit .db-rshape { fill: rgba(225, 78, 246, .3); stroke: var(--c-pri-cont); }
+#v-dbedit .dbx-ovrbox { padding: 12px; border-radius: 14px; border: 1px solid rgba(225, 78, 246, .35); background: rgba(225, 78, 246, .06); }
+#v-dbedit .dbx-ovrbox label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+#v-dbedit .dbx-ovrbox p { margin: 6px 0 0; font-size: 11.5px; color: var(--c-on-var); }
+#v-dbedit .dbx-ovrrow { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+#v-dbedit .dbx-ovrrow input[type=range] { flex: 1; min-width: 0; accent-color: var(--c-pri-cont); padding: 0; border: 0; background: none; box-shadow: none; }
+#v-dbedit .dbx-ovrrow input[type=number] { width: 64px; text-align: center; font-family: var(--st-head); font-weight: 800; font-size: 18px; }
+#v-dbedit .dbx-sheet input[type=number], #v-dbedit .dbx-sheet input[type=text], #v-dbedit .dbx-sheet select { background: var(--c-lowest); border: 1px solid var(--st-line2); color: var(--c-on); border-radius: 8px; }
+#v-dbedit .dbx-sheet .field > span, #v-dbedit .dbx-stats label > span { color: var(--c-on-var); }
+#v-dbedit .dbx-sh-a { display: flex; flex-wrap: wrap; gap: 8px; }
+#v-dbedit .dbx-sheet.is-out .dbx-sh-ph { opacity: .5; }
+#v-dbedit .dbe-new { margin: 0; }
+@media (max-width: 1100px) {
+  #v-dbedit .dbx-main { grid-template-columns: 1fr; }
+  #v-dbedit .dbx-side { position: static; }
+}
+@media (max-width: 900px) { #v-dbedit .dbx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  #v-dbedit .dbx { gap: 14px; }
+  #v-dbedit .dbx-head { padding: 18px; }
+  #v-dbedit .dbx-head-a, #v-dbedit .dbx-head-a .dbx-btn { width: 100%; justify-content: center; }
+  #v-dbedit .dbx-kpis { gap: 10px; }
+  #v-dbedit .dbx-kpi { padding: 12px; gap: 10px; }
+  #v-dbedit .dbx-kpi b { font-size: 22px; }
+  #v-dbedit .dbx-kpi-ic { width: 36px; height: 36px; }
+  #v-dbedit .dbx-panel { padding: 14px; }
+  #v-dbedit .dbx-frow2 { flex-direction: column; align-items: flex-start; }
+  #v-dbedit .dbx-chip { padding: 4px 10px; font-size: 12.5px; }
+  #v-dbedit .dbx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  #v-dbedit .dbx-card { padding: 8px 8px 10px; gap: 8px; }
+  #v-dbedit .dbx-ph-t b { font-size: 16px; }
+  #v-dbedit .dbx-ovr { font-size: 16px; min-width: 34px; }
+  #v-dbedit .dbx-bars { gap: 3px; }
+  #v-dbedit .dbx-bar em { font-size: 9px; }
+  #v-dbedit .dbx-bar b { font-size: 11px; }
+  #v-dbedit .dbx-pager { justify-content: center; }
+}
