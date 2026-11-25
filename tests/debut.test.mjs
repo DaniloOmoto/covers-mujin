@@ -31,3 +31,15 @@ test("debut idol added by hand", () => {
   assert.deepEqual(applyDebutIdol(r.idols, { key: "ana|luna", reset: true }).idols, {});
   assert.deepEqual(cleanDebutIdols({ "wrong|key": { add: true, n: "Ana", g: "LUNA" } }), {}); // key must match the name
 });
+import { ablyTokenRequest, okPid } from "../api/_debut.js";
+import { createHmac } from "node:crypto";
+test("ably token request is signed with the secret", () => {
+  const tr = ablyTokenRequest("app.key1:s3cret", "abc123", 1700000000000, "n0nce");
+  assert.equal(tr.keyName, "app.key1"); assert.equal(tr.clientId, "abc123"); assert.equal(tr.ttl, 3600000);
+  assert.deepEqual(JSON.parse(tr.capability), { "debut:*": ["publish", "subscribe", "presence"] });
+  const text = ["app.key1", 3600000, tr.capability, "abc123", 1700000000000, "n0nce", ""].join("\n");
+  assert.equal(tr.mac, createHmac("sha256", "s3cret").update(text).digest("base64"));
+  assert.equal(JSON.stringify(tr).includes("s3cret"), false);
+  assert.equal(ablyTokenRequest("nokey", "abc123"), null);
+  assert.equal(okPid("abc123"), true); assert.equal(okPid("x"), false); assert.equal(okPid("abc 12345"), false);
+});

@@ -3,6 +3,21 @@
 // key is "<idol>|<group>" normalized (lower case, no accents). An idol added by hand (not in the Grupos tab) also has
 // add: true, n (name), g (group) and k (girl | boy | coed, or "" for "by the group's name").
 // Pure functions, tested in tests/debut.test.mjs.
+import { createHmac, randomBytes } from "node:crypto";
+
+// Multiplayer (the Debut game with friends) goes through Ably's realtime channels. The browser never sees the key:
+// it gets a token request signed here, good for one hour, for its own player id and only the "debut:*" channels.
+// ABLY_API_KEY is "<keyName>:<secret>" (Ably dashboard > the app > API Keys).
+export const ABLY_CAPABILITY = JSON.stringify({ "debut:*": ["publish", "subscribe", "presence"] });
+export function ablyTokenRequest(key, clientId, now = Date.now(), nonce = randomBytes(16).toString("hex")) {
+  const i = String(key || "").indexOf(":"); if (i < 1) return null;
+  const keyName = key.slice(0, i), secret = key.slice(i + 1);
+  const tr = { keyName, ttl: 3600000, capability: ABLY_CAPABILITY, clientId, timestamp: now, nonce };
+  const text = [tr.keyName, tr.ttl, tr.capability, tr.clientId, tr.timestamp, tr.nonce, ""].join("\n");
+  return { ...tr, mac: createHmac("sha256", secret).update(text).digest("base64") };
+}
+export const okPid = (s) => /^[a-z0-9]{6,32}$/.test(String(s || ""));
+
 export const DEBUT_STATS = ["voc", "dan", "rap", "vis", "stg"];
 export const DEBUT_MAX = 3000;
 const norm = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim().replace(/\s+/g, " ");

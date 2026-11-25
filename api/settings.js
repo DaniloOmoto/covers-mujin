@@ -11,6 +11,7 @@
 // PUT /api/settings  { artistAlias: { name, aliases: [...] } } -> other names of an artist, counted together (password)
 // PUT /api/settings  { agLayout: { order, hidden } } -> the order of the Agenda's blocks, and which ones visitors don't see (password)
 // PUT /api/settings  { ytPromo }      -> the "Vídeos novos nos canais" banner of the Agenda (channels, how many, pinned) (password)
+// GET /api/settings?ably=1&cid=<player> -> an Ably token request for the Debut multiplayer rooms (public; 503 without the key)
 // GET /api/settings?debut=1           -> { debutIdols } the Debut game's idols as the editors adjusted them (public)
 // PUT /api/settings  { debutIdol: { key, s, p } | { key, reset: true } } -> adjusts one idol of the game (password)
 // POST /api/settings?hit=1  { v, first } -> counts one page view (and one visitor on the first one of the day)  (public)
@@ -24,7 +25,7 @@ import { captureError } from "./_sentry.js";
 import { put as blobPut } from "@vercel/blob";
 import { listBackups, readBackup } from "./_backup.js";
 import { cleanPromo } from "./_ytpromo.js";
-import { cleanDebutIdols, applyDebutIdol } from "./_debut.js";
+import { cleanDebutIdols, applyDebutIdol, ablyTokenRequest, okPid } from "./_debut.js";
 
 // favorite episodes of the editor mode: kept out of the browser so they follow the password to any device.
 // Changes come as add/remove lists (not the whole list), so two devices saving at once don't undo each other.
@@ -171,6 +172,14 @@ export default async function handler(req, res) {
     if (req.method === "GET" && (req.query ? req.query.favs : new URL(req.url, "http://x").searchParams.get("favs"))) {
       if (!checkAuth(req, res)) return;
       return send(res, 200, { favs: applyFavs(parse(await db.hget(SETTINGS_KEY, "favs")), null) }, { "Cache-Control": "no-store" });
+    }
+    if (req.method === "GET" && (qp.get("ably") || (req.query && req.query.ably))) { // a token for the Debut rooms
+      const key = process.env.ABLY_API_KEY, cid = String(qp.get("cid") || (req.query && req.query.cid) || "");
+      if (!key) return send(res, 503, { error: "O multiplayer ainda não foi configurado (falta a chave do Ably na Vercel).", code: "no-key" }, { "Cache-Control": "no-store" });
+      if (!okPid(cid)) return send(res, 400, { error: "Jogador inválido." });
+      const tr = ablyTokenRequest(key, cid);
+      if (!tr) return send(res, 500, { error: "A chave do Ably está num formato inválido." });
+      return send(res, 200, tr, { "Cache-Control": "no-store" });
     }
     if (req.method === "GET" && (qp.get("debut") || (req.query && req.query.debut))) {
       return send(res, 200, { debutIdols: cleanDebutIdols(parse(await db.hget(SETTINGS_KEY, "debutidols"))) }, { "Cache-Control": "no-store" });
