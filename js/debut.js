@@ -58,12 +58,12 @@ const dbShuffle = (list) => { const a = list.slice(); for (let i = a.length - 1;
 let dbSeedGroups = null;
 // girl group, boy group or co-ed, by the group's name (the Grupos tab doesn't say). A group missing from these lists
 // only enters a "Misto" game.
-const DB_GIRL = ["miss a", "newjeans", "gfriend", "mamamoo", "red velvet", "i-dle", "(g)i-dle", "gidle", "ive", "sistar", "le sserafim", "fromis_9", "viviz", "itzy", "stayc", "purple kiss", "nmixx", "babymonster", "meovv",
+const DB_GIRL = ["2ne1", "miss a", "newjeans", "gfriend", "mamamoo", "red velvet", "i-dle", "(g)i-dle", "gidle", "ive", "sistar", "le sserafim", "fromis_9", "viviz", "itzy", "stayc", "purple kiss", "nmixx", "babymonster", "meovv",
   "baby don't cry", "kiiikiii", "kiss of life", "triples", "atheart", "young posse", "wjsn", "rescene", "snsd", "girls' generation", "izna", "illit", "twice", "blackpink",
   "aespa", "newjeans", "njz", "red velvet", "mamamoo", "apink", "gfriend", "kep1er", "loona", "artms", "dreamcatcher", "everglow", "weeekly", "billlie", "h1-key", "hearts2hearts",
   "qwer", "unis", "fifty fifty", "vcha", "2ne1", "wonder girls", "f(x)", "t-ara", "aoa", "exid", "oh my girl", "lovelyz", "clc", "brave girls", "secret", "miss a", "4minute",
   "rainbow", "kara", "after school", "girl's day", "nature", "cignature", "lightsum", "xg", "badvillain", "say my name", "ifeye", "izone", "iz*one", "everglow", "woo!ah!", "tri.be"];
-const DB_BOY = ["pentagon", "zerobaseone", "zb1", "bigbang", "2pm", "nct", "stray kids", "txt", "tomorrow x together", "exo", "monsta x", "seventeen", "wayv", "enhypen", "highlight", "beast", "ateez", "btob", "boynextdoor", "nexz",
+const DB_BOY = ["shinee", "pentagon", "zerobaseone", "zb1", "bigbang", "2pm", "nct", "stray kids", "txt", "tomorrow x together", "exo", "monsta x", "seventeen", "wayv", "enhypen", "highlight", "beast", "ateez", "btob", "boynextdoor", "nexz",
   "day6", "cortis", "p1harmony", "kickflip", "tws", "alpha drive one", "got7", "riize", "idntt", "xdinary heroes", "nct 127", "nct dream", "nct", "nct wish", "tunexx",
   "xikers", "bts", "shinee", "big bang", "bigbang", "super junior", "zerobaseone", "zb1", "the boyz", "treasure", "ikon", "winner", "astro", "vixx", "infinite", "2pm",
   "b.a.p", "sf9", "pentagon", "cravity", "oneus", "verivery", "tempest", "evnne", "&team", "8turn", "the wind", "ampers&one", "younite", "n.flying", "the rose", "lucy",
@@ -106,6 +106,8 @@ const DB_EXTRA = [
   ...["Nayeon", "Jeongyeon", "Momo", "Sana", "Jihyo", "Mina", "Dahyun", "Chaeyoung", "Tzuyu"].map((name) => ({ name, group: "TWICE", kind: "girl" })),
   ...["Jiwoo", "Carmen", "Yuha", "Stella", "Juun", "A-na", "Ian", "Ye-on"].map((name) => ({ name, group: "Hearts2Hearts", kind: "girl" })),
   ...["Irene", "Seulgi", "Wendy", "Joy", "Yeri"].map((name) => ({ name, group: "Red Velvet", kind: "girl" })),
+  ...["Onew", "Key", "Minho", "Taemin"].map((name) => ({ name, group: "SHINee", kind: "boy" })),
+  ...["CL", "Bom", "Dara", "Minzy"].map((name) => ({ name, group: "2NE1", kind: "girl" })),
   ...["Hui",  "Jinho",  "Hongseok",  "Shinwon",  "Yeo One",  "Yan An",  "Yuto",  "Kino",  "Wooseok"].map((name) => ({ name, group: "PENTAGON", kind: "boy" })),
   ...["Minji",  "Hanni",  "Danielle",  "Haerin",  "Hyein"].map((name) => ({ name, group: "NewJeans", kind: "girl" })),
   ...["Sung Hanbin",  "Kim Jiwoong",  "Seok Matthew",  "Kim Taerae",  "Park Gunwook"].map((name) => ({ name, group: "ZEROBASEONE", kind: "boy" })),
