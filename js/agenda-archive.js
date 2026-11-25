@@ -15,7 +15,7 @@ async function agArchOpen() {
   state.agArch = { weeks: null, q: "", open: new Set() };
   renderAgenda(); window.scrollTo && window.scrollTo(0, 0);
   try {
-    const r = await fetch("/api/settings?archive=1", { cache: "no-store" });
+    const r = await fetch(edUrl("/api/settings?archive=1"), { cache: "no-store" });
     const j = r.ok ? await r.json() : {};
     if (state.agArch) { state.agArch.weeks = j.weeks || []; if (state.agArch.weeks[0]) state.agArch.open.add(state.agArch.weeks[0][0].date); }
   } catch (e) { if (state.agArch) state.agArch.weeks = []; toast("Não foi possível abrir o arquivo agora."); }

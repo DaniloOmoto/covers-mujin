@@ -615,3 +615,7 @@ Para ver a versão que os visitantes recebem (arquivos juntos e compactados), ro
 Ao gerar um card (html2canvas), as fotos de sites que não permitem o desenho pelo navegador (CORS) passam por `GET /api/artwork?img=<url>`: só endereços http(s) de hosts públicos, até 4 MB, apenas imagens, com o site como referer (se o site recusar, a foto fica de fora e aparecem as iniciais).
 
 Fotos do **kprofiles.com** aparecem nas páginas, mas o site recusa o uso das imagens em outros sites; por isso elas não entram nos cards gerados: no card comemorativo do Debut entra a foto automática do jogo (Deezer) ou, sem ela, as iniciais. Para ter a foto do idol nos cards, use uma imagem da **Wikipédia**: no editor "Idols do Debut", "Buscar fotos" traz também as imagens de licença livre dos artigos da Wikipédia (em inglês e coreano, marcadas com **W**), que o Wikimedia Commons libera para uso em outros sites.
+
+### Cache das leituras
+
+As leituras públicas (episódios, grupos, configurações, idols do Debut, arquivo da agenda) ficam 60 segundos no cache da Vercel, e as enquetes 20 segundos (`readCache` em `api/_lib.js`); enquanto o cache se renova, o visitante recebe a versão anterior. Assim o mesmo dado não é lido do Redis a cada visita. Quem está logado como editor sempre lê direto do banco (o site acrescenta `ed=1` às leituras de editor). Uma mudança leva até 1 minuto para aparecer para os visitantes.

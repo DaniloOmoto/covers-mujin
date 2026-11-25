@@ -72,7 +72,7 @@ let dbAdj = null;
 const dbAdjKey = (name, group) => normText(name).replace(/\s+/g, " ") + "|" + normText(group).replace(/\s+/g, " ");
 async function dbAdjLoad(force) {
   if (dbAdj && !force) return dbAdj;
-  try { const r = await fetch("/api/settings?debut=1", { cache: "no-store" }); const j = r.ok ? await r.json() : {}; dbAdj = j.debutIdols || {}; } catch (e) { dbAdj = dbAdj || {}; }
+  try { const r = await fetch(edUrl("/api/settings?debut=1"), { cache: "no-store" }); const j = r.ok ? await r.json() : {}; dbAdj = j.debutIdols || {}; } catch (e) { dbAdj = dbAdj || {}; }
   return dbAdj;
 }
 // an idol with the editors' numbers and photo, when there are any

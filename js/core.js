@@ -69,11 +69,14 @@ function sanitizeEp(ep) {
     seq: Number(ep.seq) || 0,
   };
 }
+const edUrl = (u) => (state.pw && !/[?&]ed=1(&|$)/.test(u) ? u + (u.includes("?") ? "&" : "?") + "ed=1" : u);
 async function api(path, opts = {}) {
   const headers = { "Content-Type": "application/json" };
   if (state.pw) headers["x-app-password"] = state.pw;
   // the name shown in "Modificações" (encoded: headers only take plain characters)
   if (state.pw && typeof editorName === "function" && editorName()) headers["x-editor"] = encodeURIComponent(editorName());
+  // an editor's reads skip Vercel's cache (see readCache in api/_lib.js)
+  if (state.pw && (!opts.method || opts.method === "GET")) path = edUrl(path);
   const r = await fetch(path, { ...opts, headers });
   let body = null; try { body = await r.json(); } catch (e) {}
   if (!r.ok) {

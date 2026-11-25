@@ -108,6 +108,12 @@ export function isEditor(req) {
   const a = createHash("sha256").update(String(req.headers["x-app-password"] || "")).digest();
   return timingSafeEqual(a, createHash("sha256").update(expected).digest());
 }
+// the public reads: kept a minute in Vercel's cache (served from there while it refreshes), so the same data is not read
+// from Redis for every visitor. Editors' reads (?ed=1, or the password) always come fresh.
+export function readCache(req, seconds = 60) {
+  const ed = /[?&]ed=1(&|$)/.test(String(req.url || "")) || (req.query && req.query.ed === "1") || !!(req.headers && req.headers["x-app-password"]);
+  return { "Cache-Control": ed ? "no-store" : `public, max-age=0, s-maxage=${seconds}, stale-while-revalidate=${seconds * 5}` };
+}
 export function checkAuth(req, res) {
   const expected = process.env.APP_PASSWORD;
   if (!expected) { send(res, 500, { error: "Defina a variável APP_PASSWORD no painel da Vercel." }); return false; }

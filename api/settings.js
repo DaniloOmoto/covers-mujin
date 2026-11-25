@@ -18,7 +18,7 @@
 // GET  /api/settings?stats=1&days=30     -> { days: [{ date, views, visitors, votes, answers, v: { section: n } }] } (password)
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
 // PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
-import { STATS_PREFIX, STAT_VIEWS, statDay, statInc } from "./_lib.js";
+import { readCache, STATS_PREFIX, STAT_VIEWS, statDay, statInc } from "./_lib.js";
 import { redis, send, checkAuth, isEditor, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda, cleanArtistAliases } from "./_lib.js";
 import { logChange, describeAgenda, describeMarathon, withUndo, fieldOp } from "./_log.js";
 import { captureError } from "./_sentry.js";
@@ -183,13 +183,13 @@ export default async function handler(req, res) {
       return send(res, 200, tr, { "Cache-Control": "no-store" });
     }
     if (req.method === "GET" && (qp.get("debut") || (req.query && req.query.debut))) {
-      return send(res, 200, { debutIdols: cleanDebutIdols(parse(await db.hget(SETTINGS_KEY, "debutidols"))) }, { "Cache-Control": "no-store" });
+      return send(res, 200, { debutIdols: cleanDebutIdols(parse(await db.hget(SETTINGS_KEY, "debutidols"))) }, readCache(req));
     }
     if (req.method === "GET" && (req.query ? req.query.archive : new URL(req.url, "http://x").searchParams.get("archive"))) {
       const all = (await db.hgetall(ARCHIVE_KEY)) || {};
       const weeks = Object.entries(all).map(([, v]) => cleanAgenda({ week: parse(v), links: [], contents: [] })).filter(Boolean).map((a) => a.week)
         .sort((a, b) => b[0].date.localeCompare(a[0].date)).slice(0, ARCHIVE_MAX);
-      return send(res, 200, { weeks }, { "Cache-Control": "no-store" });
+      return send(res, 200, { weeks }, readCache(req));
     }
     if (req.method === "GET") {
       let all = (await db.hgetall(SETTINGS_KEY)) || {};
@@ -198,7 +198,7 @@ export default async function handler(req, res) {
       // scheduled banners stay hidden from visitors until their time
       const specials = cleanSpecials(parse(all.specials)).filter((e) => editor || !e.pubAt || e.pubAt <= now);
       return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)), specials, spLayout: cleanSpLayout(parse(all.splayout)), artistAliases: cleanArtistAliases(parse(all.artistaliases)), ytPromo: cleanPromo(parse(all.ytpromo)), agLayout: cleanAgLayout(parse(all.aglayout)),
-        ...(editor ? { agSched: cleanSched(parse(all.agsched)) } : {}) }, { "Cache-Control": "no-store" });
+        ...(editor ? { agSched: cleanSched(parse(all.agsched)) } : {}) }, editor ? { "Cache-Control": "no-store" } : readCache(req));
     }
     if (!checkAuth(req, res)) return;
     if (!requireDb(res)) return;

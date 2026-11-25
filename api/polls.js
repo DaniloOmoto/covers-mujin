@@ -10,7 +10,7 @@
 // PUT    /api/polls?form=f-1  { form }            -> creates or edits a form                                        (password)
 // DELETE /api/polls?form=f-1                     -> deletes the form and its answers; &resp=<rid> deletes one answer (password)
 import { createHash } from "node:crypto";
-import { redis, send, checkAuth, isEditor, readBody, requireDb, statInc } from "./_lib.js";
+import { readCache, redis, send, checkAuth, isEditor, readBody, requireDb, statInc } from "./_lib.js";
 import { captureError } from "./_sentry.js";
 import { logChange, fieldOp } from "./_log.js";
 import { FORMVIEW_KEY, cleanView } from "./_forms.js";
@@ -126,7 +126,7 @@ export default async function handler(req, res) {
       const editor = isEditor(req), byId = Object.fromEntries(folders.map((f) => [f.id, f]));
       const rawForms = Object.values((await db.hgetall(FORM_KEY)) || {}).map(parse).filter(Boolean);
       const forms = await Promise.all(rawForms.map(async (f) => formMeta(f, Object.keys((await db.hgetall(respKey(f.id))) || {}).length)));
-      return send(res, 200, { polls: polls.filter(Boolean).map((p) => forPublic(p, byId[p.folder], editor)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), folders, forms: forms.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) }, { "Cache-Control": "no-store" });
+      return send(res, 200, { polls: polls.filter(Boolean).map((p) => forPublic(p, byId[p.folder], editor)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), folders, forms: forms.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) }, editor ? { "Cache-Control": "no-store" } : readCache(req, 20));
     }
     if (req.method === "POST") { // a vote
       if (!requireDb(res)) return;
