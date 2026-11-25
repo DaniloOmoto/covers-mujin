@@ -116,6 +116,7 @@ async function dbnOnMsg(name, d, from) {
   if (fromHost || (!dbn.lobby && (name === "lobby" || name === "state"))) { dbn.hostSeen = Date.now(); if (d.now) dbNet.skew = d.now - Date.now(); }
   if (dbNet.host) {
     if (name === "hello") return dbnHello(from, d);
+    if (name === "lready") { const pl = dbn.lobby && dbn.lobby.players.find((x) => x.pid === from); if (pl && !dbn.lobby.started) { pl.ready = !!d.v; dbnLobby(); dbRender(); } return; }
     if (name === "bye") { if (dbn.lobby && !dbn.lobby.started) { dbn.lobby.players = dbn.lobby.players.filter((p) => p.pid !== from); dbnLobby(); dbRender(); } return; }
     if (name === "act" && DB) { const ti = DB.teams.findIndex((t) => t.pid === from); if (ti >= 0) dbAct(ti, d); return; }
     return;
@@ -279,13 +280,16 @@ function dbNetHtml() {
       ${dbn.err ? `<p class="db-wait">⚠️ ${esc(dbn.err)}</p>` : ""}</section>
     <div class="dbn-grid">
       <section class="panel"><div class="panel-head"><h2>Jogadores</h2><span class="pill">${n} de ${DBN_MAX}</span></div>
-        <ul class="dbn-players">${L.players.map((p) => `<li><span class="dbn-dot${dbn.here.has(p.pid) ? " on" : ""}" title="${dbn.here.has(p.pid) ? "conectado" : "desconectado"}"></span><b>${esc(p.name)}</b>${p.pid === L.host ? ` <small>👑 anfitrião</small>` : ""}${p.pid === dbNet.pid ? ` <small>você</small>` : ""}</li>`).join("")}</ul>
+        <ul class="dbn-players">${L.players.map((p) => `<li><span class="dbn-dot${dbn.here.has(p.pid) ? " on" : ""}" title="${dbn.here.has(p.pid) ? "conectado" : "desconectado"}"></span><b>${esc(p.name)}</b>${p.pid === L.host ? ` <small>👑 anfitrião</small>` : ""}${p.pid === dbNet.pid ? ` <small>você</small>` : ""}<span class="dbn-st${p.pid === L.host || p.ready ? " ok" : ""}">${p.pid === L.host ? "cria a sala" : p.ready ? "✓ pronto" : "⏳ não está pronto"}</span></li>`).join("")}</ul>
         <p class="hint">${S.rivals ? `Mais ${plural(Number(S.rivals), "grupo de bots", "grupos de bots")} na geração.` : "Sem bots: só os jogadores."}</p></section>
       <section class="panel"><div class="panel-head"><h2>Regras</h2></div>
         <div class="db-row dbn-rules">${DBN_RULES.map(([k, l, opts]) => host
           ? `<label class="field"><span>${l}</span><select data-dbn-rule="${k}">${opts.map(([v, t]) => `<option value="${esc(String(v))}"${String(S[k]) === String(v) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`
           : `<div class="field"><span>${l}</span><b>${esc((opts.find(([v]) => String(v) === String(S[k])) || [, "—"])[1])}</b></div>`).join("")}</div>
-        <div class="db-acts">${host ? `<button class="btn primary" type="button" data-dbn="start"${n >= 2 ? "" : " disabled"}>Começar o leilão</button>${n < 2 ? `<span class="hint">Esperando pelo menos mais 1 jogador.</span>` : ""}` : `<span class="hint">⏳ Esperando o anfitrião começar.</span>`}
+        <div class="db-acts">${host ? (() => {
+          const others = L.players.filter((p) => p.pid !== L.host), ready = others.filter((p) => p.ready).length, all = others.length > 0 && ready === others.length, can = n + Number(S.rivals || 0) >= 2;
+          return `<button class="btn primary" type="button" data-dbn="start"${can ? "" : " disabled"}>${all ? "Começar o leilão" : "Forçar o começo"}</button><span class="hint">${!can ? "Chame alguém ou ponha pelo menos 1 grupo de bots." : others.length ? `${ready} de ${others.length} ${others.length === 1 ? "jogador pronto" : "jogadores prontos"}${all ? "" : ": quem não estiver pronto entra assim mesmo"}` : "Ninguém entrou ainda: dá para jogar só contra os bots."}</span>`;
+        })() : (() => { const me = L.players.find((p) => p.pid === dbNet.pid), rd = me && me.ready; return `<button class="btn${rd ? "" : " primary"}" type="button" data-dbn="ready">${rd ? "✓ Pronto (desmarcar)" : "Estou pronto"}</button><span class="hint">⏳ Esperando o anfitrião começar.</span>`; })()}
           <button class="btn ghost" type="button" data-dbn="leave">${host ? "Fechar a sala" : "Sair da sala"}</button></div></section>
     </div>`;
 }
@@ -293,8 +297,16 @@ function dbNetHtml() {
 function dbNetBarHtml() {
   if (!dbNet.on || !DB) return "";
   const hostOn = dbNet.host || !dbn.lobby || dbn.here.has(dbn.lobby.host);
-  const humans = DB.teams.filter((t) => t.human);
-  return `<div class="dbn-bar"><span>🎮 Sala <b>${esc(dbNet.room)}</b></span><span class="dbn-who">${humans.map((t) => `<span><i class="dbn-dot${dbn.here.has(t.pid) ? " on" : ""}"></i>${esc(t.name)}${t.pid === dbNet.pid ? " (você)" : ""}</span>`).join("")}</span>
+  // each player and where they are in this step: chose / ready / passed (a green check) or still deciding
+  const st = (t, i) => {
+    if (DB.phase === "year") return (DB.picks || {})[i] ? ["ok", "✓ escolheu"] : ["", "⏳ escolhendo"];
+    if (DB.phase === "reveal" || DB.phase === "year-result") return (DB.ready || {})[i] ? ["ok", "✓ pronto"] : ["", "⏳"];
+    if (DB.phase === "auction" && DB.lot) return dbNeed(t) <= 0 ? ["ok", "✓ completo"] : (DB.lot.pass || {})[i] ? ["", "passou"] : DB.lot.lead === i ? ["ok", "na frente"] : ["", ""];
+    return ["", ""];
+  };
+  return `<div class="dbn-bar"><span>🎮 Sala <b>${esc(dbNet.room)}</b></span><span class="dbn-who">${DB.teams.map((t, i) => (t.human ? [t, i] : null)).filter(Boolean).map(([t, i]) => { const [c, l] = st(t, i); return `<span class="dbn-chip ${c}" title="${dbn.here.has(t.pid) ? "conectado" : "desconectado"}"><i class="dbn-dot${dbn.here.has(t.pid) ? " on" : ""}"></i>${esc(t.name)}${t.pid === dbNet.pid ? " (você)" : ""}${l ? ` <em>${l}</em>` : ""}</span>`; }).join("")}</span>
+    ${dbNet.host && DB.phase === "auction" && DB.lot ? `<button class="btn sm ghost" type="button" data-db="force" title="Fecha o lote agora: leva quem está na frente">Encerrar o lote</button>` : ""}
+    ${dbNet.host && ["year", "reveal", "year-result"].includes(DB.phase) ? `<button class="btn sm ghost" type="button" data-db="force" title="O jogo escolhe por quem falta e segue">Forçar a rodada</button>` : ""}
     <button class="btn sm ghost" type="button" data-dbn="copy">Copiar link</button><button class="btn sm ghost" type="button" data-dbn="leave">${dbNet.host ? "Fechar a sala" : "Sair"}</button></div>
     ${hostOn ? "" : `<p class="db-wait">⏸️ O anfitrião saiu da sala. A partida continua quando ele voltar (é o navegador dele que roda o jogo).</p>`}
     ${dbn.err ? `<p class="db-wait">⚠️ ${esc(dbn.err)}</p>` : ""}`;
@@ -321,6 +333,7 @@ document.addEventListener("click", async (ev) => {
   const act = b.dataset.dbn;
   if (act === "copy") { try { await navigator.clipboard.writeText(dbnLink()); toast("Link da sala copiado."); } catch (e) { toast(dbnLink()); } }
   else if (act === "leave") dbNetLeave();
+  else if (act === "ready" && !dbNet.host && dbn.lobby) { const me = dbn.lobby.players.find((p) => p.pid === dbNet.pid); const v = !(me && me.ready); if (me) me.ready = v; dbnSend("lready", { v }); dbRender(); }
   else if (act === "start" && dbNet.host && dbn.lobby && !dbn.lobby.started) {
     b.disabled = true;
     const L = dbn.lobby, ok = await dbStart({ ...L.setup, name: "" }, L.players.map((p) => ({ pid: p.pid, name: p.name })));
