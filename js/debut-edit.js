@@ -27,7 +27,7 @@ function dbeRender() {
   const list = all.filter((x) => (!q || normText(x.base.name + " " + x.base.group).includes(q)) && (!dbe.group || x.base.group === dbe.group) && (!dbe.only || x.adj));
   const nAdj = all.filter((x) => x.adj).length, ro = !state.canEdit;
   el.innerHTML = `<section class="panel dbe-head">
-      <p class="hint">Aqui você muda os atributos (1 a 99) e a foto de cada idol do Debut. Vale para todas as partidas novas, em qualquer navegador. Sem ajuste, o jogo usa os números dele e a foto encontrada automaticamente (ou a do grupo).</p>
+      <p class="hint">Aqui você muda os atributos (1 a 99) e a foto de cada idol do Idol Draft. Vale para todas as partidas novas, em qualquer navegador. Sem ajuste, o jogo usa os números dele e a foto encontrada automaticamente (ou a do grupo).</p>
       ${ro ? `<p class="db-secret">🔒 Entre para editar (botão “Entrar para editar”) para salvar mudanças.</p>` : ""}
       <div class="dbe-filters">
         <label class="field"><span>Buscar idol ou grupo</span><input type="search" id="dbe-q" value="${esc(dbe.q)}" placeholder="Ex.: Yuqi, IVE…"></label>

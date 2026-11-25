@@ -247,7 +247,7 @@ export default async function handler(req, res) {
           a.add && !b && "Adicionado ao jogo" + (a.k ? ` (${{ girl: "girl group", boy: "boy group", coed: "grupo misto" }[a.k]})` : ""),
           ...(a.s ? Object.keys(L).filter((x) => !b || !b.s || b.s[x] !== a.s[x]).map((x) => `${L[x]}: ${a.s[x]}`) : b && b.s ? ["Atributos: os do jogo"] : []),
           (a.p || "") !== ((b && b.p) || "") && (a.p ? "Foto trocada" : "Foto: a automática")].filter(Boolean);
-        await logChange(req, withUndo({ area: "debut", action: "editado", title: `Idol do Debut: ${name}`, details: d.length ? d : ["Salvo sem mudanças"] }, [fieldOp(SETTINGS_KEY, "debutidols", raw, r.idols)]));
+        await logChange(req, withUndo({ area: "debut", action: "editado", title: `Idol do Idol Draft: ${name}`, details: d.length ? d : ["Salvo sem mudanças"] }, [fieldOp(SETTINGS_KEY, "debutidols", raw, r.idols)]));
         return send(res, 200, { debutIdols: r.idols });
       }
       if (body.agLayout !== undefined) {
