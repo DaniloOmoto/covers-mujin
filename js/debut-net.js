@@ -231,7 +231,7 @@ async function dbnCreate(name, pd, max) {
   const ok = await dbnConnect(dbnCode(), true, name, pd); if (!ok) return;
   DB = null;
   dbn.lobby = { host: dbNet.pid, started: false, max: Math.max(2, Math.min(DBN_MAX, Number(max) || 4)), players: [{ pid: dbNet.pid, name, pd: pd || "" }],
-    setup: { kind: "girl", size: 5, rivals: 2, extra: 3, coins: 100, hide: true, years: 10, sim: 20, turn: 60 } };
+    setup: { kind: "girl", size: 5, rivals: 2, extra: 3, coins: 100, hide: true, years: 8, sim: 20, turn: 60 } };
   dbnLobby(); dbRender();
 }
 async function dbnJoin(code, name, pd) {
