@@ -81,9 +81,11 @@ async function dbPool() {
   if (!dbSeedGroups) { try { const r = await fetch("/data/seed-groups.json"); dbSeedGroups = r.ok ? await r.json() : []; } catch (e) { dbSeedGroups = []; } }
   const seen = new Map();
   for (const g of [...state.groups.values(), ...dbSeedGroups]) for (const m of g.members || []) {
-    const name = String(m.name || "").trim(), k = normText(name) + "|" + normText(g.name); if (!name || seen.has(k)) continue;
+    const name = String(m.name || "").trim(), k = dbAdjKey(name, g.name); if (!name || seen.has(k)) continue;
     seen.set(k, { ...dbAdjusted(dbIdol(name, g.name)), kind: dbGroupKind(g.name) });
   }
+  // the idols the editors added by hand (Idols do Debut)
+  for (const [k, o] of Object.entries(dbAdj || {})) if (o.add && !seen.has(k)) seen.set(k, { ...dbAdjusted(dbIdol(o.n, o.g)), kind: o.k || dbGroupKind(o.g) });
   return [...seen.values()];
 }
 const dbOvr = (s) => Math.round((s.voc + s.dan + s.rap + s.vis + s.stg) / 5 + Math.max(s.voc, s.dan, s.rap, s.vis, s.stg) / 10);

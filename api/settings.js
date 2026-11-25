@@ -215,9 +215,10 @@ export default async function handler(req, res) {
         const raw = await db.hget(SETTINGS_KEY, "debutidols"), before = cleanDebutIdols(parse(raw)), r = applyDebutIdol(before, body.debutIdol);
         if (r.error) return send(res, 400, { error: r.error });
         await db.hset(SETTINGS_KEY, { debutidols: JSON.stringify(r.idols) });
-        const k = body.debutIdol.key, b = before[k], a = r.idols[k], name = String(body.debutIdol.label || k).slice(0, 120);
+        const k = r.key, b = before[k], a = r.idols[k], name = String(body.debutIdol.label || (a && a.add ? `${a.n} (${a.g})` : k)).slice(0, 120);
         const L = { voc: "Vocal", dan: "Dança", rap: "Rap", vis: "Visual", stg: "Palco" };
-        const d = !a ? ["Voltou aos números do jogo"] : [
+        const d = !a ? [b && b.add ? "Excluído do jogo" : "Voltou aos números do jogo"] : [
+          a.add && !b && "Adicionado ao jogo" + (a.k ? ` (${{ girl: "girl group", boy: "boy group", coed: "grupo misto" }[a.k]})` : ""),
           ...(a.s ? Object.keys(L).filter((x) => !b || !b.s || b.s[x] !== a.s[x]).map((x) => `${L[x]}: ${a.s[x]}`) : b && b.s ? ["Atributos: os do jogo"] : []),
           (a.p || "") !== ((b && b.p) || "") && (a.p ? "Foto trocada" : "Foto: a automática")].filter(Boolean);
         await logChange(req, withUndo({ area: "debut", action: "editado", title: `Idol do Debut: ${name}`, details: d.length ? d : ["Salvo sem mudanças"] }, [fieldOp(SETTINGS_KEY, "debutidols", raw, r.idols)]));

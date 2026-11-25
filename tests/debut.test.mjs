@@ -22,3 +22,12 @@ test("debut idol change: set and reset", () => {
   assert.deepEqual(r.idols, {});
   assert.ok(applyDebutIdol({}, { key: "bad" }).error);
 });
+test("debut idol added by hand", () => {
+  let r = applyDebutIdol({}, { add: true, isNew: true, n: " Ana ", g: "LUNA", k: "girl", s: { voc: 80, dan: 70, rap: 60, vis: 90, stg: 75 } });
+  assert.deepEqual(r.idols, { "ana|luna": { add: true, n: "Ana", g: "LUNA", k: "girl", s: { voc: 80, dan: 70, rap: 60, vis: 90, stg: 75 } } });
+  assert.ok(applyDebutIdol(r.idols, { add: true, isNew: true, n: "ana", g: "luna" }).error); // already there
+  assert.deepEqual(applyDebutIdol({}, { add: true, n: "Bo", g: "X", k: "nope" }).idols, { "bo|x": { add: true, n: "Bo", g: "X", k: "" } });
+  assert.ok(applyDebutIdol({}, { add: true, n: "", g: "X" }).error);
+  assert.deepEqual(applyDebutIdol(r.idols, { key: "ana|luna", reset: true }).idols, {});
+  assert.deepEqual(cleanDebutIdols({ "wrong|key": { add: true, n: "Ana", g: "LUNA" } }), {}); // key must match the name
+});
