@@ -2352,3 +2352,5 @@
 #v-debut .st-sab-n { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 0; font-size: 12px; color: var(--c-on-var); }
 #v-debut .st-sab-n .msym { font-size: 16px; color: #fb7185; }
 @media (max-width: 640px) { #v-debut .st-sab-b, #v-debut .st-sab-lv { grid-template-columns: 1fr; } }
+/* the bots' personality, next to their name in the auction */
+#v-debut .st-pers { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .02em; vertical-align: middle; color: var(--c-on-sec-cont); background: var(--c-sec-cont); }
