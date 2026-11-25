@@ -95,6 +95,9 @@ const DB_EXTRA = [
   { name: "IU", group: "Solista", kind: "girl", solo: true },
   ...["Jisoo", "Jennie", "Rosé", "Lisa"].map((name) => ({ name, group: "BLACKPINK", kind: "girl" })),
   ...["RM", "Jin", "Suga", "J-Hope", "Jimin", "V", "Jungkook"].map((name) => ({ name, group: "BTS", kind: "boy" })),
+  ...["Karina", "Giselle", "Winter", "Ningning"].map((name) => ({ name, group: "aespa", kind: "girl" })),
+  ...["Nayeon", "Jeongyeon", "Momo", "Sana", "Jihyo", "Mina", "Dahyun", "Chaeyoung", "Tzuyu"].map((name) => ({ name, group: "TWICE", kind: "girl" })),
+  ...["Jiwoo", "Carmen", "Yuha", "Stella", "Juun", "A-na", "Ian", "Ye-on"].map((name) => ({ name, group: "Hearts2Hearts", kind: "girl" })),
 ];
 // the stars (Estrela and Lenda, geral 82 or more) are a bit above the average in everything: +2 in each attribute
 function dbStarBoost(x) {
@@ -102,20 +105,22 @@ function dbStarBoost(x) {
   const s = Object.fromEntries(DB_STATS.map(([k]) => [k, Math.min(99, x.s[k] + 2)]));
   return { ...x, s, ovr: dbOvr(s) };
 }
+// an idol the editors took out of the game
+const dbOut = (k) => !!(dbAdj && dbAdj[k] && dbAdj[k].x);
 async function dbPool() {
   await Promise.all([dbAdjLoad(), dbStatsLoad()]);
   if (!dbSeedGroups) { try { const r = await fetch("/data/seed-groups.json"); dbSeedGroups = r.ok ? await r.json() : []; } catch (e) { dbSeedGroups = []; } }
   const seen = new Map();
   for (const g of [...state.groups.values(), ...dbSeedGroups]) for (const m of g.members || []) {
-    const name = String(m.name || "").trim(), k = dbAdjKey(name, g.name); if (!name || seen.has(k)) continue;
+    const name = String(m.name || "").trim(), k = dbAdjKey(name, g.name); if (!name || seen.has(k) || dbOut(k)) continue;
     seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(name, g.name)), kind: dbGroupKind(g.name) }));
   }
-  for (const e of DB_EXTRA) { const k = dbAdjKey(e.name, e.group); if (!seen.has(k)) seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(e.name, e.group)), kind: e.kind, solo: e.solo })); }
+  for (const e of DB_EXTRA) { const k = dbAdjKey(e.name, e.group); if (!seen.has(k) && !dbOut(k)) seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(e.name, e.group)), kind: e.kind, solo: e.solo })); }
   // the idols the editors added by hand (Idols do Debut)
   for (const [k, o] of Object.entries(dbAdj || {})) if (o.add && !seen.has(k)) seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(o.n, o.g)), kind: o.k || dbGroupKind(o.g) }));
   return [...seen.values()];
 }
-const dbOvr = (s) => Math.round((s.voc + s.dan + s.rap + s.vis + s.stg) / 5 + Math.max(s.voc, s.dan, s.rap, s.vis, s.stg) / 10);
+const dbOvr = (s) => Math.min(99, Math.round((s.voc + s.dan + s.rap + s.vis + s.stg) / 5 + Math.max(s.voc, s.dan, s.rap, s.vis, s.stg) / 10));
 // an idol: the researched attributes when there are some, otherwise made up from the name (always the same)
 function dbIdol(name, group) {
   const real = dbStatsSeed && dbStatsSeed[dbAdjKey(name, group)];
@@ -558,7 +563,7 @@ function dbTurnTick() {
   if (!DB || !DB.deadline || !dbNet.on || !["year", "reveal", "year-result"].includes(DB.phase)) { if (el) el.textContent = ""; dbTurnFloat(null); return; }
   const left = DB.deadline - (Date.now() + (dbNet.host ? 0 : dbNet.skew)), mi = dbMeI(), key = `${DB.gid}:${DB.phase}:${DB.year}`;
   dbTurnFloat(left, key);
-  if (el) { const sec = Math.max(0, Math.ceil(left / 1000)); el.textContent = left > 0 ? `⏱ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : "⏱ tempo esgotado"; el.className = "db-turn" + (left < 10000 ? " crit" : ""); }
+  if (el) { const sec = Math.max(0, Math.ceil(left / 1000)); el.textContent = left > 0 ? `Tempo restante: ${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}` : "Tempo esgotado"; el.className = "db-turn" + (left < 10000 ? " crit" : ""); }
   if (left > 0) return;
   if (dbLocal.autoKey !== key && mi >= 0) {
     if (DB.phase === "year" && !(DB.picks || {})[mi]) { dbLocal.autoKey = key; const c = dbRandChoice(dbMe(), dbLocal.pick); dbLocal.pick = {}; toast("O tempo acabou: o que faltava escolher foi sorteado."); dbDo({ a: "pick", c }); }
@@ -655,11 +660,6 @@ function debutHtml() {
 }
 // the auction's size, in words: "6 grupos × (5 + 3) = 48 idols no leilão"
 const dbLotCalc = (teams, size, extra) => `${plural(teams, "grupo", "grupos")} × (${size} + ${extra}) = <b>${teams * (size + extra)} idols</b> no leilão`;
-// the tip under the solo form: how much to spend on the first idol, and the auction's size
-function dbSetupTip(f) {
-  const size = Number(f.size) || 5, rivals = Number(f.rivals) || 0, extra = Number(f.extra) || 3, coins = Number(f.coins) || 100;
-  return `${msym("tips_and_updates")}<div><span>Dica de estratégia do Tohr</span><p>Com ${size} integrantes e ${coins} moedas, não gaste mais de <b>${Math.round(coins * .35)} moedas</b> no primeiro idol: guarde reserva para disputar o Center no fim. ${dbLotCalc(1 + rivals, size, extra)}.</p></div>`;
-}
 const DB_STEPS = [["gavel", "O leilão", "Dispute lances rápidos por cada idol sorteado. As moedas são finitas: paciência e timing batem lances impulsivos."],
   ["group_work", "Formação & cargos", "Escale Líder, Main Vocal, Main Dancer, Visual e Center. Ex-colegas de grupo dão química no palco."],
   ["album", "Comebacks anuais", "A cada ano escolha gênero, conceito, coreografia, treino e investimentos, e case com as tendências sorteadas. Cuidado com a fadiga."],
@@ -686,7 +686,6 @@ function dbSetupHtml() {
           ${sel("hide", "Atributos no leilão", [["", "Visíveis (estratégico)", 1], ["1", "Escondidos (blind draft)"]])}
           ${sel("years", "Duração da carreira", DB_YEARS.map((n) => [n, `${n} anos${n === 15 ? " (padrão)" : n <= 8 ? " (rápida)" : ""}`, n === 15]), "wide")}
         </div>
-        <div class="st-tip" id="db-setup-tip">${dbSetupTip({})}</div>
         <button class="st-go" type="submit">${msym("gavel")} Começar o leilão</button>
       </form>
     </div>
@@ -694,8 +693,6 @@ function dbSetupHtml() {
       <div class="st-steps-g">${DB_STEPS.map(([ic, t, d], k) => `<div class="st-step"><div><b>${k + 1}</b>${msym(ic)}</div><span>${t}</span><p>${d}</p></div>`).join("")}</div></section>
     ${hall.length ? `<section class="panel db-hall"><div class="panel-head"><h2>Melhores carreiras neste navegador</h2></div><ol>${hall.map((h) => `<li><b>${esc(h.name)}</b><span>${esc(h.title)} · ${h.legacy} pontos de legado · ${h.years} anos${h.daesang ? ` · ${plural(h.daesang, "Daesang", "Daesangs")}` : ""}</span><small>${esc(h.members.join(", "))} · ${fmtDate(h.at)}</small></li>`).join("")}</ol></section>` : ""}`;
 }
-// the tip follows the form
-document.addEventListener("change", (ev) => { const f = ev.target.closest && ev.target.closest("[data-db-setup]"); if (!f) return; const tip = document.getElementById("db-setup-tip"); if (tip) tip.innerHTML = dbSetupTip({ size: f.size.value, rivals: f.rivals.value, extra: f.extra.value, coins: f.coins.value }); });
 // ---------- the auction, laid out like the Stitch "Leilão ao vivo" screen
 const DB_POS_ICON = { leader: "psychology", mvoc: "music_note", mdan: "sports_kabaddi", mrap: "mic", vis: "auto_awesome", center: "star", lvoc: "graphic_eq" };
 const DB_POS_NOTE = { leader: "Requer Palco alto", mvoc: "Harmonia principal de palco", mdan: "Centro da coreografia", mrap: "Flow e versos de rap", vis: "Engajamento de câmera", center: "O meio da formação", lvoc: "Divide os vocais" };
@@ -853,7 +850,7 @@ function dbWaitHtml(done, label) {
   if (!dbNet.on) return "";
   const missing = dbHumans().filter((i) => !(done || {})[i]).map((i) => DB.teams[i].name);
   if (!missing.length) return "";
-  return `<p class="db-wait">⏳ ${label || "Aguardando"}: <b>${missing.map(esc).join(", ")}</b>${dbNet.host ? ` <button class="btn sm ghost" type="button" data-db="force">Seguir sem esperar</button>` : ""}</p>`;
+  return `<div class="db-wait st-mpwait"><span>⏳</span><p>${label || "Aguardando"}: <b>${missing.map(esc).join(", ")}</b> <em>(aguardando ${missing.length > 1 ? "os outros jogadores" : "o outro jogador"}…)</em></p>${dbNet.host ? `<button class="btn sm ghost" type="button" data-db="force">${msym("fast_forward")} Seguir sem esperar</button>` : ""}</div>`;
 }
 const dbReadyBtn = (label) => { const done = dbNet.on && (DB.ready || {})[dbMeI()]; return done ? `<button class="btn primary" type="button" disabled>✓ Pronto</button>` : `<button class="btn primary" type="button" data-db="ready">${label}</button>`; };
 function dbRevealHtml() {

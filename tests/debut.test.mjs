@@ -53,3 +53,14 @@ test("ably key cleaned and checked", async () => {
   assert.equal(bad.ok, false); assert.equal(bad.code, 40101); assert.match(bad.error, /Invalid credentials/);
   assert.equal((await ablyCheck("nokey")).ok, false);
 });
+
+test("an idol can be taken out of the game and brought back", () => {
+  const out = applyDebutIdol({}, { key: "karina|aespa", x: true });
+  assert.deepEqual(out.idols["karina|aespa"], { x: true });
+  const kept = applyDebutIdol({}, { key: "karina|aespa", x: true, p: "https://upload.wikimedia.org/k.jpg" });
+  assert.equal(kept.idols["karina|aespa"].x, true); assert.equal(kept.idols["karina|aespa"].p, "https://upload.wikimedia.org/k.jpg");
+  const back = applyDebutIdol(out.idols, { key: "karina|aespa", reset: true });
+  assert.equal(back.idols["karina|aespa"], undefined);
+  assert.equal(cleanDebutIdol({ x: "yes" }), null); // only a real true
+  assert.equal(cleanDebutIdol({ add: true, n: "A", g: "B", x: true }).x, undefined); // added idols are deleted, not marked
+});

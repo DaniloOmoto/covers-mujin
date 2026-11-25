@@ -59,22 +59,24 @@ function dbeNewHtml(groups) {
 }
 function dbeCard(x, ro) {
   const n = x.now, pics = dbe.pics[x.key], dis = ro ? " disabled" : "";
-  return `<form class="panel dbe-card${x.adj ? " is-adj" : ""}" data-dbe-form="${esc(x.key)}">
-    <div class="dbe-top">${dbAv(n, true)}<div><b>${esc(n.name)}</b><small>${esc(n.group)} · geral ${n.ovr}${x.added ? ` · <span class="dbe-tag">adicionado</span>` : x.adj ? ` · <span class="dbe-tag">ajustado</span>` : ""}</small></div></div>
+  const out = !!(x.adj && x.adj.x);
+  return `<form class="panel dbe-card${x.adj ? " is-adj" : ""}${out ? " is-out" : ""}" data-dbe-form="${esc(x.key)}">
+    <div class="dbe-top">${dbAv(n, true)}<div><b>${esc(n.name)}</b><small>${esc(n.group)} · geral ${n.ovr}${out ? ` · <span class="dbe-tag out">excluído do jogo</span>` : x.added ? ` · <span class="dbe-tag">adicionado</span>` : x.adj ? ` · <span class="dbe-tag">ajustado</span>` : ""}</small></div></div>
     <div class="dbe-stats">${DB_STATS.map(([k, l]) => `<label><span>${l}</span><input type="number" name="${k}" min="1" max="99" step="1" value="${n.s[k]}"${dis}>${x.base.s[k] !== n.s[k] ? `<small title="Número do jogo">jogo: ${x.base.s[k]}</small>` : ""}</label>`).join("")}</div>
     ${x.added ? `<label class="field dbe-url"><span>Tipo</span><select name="k"${dis}>${DBE_KINDS.map(([v, l]) => `<option value="${v}"${(x.adj.k || "") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
     <label class="field dbe-url"><span>Foto (endereço da imagem, https://…)</span><input type="url" name="p" value="${esc((x.adj && x.adj.p) || "")}" placeholder="Vazio = automática"${dis}></label>
     ${pics ? `<div class="dbe-pics">${pics.length ? pics.map((o) => `<button type="button" class="pick-opt${o.wiki ? " wiki" : ""}" data-dbe="usepic" data-url="${esc(o.url)}" title="${esc(o.label || "")}"><img src="${esc(o.url)}" alt="" loading="lazy">${o.wiki ? `<i>W</i>` : ""}</button>`).join("") : `<span class="hint">Nenhuma foto encontrada. Cole o endereço de uma imagem acima.</span>`}</div>` : ""}
     <div class="db-acts">${ro ? "" : `<button class="btn sm primary" type="submit"${dbe.busy === x.key ? " disabled" : ""}>Salvar</button>`}
       <button class="btn sm ghost" type="button" data-dbe="pics"${dis}>${pics === null ? "Buscando…" : "Buscar fotos"}</button>
-      ${x.adj && !ro ? `<button class="btn sm ghost${x.added ? " danger" : ""}" type="button" data-dbe="reset">${x.added ? (dbe.delArm === x.key ? "Excluir mesmo?" : "Excluir do jogo") : "Voltar ao padrão"}</button>` : ""}</div>
+      ${ro ? "" : out ? `<button class="btn sm ghost" type="button" data-dbe="reset">Voltar ao jogo</button>`
+        : `${x.adj && !x.added ? `<button class="btn sm ghost" type="button" data-dbe="reset">Voltar ao padrão</button>` : ""}<button class="btn sm ghost danger" type="button" data-dbe="${x.added ? "reset" : "out"}">${dbe.delArm === x.key ? "Excluir mesmo?" : "Excluir do jogo"}</button>`}</div>
   </form>`;
 }
 async function dbeSave(key, change, label) {
   dbe.busy = key; dbeRender();
   try {
     const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ debutIdol: { key, label, ...change } }) });
-    dbAdj = j.debutIdols || {}; toast(change.reset ? (change.del ? "Idol excluído do jogo." : "Idol voltou ao padrão do jogo.") : change.isNew ? "Idol adicionado ao jogo." : "Idol salvo. Vale para as próximas partidas.");
+    dbAdj = j.debutIdols || {}; toast(change.x ? "Idol excluído do jogo. Ele não entra nas próximas partidas." : change.reset ? (change.del ? "Idol excluído do jogo." : "Idol voltou ao padrão do jogo.") : change.isNew ? "Idol adicionado ao jogo." : "Idol salvo. Vale para as próximas partidas.");
     if (change.isNew) dbe.adding = false;
   } catch (e) { toast(errMsg(e)); }
   dbe.busy = null; dbeRender();
@@ -114,6 +116,11 @@ document.addEventListener("click", async (ev) => {
     const x = dbeIdols().find((i) => i.key === key);
     if (x && x.added && dbe.delArm !== key) { dbe.delArm = key; dbeRender(); return; }
     dbe.delArm = null; dbeSave(key, { reset: true, del: !!(x && x.added) }, x ? `${x.base.name} (${x.base.group})` : key);
+  }
+  else if (act === "out") { // a game idol out of the game: kept as a mark, so "Voltar ao jogo" brings it back
+    const x = dbeIdols().find((i) => i.key === key); if (!x) return;
+    if (dbe.delArm !== key) { dbe.delArm = key; dbeRender(); return; }
+    dbe.delArm = null; dbeSave(key, { x: true, ...(x.adj && x.adj.s ? { s: x.adj.s } : {}), ...(x.adj && x.adj.p ? { p: x.adj.p } : {}) }, `${x.base.name} (${x.base.group})`);
   }
   else if (act === "usepic") { f.p.value = b.dataset.url; for (const o of f.querySelectorAll(".pick-opt")) o.classList.toggle("on", o === b); }
   else if (act === "pics") {
