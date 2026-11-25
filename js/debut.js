@@ -305,8 +305,9 @@ async function dbStart(setup, humans) {
     // the lots go on sale; a few more wait in reserve for whoever is still short of members at the end
     pool: pool.slice(0, lots).map((x) => x.id), reserve: pool.slice(lots, lots + 40).map((x) => x.id),
     idols: Object.fromEntries(pool.slice(0, lots + 40).map((x) => [x.id, x])), lotN: 0, lots, log: [],
+    introUntil: Date.now() + DB_INTRO_MS, // the opening animation, then the first lot
   };
-  dbNextLot();
+  dbChanged(); clearTimeout(dbTimer); dbTimer = setTimeout(dbNextLot, DB_INTRO_MS);
   return true;
 }
 
@@ -319,7 +320,7 @@ const dbWorth = (idol) => Math.max(1, Math.round((idol.ovr - 58) * .9 * dbK()));
 function dbNeed(t) { return DB.setup.size - t.members.length; }
 const dbMax = (t) => Math.max(0, t.budget - Math.max(0, dbNeed(t) - 1)); // keep 1 for each slot still open
 function dbNextLot() {
-  if (!DB || DB.phase !== "auction") return; // the game was left meanwhile
+  if (!DB || DB.phase !== "auction" || DB.lot) return; // the game was left meanwhile, or a lot is already on
   const open = DB.teams.filter((t) => dbNeed(t) > 0);
   if (!open.length || !DB.pool.length) return dbEndAuction();
   const id = DB.pool.shift(), idol = DB.idols[id];
@@ -387,7 +388,9 @@ function dbEndAuction() {
   for (const t of DB.teams) while (dbNeed(t) > 0 && left.length) t.members.push(left.shift().id);
   for (const t of DB.teams) t.form = dbHuman(t) ? dbForm({ ...t, form: dbDraftForm(t) }) : dbAutoForm(t); // the players keep how they arranged it
   for (const t of DB.teams) t.cash = t.budget; // the coins left become the agency's cash
-  DB.deadline = dbTurnMs() ? Date.now() + dbTurnMs() : 0;
+  // the trade market: open for the room's time (lobby rule), or without a clock (solo); -1: no market in this game
+  const trs = DB.setup.trade; DB.tradeUntil = trs == null || trs === "" ? null : Number(trs) > 0 ? Date.now() + Number(trs) * 1000 : -1;
+  DB.deadline = dbTurnMs() ? Math.max(Date.now() + dbTurnMs(), DB.tradeUntil > 0 ? DB.tradeUntil + 15000 : 0) : 0;
   DB.phase = "reveal"; DB.lot = null; DB.ready = {}; clearTimeout(dbTimer); dbChanged();
 }
 
@@ -649,6 +652,8 @@ function dbAct(ti, a) {
     if (dbWaiting().every((i) => DB.picks[i])) dbRunYear(DB.picks); else dbChanged();
     return;
   }
+  if (a.a === "trade" && DB.phase === "reveal") return dbTradePropose(ti, a);
+  if (a.a === "tradeans" && DB.phase === "reveal") return dbTradeAnswer(ti, a);
   if (a.a === "ready" && (DB.phase === "reveal" || DB.phase === "year-result")) {
     DB.ready = { ...(DB.ready || {}), [ti]: true };
     if (dbWaiting().every((i) => DB.ready[i])) { if (DB.phase === "reveal") DB.year = 0; dbNextYear(); } else dbChanged();
@@ -677,6 +682,10 @@ function dbTurnFloat(left, key) {
     <span class="st-turnf-t"><small>Tempo da rodada</small><b>${left > 0 ? esc(DB_TURN_WHAT[DB.phase] || "Rodada") : "Tempo esgotado"}</b><em>${done ? "✓ Você já confirmou" : left > 0 ? "O que faltar será sorteado" : "Sorteando o que faltou…"}</em></span>`;
 }
 function dbTurnTick() {
+  if (DB && DB.phase === "reveal" && DB.tradeUntil > 0) {
+    const c = $("#st-trtime"); if (c) c.textContent = dbTradeClock();
+    const k = `${DB.gid}:trade`; if (!dbTradeOpen() && dbLocal.trClosed !== k) { dbLocal.trClosed = k; dbRender(); }
+  }
   const el = $("#db-turn");
   if (!DB || !DB.deadline || !dbNet.on || !["year", "reveal", "year-result"].includes(DB.phase)) { if (el) el.textContent = ""; dbTurnFloat(null); return; }
   const left = DB.deadline - (Date.now() + (dbNet.host ? 0 : dbNet.skew)), mi = dbMeI(), key = `${DB.gid}:${DB.phase}:${DB.year}`;
@@ -770,11 +779,98 @@ function debutHtml() {
   if (!dbNet.on && typeof dbn !== "undefined" && dbn.joinCode) return dbSetupHtml(); // an invitation: the room first
   if (!DB && !dbNet.on) DB = dbLoad();
   if (!DB || DB.phase === "setup") return dbSetupHtml();
+  if (DB.phase === "auction" && !DB.lot && !DB.lotN && DB.introUntil && Date.now() + (dbNet.on && !dbNet.host ? dbNet.skew || 0 : 0) < DB.introUntil) return dbIntroHtml();
   if (DB.phase === "auction") return dbAuctionHtml();
   if (DB.phase === "reveal") return dbRevealHtml();
   if (DB.phase === "year") return dbYearHtml();
   if (DB.phase === "year-result") return dbYearResultHtml();
   return dbFinalHtml();
+}
+// ---------- the trade market (after the auction, before the debut): an idol for an idol, plus coins if you want.
+// A bot answers at once (by its personality); another player gets the offer and accepts or declines it
+const DB_TRADE_MAX = 6; // proposals per agency
+const dbTradeLeft = () => (DB.tradeUntil == null ? Infinity : DB.tradeUntil < 0 ? 0 : DB.tradeUntil - (Date.now() + (dbNet.on && !dbNet.host ? dbNet.skew || 0 : 0)));
+const dbTradeOpen = () => DB.phase === "reveal" && dbTradeLeft() > 0;
+const dbTradeClock = () => { const l = dbTradeLeft(); if (!isFinite(l)) return ""; const sec = Math.max(0, Math.ceil(l / 1000)); return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`; };
+const dbTradeCoinsMax = (t) => Math.max(0, Math.min(dbCash(t), Math.round(40 * dbK())));
+const dbTradeLabel = (id) => { const x = DB.idols[id]; return x ? `${x.name} (${x.ovr})` : "?"; };
+function dbTradeOk(from, to, give, get, coins) {
+  const A = DB.teams[from], B = DB.teams[to];
+  return !!(A && B && from !== to && A.members.includes(give) && B.members.includes(get) && coins >= 0 && coins <= dbTradeCoinsMax(A));
+}
+// would this bot take it? what it gets, what it gives, the coins, and its personality
+function dbBotTradeWants(to, give, get, coins) {
+  const B = DB.teams[to], P = dbBotP(B), mine = DB.idols[get], theirs = DB.idols[give];
+  const weak = DB_STATS.map(([k]) => k).sort((a, b) => dbAvg(B, a) - dbAvg(B, b))[0];
+  const worth = (x) => x.ovr + (P.fit && x.s[weak] >= 80 ? 3 : 0) + (x.ovr >= 88 ? (P.star - 1) * 10 : 0);
+  const coinW = P.keep > .1 ? 1.4 : 2; // coins per point of overall (the savers like coins more)
+  const gain = worth(theirs) - worth(mine) + coins / (coinW * dbK());
+  const need = (mine.ovr >= 90 ? 5 : 1) + (P.act < .4 ? 1.5 : 0) - (P.early > 1.5 ? .8 : 0) + dbR() * 1.5;
+  return gain >= need;
+}
+function dbTradeDo(from, to, give, get, coins) {
+  const A = DB.teams[from], B = DB.teams[to];
+  A.members = A.members.map((id) => (id === give ? get : id)); B.members = B.members.map((id) => (id === get ? give : id));
+  const swap = (t, out, inn) => { if (t.form) for (const k of Object.keys(t.form)) if (t.form[k] === out) t.form[k] = inn; };
+  swap(A, give, get); swap(B, get, give);
+  if (!dbHuman(A)) A.form = dbAutoForm(A); if (!dbHuman(B)) B.form = dbAutoForm(B);
+  if (coins) { A.cash = dbCash(A) - coins; A.budget = A.cash; B.cash = dbCash(B) + coins; B.budget = B.cash; }
+  DB.ready = { ...(DB.ready || {}) }; delete DB.ready[from]; delete DB.ready[to]; // a new line-up: ready again
+}
+function dbTradePropose(ti, a) {
+  const to = Number(a.to), give = String(a.give || ""), get = String(a.get || ""), coins = Math.max(0, Math.round(Number(a.coins) || 0));
+  DB.tradeN = DB.tradeN || {}; DB.tradeLog = DB.tradeLog || []; DB.tradeQ = DB.tradeQ || [];
+  if (!dbTradeOpen() || !dbTradeOk(ti, to, give, get, coins) || (DB.tradeN[ti] || 0) >= DB_TRADE_MAX) return;
+  DB.tradeN[ti] = (DB.tradeN[ti] || 0) + 1;
+  const B = DB.teams[to], entry = { id: Date.now().toString(36) + Math.floor(dbR() * 1e4), from: ti, to, give, get, coins };
+  if (dbPlays(B)) { DB.tradeQ.push(entry); dbChanged(); return; } // another player decides
+  const ok = dbBotTradeWants(to, give, get, coins);
+  if (ok) dbTradeDo(ti, to, give, get, coins);
+  DB.tradeLog.unshift({ ...entry, ok, at: Date.now() }); DB.tradeLog = DB.tradeLog.slice(0, 20); dbChanged();
+}
+function dbTradeAnswer(ti, a) {
+  const q = DB.tradeQ || [], k = q.findIndex((x) => x.id === a.id && x.to === ti); if (k < 0) return;
+  const e = q.splice(k, 1)[0], ok = !!a.ok && dbTradeOpen() && dbTradeOk(e.from, e.to, e.give, e.get, e.coins);
+  if (ok) dbTradeDo(e.from, e.to, e.give, e.get, e.coins);
+  DB.tradeLog = [{ ...e, ok, at: Date.now() }, ...(DB.tradeLog || [])].slice(0, 20); dbChanged();
+}
+// the market's box on the "groups are formed" page
+function dbTradeHtml() {
+  if (DB.tradeUntil === -1) return ""; // a room without a market
+  const open = dbTradeOpen(), clock = dbTradeClock();
+  if (!open) return `<section class="panel st-trade closed"><div class="st-trade-h"><p class="st-rv-k">${msym("swap_horiz")} Mercado de trocas</p><h2>Mercado fechado</h2><p>O tempo de trocas acabou. Os elencos estão definidos para a estreia.</p></div>${(DB.tradeLog || []).length ? `<ul class="st-tr-log">${DB.tradeLog.slice(0, 6).map((e) => `<li class="${e.ok ? "ok" : "no"}">${msym(e.ok ? "check_circle" : "cancel")}<span><b>${esc(DB.teams[e.from].name)}</b> → <b>${esc(DB.teams[e.to].name)}</b>: ${esc(dbTradeLabel(e.give))}${e.coins ? ` + ${e.coins} moedas` : ""} por ${esc(dbTradeLabel(e.get))} · ${e.ok ? "aceita" : "recusada"}</span></li>`).join("")}</ul>` : ""}</section>`;
+  const mi = dbMeI(), me = DB.teams[mi], T = dbLocal.trade || {}, to = T.to != null && T.to !== "" && Number(T.to) !== mi ? Number(T.to) : null, B = to != null ? DB.teams[to] : null;
+  const left = DB_TRADE_MAX - ((DB.tradeN || {})[mi] || 0), maxC = dbTradeCoinsMax(me), coins = Math.min(maxC, Math.max(0, Number(T.coins) || 0));
+  const card = (id, side) => { const x = DB.idols[id], on = T[side] === id; return `<button type="button" class="st-tdc${on ? " on" : ""}" data-db="trsel" data-k="${side}" data-v="${esc(id)}" aria-pressed="${on}">${dbAv(x)}<span><b>${esc(x.name)}</b><small>${x.ovr} · ${esc(dbName(DB_STATS, x.main))}</small></span></button>`; };
+  const inbox = (DB.tradeQ || []).filter((e) => e.to === mi), mine = (DB.tradeQ || []).filter((e) => e.from === mi), log = (DB.tradeLog || []).slice(0, 6);
+  const ok = B && T.give && T.get && me.members.includes(T.give) && B.members.includes(T.get) && left > 0;
+  return `<section class="panel st-trade"><div class="st-trade-h"><div><p class="st-rv-k">${msym("swap_horiz")} Mercado de trocas${clock ? `<span class="st-tr-time">${msym("timer")} fecha em <b id="st-trtime">${clock}</b></span>` : ""}</p><h2>Proponha uma troca antes da estreia</h2>
+      <p>Um idol seu por um idol de outra agência, com moedas extras se quiser convencer. Os bots respondem na hora, cada um do seu jeito; outro jogador recebe a proposta e decide. Restam <b>${left}</b> ${left === 1 ? "proposta" : "propostas"}.</p></div></div>
+    ${inbox.length ? `<div class="st-tr-in">${inbox.map((e) => `<div class="st-tr-offer">${msym("mail")}<p><b>${esc(DB.teams[e.from].name)}</b> oferece <b>${esc(dbTradeLabel(e.give))}</b>${e.coins ? ` + ${e.coins} moedas` : ""} por <b>${esc(dbTradeLabel(e.get))}</b></p><button class="btn sm primary" type="button" data-db="trans" data-id="${esc(e.id)}" data-v="1">Aceitar</button><button class="btn sm ghost" type="button" data-db="trans" data-id="${esc(e.id)}" data-v="">Recusar</button></div>`).join("")}</div>` : ""}
+    <div class="st-tr-b"><label class="st-tr-to"><span>Com quem</span><select data-db-trto><option value="">Escolha uma agência</option>${DB.teams.map((t, i) => i === mi ? "" : `<option value="${i}"${to === i ? " selected" : ""}>${esc(t.name)} · ${dbHuman(t) ? esc(dbPd(t) || "Jogador") : `bot ${esc(dbBotP(t).name.toLowerCase())}`}</option>`).join("")}</select></label>
+      <div class="st-tr-cols"><div><small>Você oferece</small><div class="st-tr-list">${me.members.map((id) => card(id, "give")).join("")}</div></div>
+        <span class="st-tr-arrow">${msym("sync_alt")}</span>
+        <div><small>Você recebe</small><div class="st-tr-list">${B ? B.members.map((id) => card(id, "get")).join("") : `<p class="st-tr-empty">Escolha a agência para ver o elenco.</p>`}</div></div></div>
+      <div class="st-tr-f"><label class="st-tr-coins"><span>Moedas extras (você paga)</span><span class="dbn-slider"><input type="range" min="0" max="${maxC}" step="1" value="${coins}" data-db-trcoins aria-label="Moedas extras"><output>${coins}</output></span></label>
+        <button class="btn primary" type="button" data-db="trgo"${ok ? "" : " disabled"}>${msym("send")} Propor troca</button></div></div>
+    ${mine.length ? `<p class="st-tr-wait">${msym("hourglass_top")} Esperando resposta: ${mine.map((e) => `${esc(DB.teams[e.to].name)} (${esc(dbTradeLabel(e.give))} por ${esc(dbTradeLabel(e.get))})`).join(" · ")}</p>` : ""}
+    ${log.length ? `<ul class="st-tr-log">${log.map((e) => `<li class="${e.ok ? "ok" : "no"}">${msym(e.ok ? "check_circle" : "cancel")}<span><b>${esc(DB.teams[e.from].name)}</b> → <b>${esc(DB.teams[e.to].name)}</b>: ${esc(dbTradeLabel(e.give))}${e.coins ? ` + ${e.coins} moedas` : ""} por ${esc(dbTradeLabel(e.get))} · ${e.ok ? "aceita" : "recusada"}</span></li>`).join("")}</ul>` : ""}</section>`;
+}
+document.addEventListener("change", (ev) => {
+  const t = ev.target; if (!t.matches || !DB || DB.phase !== "reveal") return;
+  if (t.matches("[data-db-trto]")) { dbLocal.trade = { to: t.value === "" ? null : Number(t.value), give: (dbLocal.trade || {}).give, coins: (dbLocal.trade || {}).coins }; dbRender(); }
+  else if (t.matches("[data-db-trcoins]")) { dbLocal.trade = { ...(dbLocal.trade || {}), coins: Number(t.value) || 0 }; dbRender(); }
+});
+// ---------- the opening of the auction: the agencies come on stage, the lot count, 3-2-1, the hammer is free
+const DB_INTRO_MS = 4800;
+function dbIntroHtml() {
+  const mi = dbMeI();
+  return `<section class="st-intro" aria-live="polite"><span class="st-intro-glow"></span><span class="st-intro-beam b1"></span><span class="st-intro-beam b2"></span>
+    <p class="st-intro-k">${msym("gavel")} Idol Draft · ${esc(String(DB.startYear))}</p>
+    <h1 class="st-intro-t">O leilão vai começar</h1>
+    <p class="st-intro-s">${plural(DB.lots, "idol", "idols")} no palco · ${DB.setup.size} vagas por grupo · ${DB.setup.coins || 100} moedas para cada agência${DB.setup.hide ? " · atributos escondidos" : ""}</p>
+    <div class="st-intro-ags">${DB.teams.map((t, i) => `<span class="st-intro-ag${i === mi ? " me" : ""}" style="--k:${i}"><b>${esc(t.name)}</b><small>${i === mi ? "Você" : dbHuman(t) ? esc(dbPd(t) || "Jogador") : esc(dbBotP(t).name)}</small></span>`).join("")}</div>
+    <div class="st-intro-cd" aria-hidden="true"><i style="--k:0">3</i><i style="--k:1">2</i><i style="--k:2">1</i><i class="go" style="--k:3">Valendo!</i></div></section>`;
 }
 // the auction's size, in words: "6 grupos × (5 + 3) = 48 idols no leilão"
 const dbLotCalc = (teams, size, extra) => `${plural(teams, "grupo", "grupos")} × (${size} + ${extra}) = <b>${teams * (size + extra)} idols</b> no leilão`;
@@ -1035,6 +1131,7 @@ function dbRevealHtml() {
     </section>
     <section class="st-rvall"><div class="st-rvall-h"><div><p class="st-rv-k">${msym("groups")} Panorama de grupos da temporada</p><h2>Os ${n} grupos formados · encaixe &amp; pentágonos rivais</h2><p>Compare a química, os atributos médios e a escalação de cada agência antes da estreia nas paradas.</p></div><span>Ordenação: <b>maior encaixe</b></span></div>
       <div class="st-gcs">${order.map((i, k) => card(i, k)).join("")}</div></section>
+    ${dbTradeHtml()}
     <div class="st-dock"><div class="st-dock-l"><span>${msym("rocket_launch")}</span><div><b>Tudo pronto para o debut oficial?</b><small>${ready ? "Você já confirmou: esperando os outros jogadores." : "Ao confirmar, a escalação inicial entra nos registros e o primeiro ano começa."}</small></div></div>
       <div class="st-dock-r">${dbReadyBtn(`Estrear o grupo (ano 1) →`)}</div>${dbWaitHtml(DB.ready, "Esperando a formação de")}</div>`;
 }
@@ -1970,6 +2067,15 @@ document.addEventListener("click", (ev) => {
   else if (act === "ready" || act === "debut" || act === "next") dbDo({ a: "ready" });
   else if (act === "force") dbDo({ a: "force" });
   else if (act === "pick") { dbLocal.pick = { ...(dbLocal.pick || {}), [b.dataset.k]: b.dataset.v }; dbRender(); }
+  else if (act === "trsel") { const T = dbLocal.trade || {}; dbLocal.trade = { ...T, [b.dataset.k]: T[b.dataset.k] === b.dataset.v ? null : b.dataset.v }; dbRender(); }
+  else if (act === "trgo") {
+    const T = dbLocal.trade || {}, before = (DB.tradeLog || []).length, me = dbMeI();
+    dbDo({ a: "trade", to: Number(T.to), give: T.give, get: T.get, coins: Number(T.coins) || 0 });
+    dbLocal.trade = { to: T.to };
+    if (dbAuth()) { const L = DB.tradeLog || [], e = L.length > before ? L[0] : null; if (e && e.from === me) toast(e.ok ? `Troca aceita! ${dbTradeLabel(e.get)} agora é seu.` : `${DB.teams[e.to].name} recusou a troca.`); else if ((DB.tradeQ || []).some((x) => x.from === me)) toast("Proposta enviada. Esperando a resposta."); }
+    else toast("Proposta enviada.");
+  }
+  else if (act === "trans") dbDo({ a: "tradeans", id: b.dataset.id, ok: b.dataset.v === "1" });
   else if (act === "sab") { const cur = (dbLocal.pick || {}).sab || {}; dbLocal.pick = { ...(dbLocal.pick || {}), sab: cur.lv === b.dataset.v ? { to: cur.to } : { ...cur, lv: b.dataset.v } }; dbRender(); }
   else if (act === "buy") { const cur = new Set((dbLocal.pick || {}).buy || []); if (cur.has(b.dataset.v)) cur.delete(b.dataset.v); else cur.add(b.dataset.v); dbLocal.pick = { ...(dbLocal.pick || {}), buy: [...cur] }; dbRender(); }
   else if (act === "auto" || act === "skip") {
@@ -2003,7 +2109,7 @@ document.addEventListener("click", (ev) => {
   else if (act === "new") { if (dbNet.on && typeof dbNetLeave === "function") return dbNetLeave(); DB = null; dbSave(); renderDebut(); window.scrollTo && window.scrollTo(0, 0); }
 });
 // a game left in the middle of the auction goes on from the same lot (only where the game runs)
-function dbResume() { if (typeof dbNetBoot === "function" && dbNetBoot()) return; if (!dbAuth()) return; if (DB && DB.phase === "auction") { if (DB.lot) { DB.lot.ends = Math.max(DB.lot.ends, Date.now() + DB_LOT_MS); dbTick(); } else dbNextLot(); } }
+function dbResume() { if (typeof dbNetBoot === "function" && dbNetBoot()) return; if (!dbAuth()) return; if (DB && DB.phase === "auction") { if (DB.lot) { DB.lot.ends = Math.max(DB.lot.ends, Date.now() + DB_LOT_MS); dbTick(); } else if (DB.introUntil > Date.now() && !DB.lotN) { clearTimeout(dbTimer); dbTimer = setTimeout(dbNextLot, DB.introUntil - Date.now()); } else dbNextLot(); } }
 
 // the game is in the menu in the UAENA mode (js/easter-iu.js), or for everyone when an editor opens it (Planilha tab:
 // "Idol Draft para todos", saved on the server); an invitation link opens it anyway
