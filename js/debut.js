@@ -1047,22 +1047,69 @@ function dbYearResultHtml() {
       ${me.rank > 3 ? `<p class="hint db-pod-me">Seu grupo: <b>${me.rank}º</b> no ano.</p>` : ""}</section>
     <div class="db-acts db-next">${dbReadyBtn(DB.year >= DB.years ? "🏁 Finalizar a carreira e ver a graduação" : `Ano ${DB.year + 1} →`)}</div>${dbWaitHtml(DB.ready, "Esperando")}</div>`;
 }
-function dbFinalHtml() {
+// ---------- the graduation (Stitch "Graduação")
+const DB_VENUES = ["Gocheok Sky Dome", "Seoul Olympic Stadium", "KSPO Dome", "Tokyo Dome", "Inspire Arena"];
+const DB_AW_MSYM = (n) => (n.startsWith("Daesang") ? ["emoji_events", true, "gold"] : n === "Bonsang" ? ["military_tech", false, "vio"] : n === "Melhor performance" ? ["star", false, "cyan"] : ["auto_awesome", false, "pink"]);
+function dbGradData() {
   const me = dbMe(), l = dbLegacy(me), h = me.hist, aw = me.awards;
-  const best = h.slice().sort((a, b) => a.rank - b.rank || a.peak - b.peak)[0], ones = h.filter((x) => x.peak === 1).length, wins = h.reduce((s, x) => s + x.wins, 0);
-  const others = DB.teams.filter((t) => !dbIsMe(t)).map((t) => ({ t, l: dbLegacy(t) })).sort((a, b) => b.l - a.l), place = 1 + others.filter((o) => o.l > l).length;
-  return `<section class="panel db-final" id="db-final"><p class="db-kicker">Graduação · ${DB.years} anos de carreira (${DB.startYear}–${DB.startYear + DB.years - 1})</p>
-      <h2>${esc(me.name)}: ${esc(dbTitle(l))}</h2>
-      <p>${esc(me.members.map((id) => DB.idols[id].name).join(", "))} fizeram o último show juntos. ${place === 1 ? "O maior legado da geração." : `${place}º maior legado entre os ${DB.teams.length} grupos da geração.`}</p>
-      <div class="fd-tiles db-tiles"><div class="fd-tile"><span>Legado</span><b>${l}</b></div><div class="fd-tile"><span>Daesangs</span><b>${aw.filter((a) => a.name.startsWith("Daesang")).length}</b></div><div class="fd-tile"><span>Bonsangs</span><b>${aw.filter((a) => a.name === "Bonsang").length}</b></div><div class="fd-tile"><span>Músicas #1</span><b>${ones}</b></div><div class="fd-tile"><span>Vitórias em programas</span><b>${wins}</b></div><div class="fd-tile"><span>Fandom final</span><b>${fmtN(me.fandom, 0)}</b></div></div>
-      ${best ? `<p class="hint">Melhor ano: ${DB.startYear + best.y - 1}, com “${esc(best.song)}” (${best.rank}º do ano, pico #${best.peak}).</p>` : ""}
-      ${aw.length ? `<div class="db-shelf" aria-label="Troféus">${aw.map((a) => `<span title="${esc(a.name)} · ${DB.startYear + a.y - 1}">${DB_AWARD_ICO(a.name)}</span>`).join("")}</div>` : ""}
-      ${dbCareerChart(me, "Posição no ranking, ano a ano")}
-      <div class="db-acts"><button class="btn primary" type="button" data-db="share">Gerar imagem</button><button class="btn" type="button" data-db="new">${dbNet.on ? "🏁 Finalizar e sair da sala" : "🏁 Finalizar e começar outra"}</button></div></section>
-    <section class="panel"><div class="panel-head"><h2>A carreira, ano a ano</h2></div>
-      <ol class="db-timeline">${h.map((x) => `<li><span class="db-ty">${DB.startYear + x.y - 1}</span><span><b>“${esc(x.song)}”</b><small>${dbName(DB_GENRES, x.c.genre)} · ${dbName(DB_CONCEPTS, x.c.concept)} · ${x.rank}º do ano · pico #${x.peak} · ${x.wins} vitórias${x.happen ? " · " + esc(x.happen) : ""}</small></span><span class="db-tawards">${aw.filter((a) => a.y === x.y).map((a) => `<em>${esc(a.name)}</em>`).join("")}</span></li>`).join("")}</ol></section>
-    <section class="panel"><div class="panel-head"><h2>Legado da geração</h2></div><ol class="db-rank">${[{ t: me, l }, ...others].sort((a, b) => b.l - a.l).map((o, k) => `<li class="${dbIsMe(o.t) ? "is-me" : ""}"><span class="db-rk">${k + 1}</span><span class="db-rn"><b>${dbHuman(o.t) && dbNet.on ? "👤 " : ""}${esc(o.t.name)}</b><small>${esc(dbTitle(o.l))} · ${o.t.awards.filter((a) => a.name.startsWith("Daesang")).length} Daesangs</small></span><span class="db-rs"><b>${o.l}</b></span></li>`).join("")}</ol></section>`;
+  const all = DB.teams.map((t) => ({ t, l: dbLegacy(t) })).sort((a, b) => b.l - a.l), place = all.findIndex((o) => dbIsMe(o.t)) + 1;
+  const best = h.slice().sort((a, b) => a.rank - b.rank || b.wins - a.wins || a.peak - b.peak)[0];
+  return { me, l, h, aw, all, place, best, ones: h.filter((x) => x.peak === 1).length, wins: h.reduce((s, x) => s + x.wins, 0),
+    dae: aw.filter((a) => a.name.startsWith("Daesang")), bon: aw.filter((a) => a.name === "Bonsang").length, venue: DB_VENUES[dbHash(DB.gid || me.name) % DB_VENUES.length],
+    y0: DB.startYear, y1: DB.startYear + DB.years - 1 };
 }
+function dbRankChart(G) {
+  const h = G.h, n = DB.teams.length, W = 900, H = 240, x = (k) => 60 + (k * 812) / Math.max(1, h.length - 1), y = (r) => 25 + ((r - 1) * 175) / Math.max(1, n - 1);
+  const pts = h.map((e, k) => [x(k), y(e.rank)]), line = pts.map((p) => p.map((v) => v.toFixed(0)).join(",")).join(" ");
+  const awOf = (yy) => G.aw.filter((a) => a.y === yy);
+  const lab = (e) => { const d = awOf(e.y).filter((a) => a.name.startsWith("Daesang")).length; return d >= 2 ? "1º · Quad-win" : d ? "1º · Daesang" : "1º lugar"; };
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Posição no ranking, ano a ano: ${h.map((e) => `${G.y0 + e.y - 1} ${e.rank}º`).join(", ")}">
+    <defs><linearGradient id="dbRankG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fbabff" stop-opacity=".35"/><stop offset=".6" stop-color="#ddb8ff" stop-opacity=".08"/><stop offset="1" stop-color="#211e2a" stop-opacity="0"/></linearGradient>
+      <linearGradient id="dbRankL" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#ddb8ff"/><stop offset=".28" stop-color="#fbabff"/><stop offset=".5" stop-color="#2fd9f4"/><stop offset=".85" stop-color="#fbabff"/><stop offset="1" stop-color="#ddb8ff"/></linearGradient></defs>
+    ${Array.from({ length: n }, (_, k) => `<line x1="40" x2="880" y1="${y(k + 1)}" y2="${y(k + 1)}" stroke="${k === 0 || k === 2 || k === n - 1 ? "#373340" : "#2c2834"}" ${k === 0 || k === 2 || k === n - 1 ? 'stroke-dasharray="4 4"' : ""}/>`).join("")}
+    <text x="15" y="${y(1) + 4}" fill="#fbabff" class="db-rct">1º</text>${n >= 3 ? `<text x="15" y="${y(3) + 4}" fill="#ddb8ff" class="db-rct">3º</text>` : ""}<text x="15" y="${y(n) + 4}" fill="#9f8b9d" class="db-rct">${n}º</text>
+    ${pts.length > 1 ? `<path d="M ${line.replace(/ /g, " L ")} L ${pts[pts.length - 1][0].toFixed(0)},${H - 30} L ${pts[0][0].toFixed(0)},${H - 30} Z" fill="url(#dbRankG)"/><polyline points="${line}" fill="none" stroke="url(#dbRankL)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : ""}
+    ${h.map((e, k) => { const [cx, cy] = pts[k], c = e.rank === 1 ? "#fbabff" : e.rank <= 3 ? (e.rank === 2 ? "#2fd9f4" : "#ddb8ff") : "#9f8b9d";
+      return e.rank === 1 ? `<circle cx="${cx}" cy="${cy}" r="10" fill="#fbabff" opacity=".3"/><circle cx="${cx}" cy="${cy}" r="8" fill="#fbabff" stroke="#15121d" stroke-width="3"><title>${G.y0 + e.y - 1}: “${esc(e.song)}” · 1º do ano</title></circle><text x="${cx}" y="${Math.max(10, cy - 15)}" text-anchor="middle" fill="#fbabff" class="db-rcl">${lab(e)}</text>`
+        : `<circle cx="${cx}" cy="${cy}" r="${k === h.length - 1 ? 6 : 5}" fill="${k === h.length - 1 ? "#fbabff" : c}" stroke="#15121d" stroke-width="2"><title>${G.y0 + e.y - 1}: “${esc(e.song)}” · ${e.rank}º do ano</title></circle>`; }).join("")}
+  </svg>`;
+}
+function dbFinalHtml() {
+  const G = dbGradData(), { me, l, h, aw } = G, f = dbForm(me), n = DB.teams.length;
+  const topLabel = G.place === 1 ? "O maior legado da geração" : G.place <= 3 ? `Top 3 da geração` : `${G.place}º da geração`;
+  const best = G.best, bestAw = best ? aw.filter((a) => a.y === best.y) : [];
+  const xl = h.map((e, k) => (k === 0 ? `${G.y0} (Debut)` : k === h.length - 1 ? `${G.y0 + e.y - 1} (Fim)` : e.rank === 1 ? `${G.y0 + e.y - 1} ★` : k % 2 === 0 ? String(G.y0 + e.y - 1) : "")).filter(Boolean);
+  return `<div class="st-grad">
+    <section class="st-gh"><div class="st-gh-l">
+        <p class="st-gk"><span class="st-chip st-gc1">${msym("workspace_premium", true)} Graduação · ${DB.years} anos de carreira (${G.y0}–${G.y1})</span><span class="st-chip st-gc2">${msym("verified")} ${esc(topLabel)}</span><span class="st-gc3">${dbNet.on ? `Sala ${esc(dbNet.room)}` : "Partida solo"} · ${n} agências</span></p>
+        <h1>${esc(me.name)}: <span>${esc(dbTitle(l))}</span></h1>
+        <p class="st-gp"><strong>${esc(me.members.map((id) => DB.idols[id].name).join(", "))}</strong> fizeram o último show no ${esc(G.venue)}, com ingressos esgotados, e consolidaram o <span class="pink">${G.place}º maior legado</span> entre os ${n} grupos da geração.</p></div>
+      <div class="st-gh-r"><button class="btn primary st-gbtn" type="button" data-db="share">${msym("auto_awesome", true)} Gerar imagem comemorativa</button><button class="btn st-gbtn" type="button" data-db="new">${msym("restart_alt")} ${dbNet.on ? "Finalizar e sair da sala" : "Finalizar e começar nova temporada"}</button></div></section>
+    <section class="st-banner"><span class="st-beam b1"></span><span class="st-beam b2"></span><span class="st-beam b3"></span><span class="st-crowd"></span>
+      <div class="st-ban-t"><p class="st-k cyan"><span class="st-live cyan"></span> Grand finale world tour · final stop</p><h2>The Final ${esc(best ? best.song.split(" ")[0] : "Bloom")}: Live at ${esc(G.venue)}</h2><small>${fmtN(Math.round(40000 + me.fandom / 500), 0)} ingressos esgotados em ${30 + (dbHash(me.name) % 90)} segundos · ${G.y1}</small></div>
+      <div class="st-ban-tier">${msym("military_tech")}<div><small>Classificação histórica</small><b>${G.place === 1 ? "Tier 1 · Hall of Fame" : G.place <= 3 ? "Tier 2 · Hall of Fame" : "Tier 3 · Geração"}</b></div></div></section>
+    <div class="st-gcards">${dbSlots().map((pos) => { const x = DB.idols[f[pos[0]]]; if (!x) return ""; const tr = dbTier(x.ovr); return `<div class="st-gcard t-${tr[0]}" data-db-idol="${esc(x.id)}"><div class="st-gph">${dbAv(x, true)}<span class="st-gph-f"></span><span class="st-gtier">${{ lenda: "SSR", estrela: "SR+", destaque: "SR", promessa: "R" }[tr[0]]}</span>${pos[0] === "leader" ? `<span class="st-gcap">Capitã(o)</span>` : ""}</div>
+      <div class="st-gcb"><div><b>${esc(x.name)}</b><em>${esc(pos[1])}</em></div><small>${DB.years} anos no grupo · ${x.ovr} geral</small><small>${esc(DB_STAT_LONG[x.main] || dbPos(x))}</small></div></div>`; }).join("")}</div>
+    <div class="st-metrics">
+      ${[["Legado total", "crown", true, l, `${G.place}º no hall geral`, "pink"], ["Daesangs", "emoji_events", true, G.dae.length, `${G.dae.filter((a) => a.name.includes("Artista")).length}x artista / ${G.dae.filter((a) => a.name.includes("Música")).length}x música`, "gold"], ["Bonsangs", "military_tech", true, G.bon, "Top do ano", "vio"], ["Músicas #1", "trending_up", false, G.ones, "MelOn & Circle Chart", "cyan"], ["Show wins", "mic", false, G.wins, "Programas musicais", "pink"], ["Fandom final", "groups", true, fmtN(me.fandom, 0), "Fãs no mundo", "cyan"]]
+        .map(([t, ic, fill, v, sub, c]) => `<div class="st-met ${c}"><div class="st-met-h"><span>${t}</span>${msym(ic, fill)}</div><b>${v}</b><small>${sub}</small></div>`).join("")}</div>
+    <section class="panel st-high"><div class="st-high-l"><span class="st-sq2">${msym("star", true)}</span><div><span class="st-k pink">Ponto alto da trajetória</span>
+        <p>${best ? `Ano de ouro: <span class="pink">${G.y0 + best.y - 1}</span> com <span class="cyan">“${esc(best.song)}”</span> (${best.rank}º do ano, pico #${best.peak}, ${best.wins} vitórias${bestAw.length ? ` e ${bestAw.map((a) => a.name.replace("Daesang: ", "Daesang de ")).join(", ")}` : ""}).` : "Uma carreira inteira no palco."}</p></div></div>
+      <div class="st-shelf">${aw.map((a) => { const [ic, fill, c] = DB_AW_MSYM(a.name); return `<span class="${c}" title="${G.y0 + a.y - 1} · ${esc(a.name)}">${msym(ic, fill)}</span>`; }).join("") || `<small class="hint">Nenhum troféu desta vez.</small>`}</div></section>
+    <section class="panel st-rchart"><div class="st-rc-h"><div class="st-rc-t"><span class="st-sq3">${msym("insights")}</span><div><h2>Posição no ranking da geração, ano a ano</h2><p>Classificação entre os ${n} grupos da ${dbNet.on ? "sala" : "geração"} a cada comeback (${G.y0}–${G.y1})</p></div></div>
+        <div class="st-leg"><span><i class="p"></i>1º lugar / Daesang</span><span><i class="s"></i>Top 3 (pódio)</span><span><i class="o"></i>4º em diante</span></div></div>
+      <div class="st-rc-box">${dbRankChart(G)}<div class="st-rc-x">${xl.map((t) => `<span class="${t.includes("★") || t.includes("Fim") ? "pink" : ""}">${t}</span>`).join("")}</div></div></section>
+    <div class="st-g2">
+      <section class="panel st-tl"><div class="st-tl-h"><h3>${msym("album")} A carreira, ano a ano</h3><span class="st-k">${h.length} lançamentos oficiais</span></div>
+        <div class="st-tll">${h.map((x) => { const a = aw.filter((w) => w.y === x.y), gold = a.some((w) => w.name.startsWith("Daesang")), dip = x.rank > Math.ceil(n / 2) || /Polêmica|hiato/.test(x.happen || "");
+          return `<div class="st-tli${gold ? " gold" : ""}${dip ? " dip" : ""}"><div class="st-tli-l"><span class="st-tly">${G.y0 + x.y - 1}</span><div><b>“${esc(x.song)}”${gold ? ` ${msym("stars", true)}` : ""}</b><small>${dbName(DB_GENRES, x.c.genre)} · ${dbName(DB_CONCEPTS, x.c.concept)} · ${x.rank}º do ano · pico #${x.peak} · ${x.wins} vitórias${x.happen ? " · " + esc(x.happen) : ""}</small></div></div>
+            <div class="st-tla">${a.map((w) => `<span class="${w.name.startsWith("Daesang") ? "d" : ""}">${esc(w.name.replace("Daesang: ", "Daesang: "))}</span>`).join("") || (dip ? `<span class="none">Sem prêmio</span>` : "")}</div></div>`; }).join("")}</div></section>
+      <section class="panel st-lb"><div class="st-tl-h"><h3>${msym("leaderboard")} Legado da geração</h3><span class="st-k cyan">Final ${dbNet.on ? "da sala" : "da geração"}</span></div>
+        <p class="st-lbp">Pontuação consolidada ao longo de ${DB.years} anos entre as ${n} agências concorrentes.</p>
+        <div class="st-lbl">${G.all.map((o, k) => { const mine = dbIsMe(o.t); return `<div class="st-lbi${mine ? " me" : ""}"><div class="st-lbi-l"><span class="st-lbn r${k + 1}">${k + 1}</span><div><b>${dbHuman(o.t) && dbNet.on && !mine ? "👤 " : ""}${esc(o.t.name)}${mine ? ` <em>(sua agência)</em>` : ""}</b><small>${esc(dbTitle(o.l))} · ${o.t.awards.filter((a) => a.name.startsWith("Daesang")).length} Daesangs</small></div></div><div class="st-lbi-r"><b class="r${k + 1}">${o.l}</b><small>${mine && k < 3 ? "Pódio conquistado" : "pontos"}</small></div></div>`; }).join("")}</div></section>
+    </div></div>`;
+}
+
 // the radar as a picture (fixed colors), for the image to share
 function dbRadarImg(s, size) {
   const svg = dbRadar(s, size, "", 46).replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" `).replace(/class="db-rg"/g, 'fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1"')
@@ -1077,24 +1124,82 @@ function dbShotPhoto(x) {
   if (!url && typeof art !== "undefined" && typeof artKey === "function") { const c = art.get(artKey(x.solo ? { type: "artist", name: x.name } : { type: "guest", name: x.group + " " + x.name })); if (c && c.url) url = c.url; }
   return `<span class="db-shot-av" style="--h:${dbHash(x.name) % 360}"><b>${esc(initials(x.name))}</b>${url ? `<img src="${esc(url)}" alt="" crossorigin="anonymous">` : ""}</span>`;
 }
-function dbShareOpen(btn) {
-  const me = dbMe(), l = dbLegacy(me), caption = `${me.name}: ${dbTitle(l)} · ${l} de legado no Debut`;
-  if (typeof agImgOpen === "function" && !(typeof isTouch === "function" && isTouch())) return agImgOpen(null, btn, { make: dbShare, title: "Imagem da carreira", alt: caption, caption, url: location.origin + "/#debut" });
-  dbShare().then(async (img) => {
-    if (typeof agCanShareFile === "function" && agCanShareFile(img.file)) { try { await navigator.share({ files: [img.file], text: caption }); return; } catch (x) { if (x && x.name === "AbortError") return; } }
-    downloadBlob(img.blob, img.name); toast("Imagem salva.");
-  }, () => toast("Não foi possível gerar a imagem agora."));
+// ---------- the graduation card (Stitch "Card comemorativo"): a window with the live preview and the options; the
+// image is the same card, drawn in high resolution
+const DB_CARD_STYLES = [["gold", "Holographic Gold", "auto_awesome"], ["violet", "Cyber Violet", "palette"], ["obsidian", "Obsidian Dark", "star"]];
+const DB_CARD_ELS = [["photos", "Fotos dos integrantes", "groups", true], ["chart", "Gráfico de trajetória resumido", "trending_up", true], ["seal", "Selo de Daesangs & Bonsangs", "emoji_events", true], ["radar", "Radar do grupo", "insights", false], ["room", "Código de verificação da sala", "verified", true]];
+function dbCardOpt() { return dbLocal.card || (dbLocal.card = { fmt: "story", style: "gold", el: Object.fromEntries(DB_CARD_ELS.map((e) => [e[0], e[3]])) }); }
+function dbShareOpen() {
+  dbShareClose();
+  const m = document.createElement("div"); m.className = "db-cardm-bg"; m.id = "db-cardm";
+  m.innerHTML = `<div class="db-cardm db-theme" role="dialog" aria-modal="true" aria-label="Card comemorativo de graduação"></div>`;
+  document.body.appendChild(m); dbShareDraw();
 }
-function dbShare() {
-  const me = dbMe(), l = dbLegacy(me), aw = me.awards, f = dbForm(me), p = dbPower(me);
-  const html = `<div class="db-shot-in"><p>Central do Tohr · Debut</p><h1>${esc(me.name)}</h1><h2>${esc(dbTitle(l))}</h2>
-    <div class="db-shot-row"><div class="db-shot-mems">${dbSlots().map((pos) => { const x = DB.idols[f[pos[0]]]; return `<div class="db-shot-mem">${dbShotPhoto(x)}<b>${esc(x.name)}</b><small>${esc(pos[1])}</small></div>`; }).join("")}</div>
-      ${dbRadarImg(Object.fromEntries(DB_STATS.map(([k]) => [k, Math.round(p[k])])), 270)}</div>
-    ${aw.length ? `<p class="db-shot-tro">${aw.map((a) => DB_AWARD_ICO(a.name)).join("")}</p>` : ""}
-    <div class="db-shot-n"><span><b>${l}</b>legado</span><span><b>${aw.filter((a) => a.name.startsWith("Daesang")).length}</b>Daesangs</span><span><b>${me.hist.filter((x) => x.peak === 1).length}</b>músicas #1</span><span><b>${me.hist.reduce((s, x) => s + x.wins, 0)}</b>vitórias</span></div>
-    <p class="db-shot-f">${DB.years} anos de carreira · central-do-tohr.vercel.app/#debut</p></div>`;
-  return agShot("db-shot", html, `Debut - ${me.name}.png`, "#1a1230");
+function dbShareClose() { const m = $("#db-cardm"); if (m) m.remove(); }
+function dbShareDraw() {
+  const box = $("#db-cardm .db-cardm"); if (!box) return;
+  const o = dbCardOpt();
+  box.innerHTML = `<span class="st-glow st-g1"></span><span class="st-glow st-g2"></span>
+    <div class="dbc-h"><div class="dbc-ht"><span class="dbc-ico">${msym("auto_awesome")}</span><div><div class="dbc-tt"><h3>Card comemorativo de graduação · Compartilhe seu legado</h3><span class="dbc-ready">9:16 &amp; 1:1 ready</span></div><p>Exporte um photocard oficial da premiação, pronto para as redes sociais</p></div></div>
+      <button class="dbc-x" type="button" data-dbc="close" aria-label="Fechar">${msym("close")}</button></div>
+    <div class="dbc-grid">
+      <div class="dbc-prev"><div class="dbc-stage dbc-${o.fmt}"><div class="dbc-scale">${dbCardHtml(o)}</div></div><span class="dbc-cap">${msym("touch_app")} Pré-visualização com acabamento holográfico</span></div>
+      <div class="dbc-opts"><div class="dbc-sec"><label>Formato da imagem</label><div class="dbc-two">
+          <button type="button" class="${o.fmt === "story" ? "on" : ""}" data-dbc="fmt" data-v="story">${msym("screen_share")} Story / Reel (9:16)</button>
+          <button type="button" class="${o.fmt === "feed" ? "on" : ""}" data-dbc="fmt" data-v="feed">${msym("star")} Feed / Post (1:1)</button></div></div>
+        <div class="dbc-sec"><label>Estilo visual &amp; brilho</label><div class="dbc-three">${DB_CARD_STYLES.map(([v, l, ic]) => `<button type="button" class="${o.style === v ? "on" : ""}" data-dbc="style" data-v="${v}">${msym(ic)} ${l}</button>`).join("")}</div></div>
+        <div class="dbc-sec"><label>Elementos visíveis</label><div class="dbc-els">${DB_CARD_ELS.map(([v, l, ic]) => `<button type="button" role="switch" aria-checked="${!!o.el[v]}" data-dbc="el" data-v="${v}"><span>${msym(ic)} ${l}</span><i class="dbc-sw${o.el[v] ? " on" : ""}"></i></button>`).join("")}</div></div>
+        <div class="dbc-act"><button class="dbc-dl" type="button" data-dbc="dl">${msym("download")} Baixar card PNG em alta resolução</button>
+          <div class="dbc-three"><button type="button" data-dbc="copy">${msym("content_copy")} Copiar imagem</button><button type="button" data-dbc="share">${msym("share")} Compartilhar</button><button type="button" data-dbc="link" class="cyan">${msym("link")} Link ${dbNet.on ? "da sala" : "do jogo"}</button></div></div>
+      </div></div>`;
+  if (typeof hydrateArt === "function") hydrateArt();
 }
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest && ev.target.closest("[data-dbc]");
+  if (!b) { if (ev.target.id === "db-cardm") dbShareClose(); return; }
+  const o = dbCardOpt(), act = b.dataset.dbc;
+  if (act === "close") return dbShareClose();
+  if (act === "fmt" || act === "style") { o[act] = b.dataset.v; return dbShareDraw(); }
+  if (act === "el") { o.el[b.dataset.v] = !o.el[b.dataset.v]; return dbShareDraw(); }
+  if (act === "link") { const u = dbNet.on ? location.origin + "/#debut/" + dbNet.room : location.origin + "/#debut"; try { await navigator.clipboard.writeText(u); toast("Link copiado."); } catch (e) { toast(u); } return; }
+  b.disabled = true;
+  try {
+    const img = await dbShare(o);
+    if (act === "dl") { downloadBlob(img.blob, img.name); toast("Card salvo."); }
+    else if (act === "copy") toast((await copyImage(img.blob)) ? "Imagem copiada." : "O navegador não deixou copiar: use Baixar.");
+    else if (act === "share") { if (typeof agCanShareFile === "function" && agCanShareFile(img.file)) { try { await navigator.share({ files: [img.file], text: `${dbMe().name} no Debut` }); } catch (x) {} } else { downloadBlob(img.blob, img.name); toast("Seu navegador não compartilha arquivos: o card foi salvo."); } }
+  } catch (e) { toast("Não foi possível gerar a imagem agora."); }
+  b.disabled = false;
+});
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#db-cardm")) dbShareClose(); });
+
+// the card itself (also the preview): plain HTML and pictures only, so html2canvas draws it the same
+function dbCardHtml(o) {
+  const G = dbGradData(), { me, l } = G, f = dbForm(me), p = dbPower(me), best = G.best;
+  const chart = () => { const h = G.h, n = DB.teams.length; if (h.length < 2) return ""; const pts = h.map((e, k) => `${(10 + k * 280 / (h.length - 1)).toFixed(0)},${(8 + (e.rank - 1) * 44 / Math.max(1, n - 1)).toFixed(0)}`).join(" ");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 60" width="300" height="60"><polyline points="${pts}" fill="none" stroke="${o.style === "obsidian" ? "#2fd9f4" : "#fbabff"}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${h.map((e, k) => e.rank === 1 ? `<circle cx="${(10 + k * 280 / (h.length - 1)).toFixed(0)}" cy="8" r="4" fill="#fbbf24"/>` : "").join("")}</svg>`;
+    return `<div class="dbk-chart"><span>Trajetória no ranking</span><img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}"></div>`; };
+  const seal = G.aw.length ? `<div class="dbk-seal">${G.aw.slice(0, 18).map((a) => `<span>${a.name.startsWith("Daesang") ? "🏆" : a.name === "Bonsang" ? "🏅" : a.name === "Melhor performance" ? "⭐" : "✨"}</span>`).join("")}</div>` : "";
+  const photos = `<div class="dbk-ph">${dbSlots().map((pos) => { const x = DB.idols[f[pos[0]]]; return x ? `<div>${dbShotPhoto(x)}<b>${esc(x.name)}</b><small>${esc(pos[1])}</small></div>` : ""; }).join("")}</div>`;
+  const stats = `<div class="dbk-st"><div><b class="p">${l}</b><span>Legado</span></div><div><b class="s">${G.dae.length}</b><span>Daesangs</span></div><div><b class="c">${G.wins}</b><span>Wins</span></div></div>`;
+  return `<div class="dbk dbk-${o.fmt} dbk-${o.style}"><span class="dbk-g1"></span><span class="dbk-g2"></span>
+    <div class="dbk-top"><span>★ Central do Tohr · Diploma</span><em>${G.y0}–${G.y1}</em></div>
+    <div class="dbk-mid">
+      <div class="dbk-emb"><div class="dbk-emb-i"><span>${G.place === 1 ? "👑" : "🏅"}</span></div><em>Hall #${G.place}</em></div>
+      <h4>${esc(me.name)}</h4><span class="dbk-chip">🎖 ${esc(dbTitle(l))} · ${G.place === 1 ? "#1 da geração" : G.place <= 3 ? "Top 3 geração" : `${G.place}º da geração`}</span>
+      <p class="dbk-mem">${esc(me.members.map((id) => DB.idols[id].name).join(", "))} encerraram a carreira com um legado ${G.place <= 3 ? "lendário" : "inesquecível"}.</p>
+      ${o.el.photos ? photos : ""}${stats}
+      ${best ? `<div class="dbk-hino"><span>Hino ápice:</span><b>${G.y0 + best.y - 1} “${esc(best.song)}”</b></div>` : ""}
+      ${o.el.chart ? chart() : ""}${o.el.seal ? seal : ""}${o.el.radar ? `<div class="dbk-radar">${dbRadarImg(Object.fromEntries(DB_STATS.map(([k]) => [k, Math.round(p[k])])), o.fmt === "story" ? 190 : 150)}</div>` : ""}
+    </div>
+    <div class="dbk-foot"><div class="dbk-qr"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="dbk-ver"><b>Verified hall of fame</b><span>${o.el.room ? `${dbNet.on ? "Sala " + esc(dbNet.room) : "Partida solo"} · ` : ""}${fmtN(me.fandom, 0)} fãs</span></div><span class="dbk-of">Oficial</span></div>
+  </div>`;
+}
+function dbShare(o) {
+  o = o || dbCardOpt();
+  return agShot("db-shotk", dbCardHtml(o), `Debut - ${dbMe().name}.png`, "#0f0b17");
+}
+
 
 function renderDebut() { const el = $("#debut-body"); if (!el) return; const page = debutHtml(); el.innerHTML = (dbNet.on && DB && typeof dbNetBarHtml === "function" ? dbNetBarHtml() : "") + page; if (DB && DB.phase === "auction") dbLotPaint(); if (DB && DB.phase === "final") dbHallAdd();
   if (DB && DB.phase === "year-result") { const box = $("[data-db-roulette]"); if (box && (dbLocal.spun === dbSpinKey() || dbLocal.spinning === dbSpinKey())) { box.dataset.go = "1"; dbSpinDone(); } else if (box) dbSpin(); }
@@ -1211,7 +1316,7 @@ document.addEventListener("click", (ev) => {
     dbFinish();
   }
   else if (act === "release") { const P = dbLocal.pick || {}; if (P.genre && P.concept && P.choreo && P.train && (!(DB.offers || {})[dbMeI()] || P.offer)) { dbLocal.pick = {}; dbDo({ a: "pick", c: P }); } }
-  else if (act === "share") dbShareOpen(b);
+  else if (act === "share") dbShareOpen();
   else if (act === "spinskip") dbSpinDone();
   else if (act === "countskip") dbCountDone();
   else if (act === "livespeed" && dbLocal.live) { dbLocal.live.speed = dbLocal.live.speed === 1 ? 2 : 1; b.querySelector("span:last-child").textContent = dbLocal.live.speed + "x"; b.classList.toggle("on", dbLocal.live.speed === 2); }
