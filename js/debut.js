@@ -1392,7 +1392,13 @@ function dbSpinDone(fast) {
   clearTimeout(dbSpinT); const box = $("[data-db-roulette]");
   dbLocal.spun = DB && dbSpinKey();
   if (box) { box.classList.add("done"); const sk = box.querySelector("[data-db=spinskip]"); if (sk) sk.remove(); for (const g of box.querySelectorAll(".db-wg")) { g.style.transition = "none"; g.style.transform = `rotate(${g.dataset.rot}deg)`; } }
-  const go = () => { const m = $(".st-rmodal"); if (m) { m.classList.add("out"); setTimeout(() => m.remove(), 450); } const cnt = $("[data-db-count]"); if (cnt) { cnt.hidden = false; dbCountStart(); } };
+  const go = () => {
+    const m = $(".st-rmodal"); if (m) { m.classList.add("out"); setTimeout(() => m.remove(), 450); }
+    const cnt = $("[data-db-count]"); if (cnt) { cnt.hidden = false; dbCountStart(); }
+    // the draw is over: straight to the live chart (with the show on; without it, the result takes the page)
+    const ch = $("#v-debut .st-chartp");
+    if (ch && dbSimSecs() > 0 && dbLocal.chartSeen !== dbSpinKey()) { dbLocal.chartSeen = dbSpinKey(); const bar = ($(".topbar") || {}).offsetHeight || 64; window.scrollTo({ top: Math.max(0, ch.getBoundingClientRect().top + scrollY - bar - 12), behavior: "smooth" }); }
+  };
   clearTimeout(dbSpinGo); if (fast) go(); else dbSpinGo = setTimeout(go, 1300);
 }
 let dbSpinGo = 0;
