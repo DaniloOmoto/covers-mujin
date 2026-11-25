@@ -955,10 +955,10 @@ function dbShowHtml(R, counting, spin) {
           <div class="st-cbox"><div class="st-cb-top"><span>#1 Topo do chart (RAK / PAK threshold)</span><span class="cyan"><i class="st-live cyan sm"></i> <b id="st-status">—</b></span></div><div class="st-grid"><i></i><i></i><i></i><i></i></div>
             <span class="st-ann l" id="st-ann-me"></span><span class="st-ann r" id="st-ann-rv"></span>
             <div class="st-plot"><svg class="st-svg" viewBox="0 0 500 120" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="stgP" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fbabff" stop-opacity=".45"/><stop offset="1" stop-color="#fbabff" stop-opacity="0"/></linearGradient><linearGradient id="stgC" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2fd9f4" stop-opacity=".25"/><stop offset="1" stop-color="#2fd9f4" stop-opacity="0"/></linearGradient></defs>
-              <path id="st-arv" fill="url(#stgC)"/><path id="st-prv" fill="none" stroke="#2fd9f4" stroke-width="2.5" stroke-dasharray="4 2" opacity=".8" vector-effect="non-scaling-stroke"/>
+              <g id="st-oth"></g><path id="st-arv" fill="url(#stgC)"/><path id="st-prv" fill="none" stroke="#2fd9f4" stroke-width="2.5" stroke-dasharray="4 2" opacity=".8" vector-effect="non-scaling-stroke"/>
               <path id="st-ame" fill="url(#stgP)"/><path id="st-pme" class="st-pme" fill="none" stroke="#fbabff" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span class="st-headdot" id="st-headdot"></span></div>
             <div class="st-xax"><span>00:00 (Debut drop)</span><span>+10s (Viral wave)</span><span>+20s (Music core boost)</span><span class="pink">+30s (Lockdown)</span></div></div>
-          <div class="st-strip" id="st-strip"></div></section>
+          <div class="st-legend" id="st-legend"></div><div class="st-strip" id="st-strip"></div></section>
         <div class="st-stats3">
           <div class="panel st-stat pri"><span class="st-stat-ic">${msym("play_circle")}</span><div><small>Streams globais 24h</small><b id="st-streams">0</b><em class="ter">${msym("trending_up")} <span id="st-srate">+0/seg</span></em></div></div>
           <div class="panel st-stat ter"><span class="st-stat-ic">${msym("album")}</span><div><small>Vendas Hanteo 1ª semana</small><b id="st-sales">0</b><em class="ter">${msym("verified")} <span id="st-cert">Contando…</span></em></div></div>
@@ -1038,6 +1038,7 @@ function dbCountStart() {
   tick(); dbCountT = setInterval(tick, 100);
 }
 // draws the show at step t (vt: the show's own clock, for the smooth parts)
+const DB_LINE_C = ["#ddb8ff", "#fbbf24", "#34d399", "#fb7185", "#818cf8", "#fb923c", "#a3e635", "#f472b6", "#94a3b8", "#67e8f9", "#c4b5fd"];
 function dbLivePaint(L, t, done, vt) {
   const total = DB_LIVE_LEAD + DB_LIVE_STEPS * DB_LIVE_MS; if (vt == null) vt = total;
   const R = DB.result, mi = dbMeI(), P = L.pos[t], N = R.rows.length, T = DB_LIVE_STEPS;
@@ -1063,6 +1064,10 @@ function dbLivePaint(L, t, done, vt) {
   const pm = pts(mi), pr = rv != null ? pts(rv) : [];
   const set = (id, d) => { const el = $id(id); if (el) el.setAttribute("d", d); };
   set("st-pme", path(pm)); set("st-ame", pm.length ? path(pm) + ` L${pm[pm.length - 1][0].toFixed(1)} 120 L0 120 Z` : "");
+  // every other competitor: a thin line of its own colour (the closest rival keeps the dashed cyan one)
+  const oth = Object.keys(P).map(Number).filter((i) => i !== mi && i !== rv).sort((a, b) => a - b);
+  if ($id("st-oth")) $id("st-oth").innerHTML = oth.map((i) => `<path d="${path(pts(i))}" fill="none" stroke="${DB_LINE_C[i % DB_LINE_C.length]}" stroke-width="1.6" opacity=".7" vector-effect="non-scaling-stroke"/>`).join("");
+  if ($id("st-legend")) $id("st-legend").innerHTML = Object.keys(P).map(Number).sort((a, b) => P[a] - P[b]).map((i) => `<span class="${i === mi ? "me" : ""}"><i style="background:${i === mi ? "#fbabff" : i === rv ? "#2fd9f4" : DB_LINE_C[i % DB_LINE_C.length]}"></i>${esc(DB.teams[i].name)}${i === mi ? " (você)" : ""}</span>`).join("");
   set("st-prv", path(pr)); set("st-arv", pr.length ? path(pr) + ` L${pr[pr.length - 1][0].toFixed(1)} 120 L0 120 Z` : "");
   const head = $id("st-headdot"); if (head && pm.length) { const [x, y] = pm[pm.length - 1]; head.style.left = (x / 5) + "%"; head.style.top = (y / 120) * 100 + "%"; }
   const cnow = (i) => { const a = L.cum[Math.floor(tf)][i], b = L.cum[Math.min(T, Math.ceil(tf))][i]; return Math.round(a + (b - a) * (tf % 1)); };
