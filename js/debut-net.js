@@ -205,8 +205,24 @@ async function dbnConnect(room, host, name, pd) {
   } catch (e) { dbn.err = e.message || "Não foi possível conectar."; dbn.t = null; dbRender(); return false; }
   clearInterval(dbn.paintT);
   dbn.paintT = setInterval(() => { if (dbNet.on && !dbNet.host && DB && DB.phase === "auction" && DB.lot && !$("#v-debut").hidden) dbLotPaint(); }, 200);
+  clearInterval(dbn.awayT); dbn.seen = {}; dbn.since = Date.now();
+  if (host) dbn.awayT = setInterval(dbnAwayCheck, 2000);
   dbnRemember();
   return true;
+}
+// host, during the game: a player out of the room for more than DBN_AWAY is played by a bot (bids, the year's
+// choices, ready) until they come back; a quick reload doesn't count
+const DBN_AWAY = 25000;
+function dbnAwayCheck() {
+  if (!dbNet.on || !dbNet.host || !DB || !dbn.lobby || !dbn.lobby.started) return;
+  const now = Date.now(); let changed = false;
+  for (const t of DB.teams) {
+    if (!t.human || t.pid === dbNet.pid) continue;
+    if (dbn.here.has(t.pid)) dbn.seen[t.pid] = now;
+    const away = !dbn.here.has(t.pid) && now - (dbn.seen[t.pid] || dbn.since) > DBN_AWAY;
+    if (!!t.away !== away) { t.away = away; changed = true; if (typeof toast === "function") toast(away ? `${t.name} caiu da sala: um bot joga por ${t.pd || "ele"} até voltar.` : `${t.name} voltou para a sala.`); }
+  }
+  if (changed) dbCheckRound();
 }
 // how many players the room takes (the host's slider, 2 to DBN_MAX)
 const dbnMax = (L) => Math.max(2, Math.min(DBN_MAX, Number(L && L.max) || DBN_MAX));
@@ -231,7 +247,7 @@ async function dbnJoin(code, name, pd) {
   }, 3000);
 }
 function dbnStop(keepErr) {
-  clearInterval(dbn.paintT); clearInterval(dbn.helloT); clearTimeout(dbn.pushT);
+  clearInterval(dbn.paintT); clearInterval(dbn.awayT); clearInterval(dbn.helloT); clearTimeout(dbn.pushT);
   if (dbn.t) { try { dbn.t.close(); } catch (e) {} }
   dbn.t = null; if (!keepErr) dbn.err = "";
   dbNet = { on: false, host: false, pid: dbNet.pid, room: "", skew: 0 };
@@ -337,10 +353,11 @@ function dbNetBarHtml() {
   };
   // who is done in this step (the bots always are), for the count and the progress bar
   const step = DB.phase === "year" ? DB.picks || {} : DB.phase === "reveal" || DB.phase === "year-result" ? DB.ready || {} : null;
-  const done = (t, i) => !t.human || (step ? !!step[i] : dbNeed(t) <= 0);
+  const done = (t, i) => !t.human || t.away || (step ? !!step[i] : dbNeed(t) <= 0);
   const nDone = DB.teams.filter((t, i) => done(t, i)).length, pct = Math.round((nDone / DB.teams.length) * 100);
   const chip = (t, i) => {
     const on = !t.human || dbn.here.has(t.pid), ok = done(t, i), [, l] = st(t, i), me = t.pid === dbNet.pid;
+    if (t.away) return `<span class="dbn-chip st-mpc off bot" title="Desconectado: um bot joga por ele até voltar">🤖 <b>${esc(t.name)}</b> <em>(bot no lugar)</em></span>`;
     const cls = !on ? "off" : ok ? "ok" : step ? "wait" : "";
     return `<span class="dbn-chip st-mpc ${cls}" title="${!t.human ? "bot" : on ? "conectado" : "desconectado"}">${!on ? "⌛" : ok ? "" : step ? "⌛" : ""} <b>${esc(t.name)}${me ? " (você)" : ""}</b>${ok ? " ✓" : step && on ? ` <em>(${DB.phase === "year" ? "escolhendo" : "não está pronto"})</em>` : !on ? ` <em>(desconectado)</em>` : l ? ` <em>${l}</em>` : ""}</span>`;
   };

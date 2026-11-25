@@ -2136,3 +2136,10 @@
 #v-debut .st-miss .msym { font-size: 16px; }
 #v-debut .st-flash { animation: st-flash 1.4s ease-out 2; border-radius: 12px; }
 @keyframes st-flash { 0% { box-shadow: 0 0 0 3px var(--c-pri); } 100% { box-shadow: 0 0 0 3px transparent; } }
+
+/* solo: the bar with "Sair da partida" */
+#v-debut .st-quitbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; padding: 8px 12px; border-radius: 12px; background: var(--c-cont); border: 1px solid var(--c-outline-v, rgba(255,255,255,.08)); font-size: 13px; color: var(--c-on-var); }
+#v-debut .st-quitbar > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+#v-debut .st-quitbar .msym { font-size: 18px; }
+#v-debut .st-quitbar .btn { display: inline-flex; align-items: center; gap: 4px; }
+#v-debut .dbn-chip.bot { opacity: .85; }
