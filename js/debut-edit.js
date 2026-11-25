@@ -17,6 +17,7 @@ function dbeIdols() {
     const name = String(m.name || "").trim(), k = dbAdjKey(name, g.name); if (!name || seen.has(k)) continue;
     const base = dbIdol(name, g.name); seen.set(k, { key: k, base, now: dbAdjusted(base), adj: (dbAdj || {})[k] || null });
   }
+  for (const e of DB_EXTRA) { const k = dbAdjKey(e.name, e.group); if (!seen.has(k)) { const base = { ...dbIdol(e.name, e.group), solo: e.solo }; seen.set(k, { key: k, base, now: { ...dbAdjusted(base), solo: e.solo }, adj: (dbAdj || {})[k] || null }); } }
   for (const [k, o] of Object.entries(dbAdj || {})) if (o.add && !seen.has(k)) { const base = dbIdol(o.n, o.g); seen.set(k, { key: k, base, now: dbAdjusted(base), adj: o, added: true }); }
   return [...seen.values()].sort((a, b) => a.base.group.localeCompare(b.base.group) || a.base.name.localeCompare(b.base.name));
 }

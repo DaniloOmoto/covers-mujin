@@ -83,6 +83,8 @@ async function dbStatsLoad() {
   if (dbStatsSeed) return;
   try { const r = await fetch("/data/debut-stats.json"); dbStatsSeed = r.ok ? (await r.json()).stats || {} : {}; } catch (e) { dbStatsSeed = {}; }
 }
+// idols of the game who are not in a group of the Grupos tab: soloists (IU, a Lenda)
+const DB_EXTRA = [{ name: "IU", group: "Solista", kind: "girl", solo: true }];
 // the stars (Estrela and Lenda, geral 82 or more) are a bit above the average in everything: +2 in each attribute
 function dbStarBoost(x) {
   if (x.ovr < 82) return x;
@@ -97,6 +99,7 @@ async function dbPool() {
     const name = String(m.name || "").trim(), k = dbAdjKey(name, g.name); if (!name || seen.has(k)) continue;
     seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(name, g.name)), kind: dbGroupKind(g.name) }));
   }
+  for (const e of DB_EXTRA) { const k = dbAdjKey(e.name, e.group); if (!seen.has(k)) seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(e.name, e.group)), kind: e.kind, solo: e.solo })); }
   // the idols the editors added by hand (Idols do Debut)
   for (const [k, o] of Object.entries(dbAdj || {})) if (o.add && !seen.has(k)) seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(o.n, o.g)), kind: o.k || dbGroupKind(o.g) }));
   return [...seen.values()];
@@ -582,7 +585,7 @@ const dbStatBars = (s) => `<span class="db-stats">${DB_STATS.map(([k, l]) => `<s
 const dbHidden = () => !!(DB && DB.setup.hide && DB.phase === "auction");
 // the idol's photo: the site's own picture search for a person of a group ("IVE Rei"), which falls back to the
 // group's photo; the initials while it loads or when there is none
-const dbAv = (x, big) => `<span class="db-pic${big ? " big" : ""}">${x.photo ? `<span class="av"><img src="${esc(x.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>` : typeof avatarHtml === "function" ? avatarHtml({ type: "guest", name: x.group + " " + x.name, label: x.name }) : `<span class="db-av" style="--h:${dbHash(x.name) % 360}">${esc(initials(x.name))}</span>`}</span>`;
+const dbAv = (x, big) => `<span class="db-pic${big ? " big" : ""}">${x.photo ? `<span class="av"><img src="${esc(x.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>` : typeof avatarHtml === "function" ? avatarHtml(x.solo ? { type: "artist", name: x.name, label: x.name } : { type: "guest", name: x.group + " " + x.name, label: x.name }) : `<span class="db-av" style="--h:${dbHash(x.name) % 360}">${esc(initials(x.name))}</span>`}</span>`;
 const dbIdolChip = (id, extra = "") => { const x = DB.idols[id]; return `<li class="db-mem" data-db-idol="${esc(id)}" title="Ver atributos">${dbAv(x)}<span><b>${esc(x.name)}</b><small>${esc(x.group)}${dbHidden() ? "" : ` · ${dbPos(x)} · ${x.ovr}`}</small></span>${extra}</li>`; };
 function debutHtml() {
   if (dbNet.on && typeof dbNetHtml === "function") { const h = dbNetHtml(); if (h) return h; } // the room: lobby, waiting, the host away
@@ -919,7 +922,7 @@ function dbRadarImg(s, size) {
 // site doesn't allow it; the initials stay under it)
 function dbShotPhoto(x) {
   let url = x.photo || "";
-  if (!url && typeof art !== "undefined" && typeof artKey === "function") { const c = art.get(artKey({ type: "guest", name: x.group + " " + x.name })); if (c && c.url) url = c.url; }
+  if (!url && typeof art !== "undefined" && typeof artKey === "function") { const c = art.get(artKey(x.solo ? { type: "artist", name: x.name } : { type: "guest", name: x.group + " " + x.name })); if (c && c.url) url = c.url; }
   return `<span class="db-shot-av" style="--h:${dbHash(x.name) % 360}"><b>${esc(initials(x.name))}</b>${url ? `<img src="${esc(url)}" alt="" crossorigin="anonymous">` : ""}</span>`;
 }
 function dbShareOpen(btn) {
