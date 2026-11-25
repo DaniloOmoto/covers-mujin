@@ -2523,3 +2523,15 @@
 #v-debut .st-odds2-g li em { min-width: 42px; text-align: right; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--c-gold); font-variant-numeric: tabular-nums; }
 #v-debut .st-odds2-g p { margin: 8px 0 0; font-size: 11px; color: var(--c-on-var); }
 @media (max-width: 1000px) { #v-debut .st-odds2-g { grid-template-columns: 1fr; } }
+
+/* the live event's notice: small, in the chart's lower right corner (where the lines are not), so the chart stays readable */
+#v-debut .st-evban { left: auto; top: auto; right: 12px; bottom: 34px; max-width: min(62%, 300px); padding: 8px 12px; gap: 10px; border-radius: 12px; transform: translateY(8px); }
+#v-debut .st-evban.on { transform: none; animation: st-evslide .35s ease-out; box-shadow: 0 0 14px color-mix(in srgb, var(--x) 22%, transparent); }
+#v-debut .st-evban.me { box-shadow: 0 0 0 2px var(--c-pri-cont), 0 0 14px color-mix(in srgb, var(--x) 22%, transparent); }
+#v-debut .st-evban > span { width: 30px; height: 30px; border-radius: 8px; }
+#v-debut .st-evban > span .msym { font-size: 18px; }
+#v-debut .st-evban small { font-size: 9px; }
+#v-debut .st-evban b { font-size: 13px; line-height: 1.25; }
+#v-debut .st-evban em { font-size: 11px; }
+@keyframes st-evslide { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 640px) { #v-debut .st-evban { right: 8px; bottom: 30px; max-width: 78%; padding: 6px 10px; } }

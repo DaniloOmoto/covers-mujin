@@ -1600,7 +1600,7 @@ function dbLivePaint(L, t, done, vt) {
   if ($id("st-evms")) { const html = evs.filter((e) => done || tf >= e.t).map((e) => { const d = DB_LIVE_EV.find((x) => x[0] === e.id) || []; return `<span class="st-evm ${e.d > 0 ? "up" : e.d < 0 ? "down" : "frz"}${e.ti === mi ? " me" : ""}" style="left:${(e.t / T) * 100}%" title="${esc(d[2] || "")}${e.ti >= 0 ? " · " + esc(DB.teams[e.ti].name) : ""}">${msym(d[1] || "bolt")}</span>`; }).join(""); if ($id("st-evms").dataset.h !== html) { $id("st-evms").innerHTML = html; $id("st-evms").dataset.h = html; } }
   const ban = $id("st-evban");
   if (ban) {
-    const sh = !done && L.evShow && vt - L.evShow.at < 4200 ? L.evShow.e : null, k = sh ? `${sh.id}:${sh.ti}:${sh.t}` : "";
+    const sh = !done && L.evShow && vt - L.evShow.at < 3000 ? L.evShow.e : null, k = sh ? `${sh.id}:${sh.ti}:${sh.t}` : "";
     if (ban.dataset.k !== k) {
       ban.dataset.k = k;
       if (!sh) { ban.className = "st-evban"; ban.innerHTML = ""; }
