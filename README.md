@@ -613,3 +613,5 @@ Para ver a versão que os visitantes recebem (arquivos juntos e compactados), ro
 ### Imagens compartilháveis com fotos de outros sites
 
 Ao gerar um card (html2canvas), as fotos de sites que não permitem o desenho pelo navegador (CORS) passam por `GET /api/artwork?img=<url>`: só endereços http(s) de hosts públicos, até 4 MB, apenas imagens, com o site como referer (se o site recusar, a foto fica de fora e aparecem as iniciais).
+
+Fotos do **kprofiles.com** aparecem nas páginas, mas o site recusa o uso das imagens em outros sites; por isso elas não entram nos cards gerados: no card comemorativo do Debut entra a foto automática do jogo (Deezer) ou, sem ela, as iniciais. Para ter a foto do idol nos cards, use uma imagem da **Wikipédia**: no editor "Idols do Debut", "Buscar fotos" traz também as imagens de licença livre dos artigos da Wikipédia (em inglês e coreano, marcadas com **W**), que o Wikimedia Commons libera para uso em outros sites.

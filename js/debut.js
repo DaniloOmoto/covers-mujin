@@ -1466,10 +1466,27 @@ function dbRadarImg(s, size) {
 }
 // the idol's photo for the image: the one set by the editors, or the one the site found (it may be left out when its
 // site doesn't allow it; the initials stay under it)
+const DB_CORS_OK = /^https:\/\/([a-z0-9-]+\.)*(dzcdn\.net|mzstatic\.com|wikimedia\.org)\//i; // hosts that allow drawing
+// sites that refuse their images on other sites: their photos show on the page, but never go into an image
+const DB_NO_DRAW = /^https?:\/\/([a-z0-9-]+\.)*kprofiles\.com\//i;
+const dbShotArtKey = (x) => (typeof artKey === "function" ? artKey(x.solo ? { type: "artist", name: x.name } : { type: "guest", name: x.group + " " + x.name }) : "");
 function dbShotPhoto(x) {
-  let url = x.photo || "";
-  if (!url && typeof art !== "undefined" && typeof artKey === "function") { const c = art.get(artKey(x.solo ? { type: "artist", name: x.name } : { type: "guest", name: x.group + " " + x.name })); if (c && c.url) url = c.url; }
-  return `<span class="db-shot-av" style="--h:${dbHash(x.name) % 360}"><b>${esc(initials(x.name))}</b>${url ? `<img src="${esc(url)}" alt="" crossorigin="anonymous">` : ""}</span>`;
+  const k = dbShotArtKey(x), c = k && typeof art !== "undefined" ? art.get(k) : null, auto = c && c.url ? c.url : "";
+  // the idol's own photo when it can be drawn; otherwise the game's automatic photo (Deezer); otherwise the initials
+  let url = x.photo && !DB_NO_DRAW.test(x.photo) ? x.photo : auto;
+  // photos from sites that don't allow drawing them come through this site, already in the preview, so the preview
+  // shows what the image will have; when even that fails, the initials stay
+  const direct = !/^https?:/i.test(url) || url.startsWith(location.origin) || DB_CORS_OK.test(url);
+  const src = direct ? url : "/api/artwork?img=" + encodeURIComponent(url);
+  return `<span class="db-shot-av" style="--h:${dbHash(x.name) % 360}"><b>${esc(initials(x.name))}</b>${url ? `<img src="${esc(src)}" alt=""${direct ? ` crossorigin="anonymous"` : ""} onerror="this.remove()">` : ""}</span>`;
+}
+// before drawing the card: ask for the automatic photos of the members whose own photo can't go into an image
+async function dbShotPrefetch() {
+  if (typeof art === "undefined" || typeof rememberArt !== "function") return false;
+  const me = dbMe(), want = me.members.map((id) => DB.idols[id]).filter((x) => x && (!x.photo || DB_NO_DRAW.test(x.photo))).filter((x) => { const c = art.get(dbShotArtKey(x)); return !c || (!c.url && c.state !== "none"); });
+  if (!want.length) return false;
+  await Promise.all(want.map((x) => fetch("/api/artwork?" + new URLSearchParams(x.solo ? { type: "artist", name: x.name } : { type: "guest", name: x.group + " " + x.name })).then((r) => (r.ok ? r.json() : null)).then((v) => v && rememberArt(dbShotArtKey(x), v)).catch(() => {})));
+  return true;
 }
 // ---------- the graduation card (Stitch "Card comemorativo"): a window with the live preview and the options; the
 // image is the same card, drawn in high resolution
@@ -1477,6 +1494,7 @@ const DB_CARD_STYLES = [["gold", "Holographic Gold", "auto_awesome"], ["violet",
 const DB_CARD_ELS = [["photos", "Fotos dos integrantes", "groups", true], ["chart", "Gráfico de trajetória resumido", "trending_up", true], ["seal", "Selo de Daesangs & Bonsangs", "emoji_events", true], ["radar", "Radar do grupo", "insights", false], ["room", "Código de verificação da sala", "verified", true]];
 function dbCardOpt() { return dbLocal.card || (dbLocal.card = { fmt: "story", style: "gold", el: Object.fromEntries(DB_CARD_ELS.map((e) => [e[0], e[3]])) }); }
 function dbShareOpen() {
+  dbShotPrefetch().then((got) => { if (got && document.getElementById("db-cardm")) dbShareDraw(); });
   dbShareClose();
   const m = document.createElement("div"); m.className = "db-cardm-bg"; m.id = "db-cardm";
   m.innerHTML = `<div class="db-cardm db-theme" role="dialog" aria-modal="true" aria-label="Card comemorativo de graduação"></div>`;

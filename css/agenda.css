@@ -1603,3 +1603,6 @@ body.db-dragging, body.db-dragging * { cursor: grabbing !important; user-select:
 .db-pickp h3 small { font-weight: 400; margin-left: 6px; }
 .db-turn { font-weight: 800; font-variant-numeric: tabular-nums; }
 .db-turn.crit { color: #ef4444; }
+/* a Wikipedia photo in the Debut idol editor's picker */
+.dbe-pics .pick-opt.wiki { position: relative; }
+.dbe-pics .pick-opt.wiki i { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #fff; color: #111; font: 700 11px Georgia, serif; font-style: normal; box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }

@@ -64,7 +64,7 @@ function dbeCard(x, ro) {
     <div class="dbe-stats">${DB_STATS.map(([k, l]) => `<label><span>${l}</span><input type="number" name="${k}" min="1" max="99" step="1" value="${n.s[k]}"${dis}>${x.base.s[k] !== n.s[k] ? `<small title="Número do jogo">jogo: ${x.base.s[k]}</small>` : ""}</label>`).join("")}</div>
     ${x.added ? `<label class="field dbe-url"><span>Tipo</span><select name="k"${dis}>${DBE_KINDS.map(([v, l]) => `<option value="${v}"${(x.adj.k || "") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
     <label class="field dbe-url"><span>Foto (endereço da imagem, https://…)</span><input type="url" name="p" value="${esc((x.adj && x.adj.p) || "")}" placeholder="Vazio = automática"${dis}></label>
-    ${pics ? `<div class="dbe-pics">${pics.length ? pics.map((o) => `<button type="button" class="pick-opt" data-dbe="usepic" data-url="${esc(o.url)}" title="${esc(o.label || "")}"><img src="${esc(o.url)}" alt="" loading="lazy"></button>`).join("") : `<span class="hint">Nenhuma foto encontrada. Cole o endereço de uma imagem acima.</span>`}</div>` : ""}
+    ${pics ? `<div class="dbe-pics">${pics.length ? pics.map((o) => `<button type="button" class="pick-opt${o.wiki ? " wiki" : ""}" data-dbe="usepic" data-url="${esc(o.url)}" title="${esc(o.label || "")}"><img src="${esc(o.url)}" alt="" loading="lazy">${o.wiki ? `<i>W</i>` : ""}</button>`).join("") : `<span class="hint">Nenhuma foto encontrada. Cole o endereço de uma imagem acima.</span>`}</div>` : ""}
     <div class="db-acts">${ro ? "" : `<button class="btn sm primary" type="submit"${dbe.busy === x.key ? " disabled" : ""}>Salvar</button>`}
       <button class="btn sm ghost" type="button" data-dbe="pics"${dis}>${pics === null ? "Buscando…" : "Buscar fotos"}</button>
       ${x.adj && !ro ? `<button class="btn sm ghost${x.added ? " danger" : ""}" type="button" data-dbe="reset">${x.added ? (dbe.delArm === x.key ? "Excluir mesmo?" : "Excluir do jogo") : "Voltar ao padrão"}</button>` : ""}</div>
@@ -119,14 +119,29 @@ document.addEventListener("click", async (ev) => {
   else if (act === "pics") {
     const x = dbeIdols().find((i) => i.key === key); if (!x) return;
     dbe.pics[key] = null; dbeRender();
-    try {
-      const r = await fetch("/api/artwork?" + artQuery({ type: "guest", name: x.base.group + " " + x.base.name }) + "&all=1");
-      const j = await r.json(); if (!r.ok) throw new Error(j.error || "erro");
-      dbe.pics[key] = (j.options || []).slice(0, 12);
-    } catch (e) { dbe.pics[key] = []; toast("Não foi possível buscar fotos agora."); }
+    // the automatic photos (Deezer) and Wikipedia's (free-licence images from Wikimedia Commons, which also go into
+    // the share images); either may fail without the other
+    const [auto, wiki] = await Promise.all([
+      fetch("/api/artwork?" + artQuery({ type: "guest", name: x.base.group + " " + x.base.name }) + "&all=1").then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || "erro"); return (j.options || []).slice(0, 8); }).catch(() => null),
+      dbeWikiPics(x.base.name, x.base.group, x.base.solo).catch(() => null),
+    ]);
+    dbe.pics[key] = [...(wiki || []), ...(auto || [])].slice(0, 16);
+    if (!auto && !wiki) toast("Não foi possível buscar fotos agora.");
     dbeRender();
   }
 });
+// Wikipedia (English and Korean): the lead image of the articles found for "name group", free licences only
+async function dbeWikiPics(name, group, solo) {
+  const q = solo ? `${name} singer` : `${name} ${group}`, out = [], seen = new Set();
+  for (const lang of ["en", "ko"]) {
+    const u = `https://${lang}.wikipedia.org/w/api.php?` + new URLSearchParams({ action: "query", format: "json", origin: "*", generator: "search", gsrsearch: q, gsrlimit: "6", prop: "pageimages", piprop: "thumbnail", pithumbsize: "500", pilicense: "free" });
+    const r = await fetch(u); if (!r.ok) continue;
+    const pages = Object.values(((await r.json()).query || {}).pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+    for (const pg of pages) { const src = pg.thumbnail && pg.thumbnail.source; if (src && !seen.has(src)) { seen.add(src); out.push({ url: src, label: `Wikipédia (${lang}): ${pg.title}`, wiki: true }); } }
+    if (out.length >= 4) break;
+  }
+  return out;
+}
 document.addEventListener("input", (ev) => {
   if (ev.target.id === "dbe-q") { dbe.q = ev.target.value; dbe.show = 48; const pos = ev.target.selectionStart; dbeRender(); const i = $("#dbe-q"); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} } }
 });
