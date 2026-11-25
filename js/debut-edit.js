@@ -1,0 +1,93 @@
+// ---------------------------------------------------------------- "Idols do Debut" (hidden: shown once "omoto" is typed)
+// The editors adjust the game's idols: the five attributes and the photo. Saved on the server (/api/settings
+// { debutIdol }), so every game in every browser uses them; "Voltar ao padrão" goes back to the game's own numbers
+// and the automatic photo. Uses debut.js (dbIdol, dbAdj, dbAdjLoad, dbAdjKey, dbAdjusted, dbAv, DB_STATS, dbSeedGroups).
+const dbe = { q: "", group: "", only: false, show: 48, pics: {}, busy: null };
+
+async function dbeOpen() {
+  const el = $("#dbe-body"); if (!el) return;
+  if (!dbSeedGroups || !dbAdj) { el.innerHTML = `<div class="empty"><p>Carregando os idols…</p></div>`; await dbPool(); }
+  dbeRender();
+}
+// every idol of the game, with the game's own numbers (base) and the editors' version (now)
+function dbeIdols() {
+  const seen = new Map();
+  for (const g of [...state.groups.values(), ...(dbSeedGroups || [])]) for (const m of g.members || []) {
+    const name = String(m.name || "").trim(), k = dbAdjKey(name, g.name); if (!name || seen.has(k)) continue;
+    const base = dbIdol(name, g.name); seen.set(k, { key: k, base, now: dbAdjusted(base), adj: (dbAdj || {})[k] || null });
+  }
+  return [...seen.values()].sort((a, b) => a.base.group.localeCompare(b.base.group) || a.base.name.localeCompare(b.base.name));
+}
+function dbeRender() {
+  const el = $("#dbe-body"); if (!el || $("#v-dbedit").hidden) return;
+  const all = dbeIdols(), q = normText(dbe.q), groups = [...new Set(all.map((x) => x.base.group))].sort((a, b) => a.localeCompare(b));
+  const list = all.filter((x) => (!q || normText(x.base.name + " " + x.base.group).includes(q)) && (!dbe.group || x.base.group === dbe.group) && (!dbe.only || x.adj));
+  const nAdj = all.filter((x) => x.adj).length, ro = !state.canEdit;
+  el.innerHTML = `<section class="panel dbe-head">
+      <p class="hint">Aqui você muda os atributos (1 a 99) e a foto de cada idol do Debut. Vale para todas as partidas novas, em qualquer navegador. Sem ajuste, o jogo usa os números dele e a foto encontrada automaticamente (ou a do grupo).</p>
+      ${ro ? `<p class="db-secret">🔒 Entre para editar (botão “Entrar para editar”) para salvar mudanças.</p>` : ""}
+      <div class="dbe-filters">
+        <label class="field"><span>Buscar idol ou grupo</span><input type="search" id="dbe-q" value="${esc(dbe.q)}" placeholder="Ex.: Yuqi, IVE…"></label>
+        <label class="field"><span>Grupo</span><select id="dbe-group"><option value="">Todos (${groups.length})</option>${groups.map((g) => `<option${g === dbe.group ? " selected" : ""}>${esc(g)}</option>`).join("")}</select></label>
+        <label class="dbe-only"><input type="checkbox" id="dbe-only"${dbe.only ? " checked" : ""}> Só os ajustados (${nAdj})</label>
+      </div>
+      <p class="hint">${plural(list.length, "idol", "idols")}${list.length !== all.length ? ` de ${all.length}` : ""} · ${plural(nAdj, "ajustado", "ajustados")}</p></section>
+    <div class="dbe-grid">${list.slice(0, dbe.show).map((x) => dbeCard(x, ro)).join("") || `<div class="empty"><h3>Nenhum idol encontrado</h3></div>`}</div>
+    ${list.length > dbe.show ? `<div class="db-acts"><button class="btn" type="button" data-dbe="more">Mostrar mais (${list.length - dbe.show})</button></div>` : ""}`;
+  if (typeof hydrateArt === "function") hydrateArt();
+}
+function dbeCard(x, ro) {
+  const n = x.now, pics = dbe.pics[x.key], dis = ro ? " disabled" : "";
+  return `<form class="panel dbe-card${x.adj ? " is-adj" : ""}" data-dbe-form="${esc(x.key)}">
+    <div class="dbe-top">${dbAv(n, true)}<div><b>${esc(n.name)}</b><small>${esc(n.group)} · geral ${n.ovr}${x.adj ? ` · <span class="dbe-tag">ajustado</span>` : ""}</small></div></div>
+    <div class="dbe-stats">${DB_STATS.map(([k, l]) => `<label><span>${l}</span><input type="number" name="${k}" min="1" max="99" step="1" value="${n.s[k]}"${dis}>${x.base.s[k] !== n.s[k] ? `<small title="Número do jogo">jogo: ${x.base.s[k]}</small>` : ""}</label>`).join("")}</div>
+    <label class="field dbe-url"><span>Foto (endereço da imagem, https://…)</span><input type="url" name="p" value="${esc((x.adj && x.adj.p) || "")}" placeholder="Vazio = automática"${dis}></label>
+    ${pics ? `<div class="dbe-pics">${pics.length ? pics.map((o) => `<button type="button" class="pick-opt" data-dbe="usepic" data-url="${esc(o.url)}" title="${esc(o.label || "")}"><img src="${esc(o.url)}" alt="" loading="lazy"></button>`).join("") : `<span class="hint">Nenhuma foto encontrada. Cole o endereço de uma imagem acima.</span>`}</div>` : ""}
+    <div class="db-acts">${ro ? "" : `<button class="btn sm primary" type="submit"${dbe.busy === x.key ? " disabled" : ""}>Salvar</button>`}
+      <button class="btn sm ghost" type="button" data-dbe="pics"${dis}>${pics === null ? "Buscando…" : "Buscar fotos"}</button>
+      ${x.adj && !ro ? `<button class="btn sm ghost" type="button" data-dbe="reset">Voltar ao padrão</button>` : ""}</div>
+  </form>`;
+}
+async function dbeSave(key, change, label) {
+  dbe.busy = key; dbeRender();
+  try {
+    const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ debutIdol: { key, label, ...change } }) });
+    dbAdj = j.debutIdols || {}; toast(change.reset ? "Idol voltou ao padrão do jogo." : "Idol salvo. Vale para as próximas partidas.");
+  } catch (e) { toast(errMsg(e)); }
+  dbe.busy = null; dbeRender();
+}
+document.addEventListener("submit", (ev) => {
+  const f = ev.target.closest && ev.target.closest("[data-dbe-form]"); if (!f) return;
+  ev.preventDefault();
+  const key = f.dataset.dbeForm, x = dbeIdols().find((i) => i.key === key); if (!x) return;
+  const s = {}; for (const [k] of DB_STATS) s[k] = Math.max(1, Math.min(99, Math.round(Number(f[k].value) || x.base.s[k])));
+  const p = f.p.value.trim();
+  if (p && !/^https:\/\/\S+$/i.test(p)) { toast("A foto precisa ser um endereço https://"); return; }
+  const same = DB_STATS.every(([k]) => s[k] === x.base.s[k]);
+  if (same && !p) return dbeSave(key, { reset: true }, `${x.base.name} (${x.base.group})`);
+  dbeSave(key, { ...(same ? {} : { s }), ...(p ? { p } : {}) }, `${x.base.name} (${x.base.group})`);
+});
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest && ev.target.closest("[data-dbe]"); if (!b) return;
+  const act = b.dataset.dbe, f = b.closest("[data-dbe-form]"), key = f && f.dataset.dbeForm;
+  if (act === "more") { dbe.show += 48; dbeRender(); }
+  else if (act === "reset") { const x = dbeIdols().find((i) => i.key === key); dbeSave(key, { reset: true }, x ? `${x.base.name} (${x.base.group})` : key); }
+  else if (act === "usepic") { f.p.value = b.dataset.url; for (const o of f.querySelectorAll(".pick-opt")) o.classList.toggle("on", o === b); }
+  else if (act === "pics") {
+    const x = dbeIdols().find((i) => i.key === key); if (!x) return;
+    dbe.pics[key] = null; dbeRender();
+    try {
+      const r = await fetch("/api/artwork?" + artQuery({ type: "guest", name: x.base.group + " " + x.base.name }) + "&all=1");
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || "erro");
+      dbe.pics[key] = (j.options || []).slice(0, 12);
+    } catch (e) { dbe.pics[key] = []; toast("Não foi possível buscar fotos agora."); }
+    dbeRender();
+  }
+});
+document.addEventListener("input", (ev) => {
+  if (ev.target.id === "dbe-q") { dbe.q = ev.target.value; dbe.show = 48; const pos = ev.target.selectionStart; dbeRender(); const i = $("#dbe-q"); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (e) {} } }
+});
+document.addEventListener("change", (ev) => {
+  if (ev.target.id === "dbe-group") { dbe.group = ev.target.value; dbe.show = 48; dbeRender(); }
+  else if (ev.target.id === "dbe-only") { dbe.only = ev.target.checked; dbe.show = 48; dbeRender(); }
+});

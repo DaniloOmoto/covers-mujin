@@ -88,6 +88,7 @@ async function logUndo(id) {
     else if (r.area === "grupos") await loadGroups(true);
     else if (r.area === "agenda") await loadAgenda();
     else if (r.area === "enquetes" && state.polls) await loadPolls();
+    else if (r.area === "debut" && typeof dbAdjLoad === "function") { await dbAdjLoad(true); if (typeof dbeRender === "function") dbeRender(); }
   } catch (e) { toast(e.message || "Não foi possível desfazer agora."); }
   L.undoing = false; L.undoArm = null;
   await loadLog();
