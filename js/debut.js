@@ -83,16 +83,29 @@ async function dbStatsLoad() {
   if (dbStatsSeed) return;
   try { const r = await fetch("/data/debut-stats.json"); dbStatsSeed = r.ok ? (await r.json()).stats || {} : {}; } catch (e) { dbStatsSeed = {}; }
 }
+// idols of the game who are not in a group of the Grupos tab: IU (soloist) and two icon groups, BLACKPINK and BTS
+const DB_EXTRA = [
+  { name: "IU", group: "Solista", kind: "girl", solo: true },
+  ...["Jisoo", "Jennie", "Rosé", "Lisa"].map((name) => ({ name, group: "BLACKPINK", kind: "girl" })),
+  ...["RM", "Jin", "Suga", "J-Hope", "Jimin", "V", "Jungkook"].map((name) => ({ name, group: "BTS", kind: "boy" })),
+];
+// the stars (Estrela and Lenda, geral 82 or more) are a bit above the average in everything: +2 in each attribute
+function dbStarBoost(x) {
+  if (x.ovr < 82) return x;
+  const s = Object.fromEntries(DB_STATS.map(([k]) => [k, Math.min(99, x.s[k] + 2)]));
+  return { ...x, s, ovr: dbOvr(s) };
+}
 async function dbPool() {
   await Promise.all([dbAdjLoad(), dbStatsLoad()]);
   if (!dbSeedGroups) { try { const r = await fetch("/data/seed-groups.json"); dbSeedGroups = r.ok ? await r.json() : []; } catch (e) { dbSeedGroups = []; } }
   const seen = new Map();
   for (const g of [...state.groups.values(), ...dbSeedGroups]) for (const m of g.members || []) {
     const name = String(m.name || "").trim(), k = dbAdjKey(name, g.name); if (!name || seen.has(k)) continue;
-    seen.set(k, { ...dbAdjusted(dbIdol(name, g.name)), kind: dbGroupKind(g.name) });
+    seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(name, g.name)), kind: dbGroupKind(g.name) }));
   }
+  for (const e of DB_EXTRA) { const k = dbAdjKey(e.name, e.group); if (!seen.has(k)) seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(e.name, e.group)), kind: e.kind, solo: e.solo })); }
   // the idols the editors added by hand (Idols do Debut)
-  for (const [k, o] of Object.entries(dbAdj || {})) if (o.add && !seen.has(k)) seen.set(k, { ...dbAdjusted(dbIdol(o.n, o.g)), kind: o.k || dbGroupKind(o.g) });
+  for (const [k, o] of Object.entries(dbAdj || {})) if (o.add && !seen.has(k)) seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(o.n, o.g)), kind: o.k || dbGroupKind(o.g) }));
   return [...seen.values()];
 }
 const dbOvr = (s) => Math.round((s.voc + s.dan + s.rap + s.vis + s.stg) / 5 + Math.max(s.voc, s.dan, s.rap, s.vis, s.stg) / 10);
@@ -309,10 +322,12 @@ function dbRandChoice(t, part) {
 function dbTrain(t, k, mult = 1) {
   const late = DB.year > DB.years - 4, out = [];
   for (const id of t.members) {
-    const x = DB.idols[id], from = x.s[k], gain = Math.max(1, Math.round(((100 - from) * .1 + dbR() * 2) * mult));
+    // the young ones grow faster, in the first 4 years only: a Promessa (geral under 74) gains 60% more, a Destaque
+    // (under 82) 20% more
+    const early = DB.year <= 4, x = DB.idols[id], from = x.s[k], young = !early ? 1 : x.ovr < 74 ? 1.6 : x.ovr < 82 ? 1.2 : 1, gain = Math.max(1, Math.round(((100 - from) * .1 + dbR() * 2) * mult * young));
     x.s[k] = Math.min(99, from + gain);
     if (late) for (const [o] of DB_STATS) if (o !== k && dbR() < .5) x.s[o] = Math.max(30, x.s[o] - 1);
-    x.ovr = dbOvr(x.s); out.push({ id, from, to: x.s[k] });
+    out.push({ id, from, to: x.s[k], young: young > 1.3 }); x.ovr = dbOvr(x.s);
   }
   return out;
 }
@@ -574,7 +589,7 @@ const dbStatBars = (s) => `<span class="db-stats">${DB_STATS.map(([k, l]) => `<s
 const dbHidden = () => !!(DB && DB.setup.hide && DB.phase === "auction");
 // the idol's photo: the site's own picture search for a person of a group ("IVE Rei"), which falls back to the
 // group's photo; the initials while it loads or when there is none
-const dbAv = (x, big) => `<span class="db-pic${big ? " big" : ""}">${x.photo ? `<span class="av"><img src="${esc(x.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>` : typeof avatarHtml === "function" ? avatarHtml({ type: "guest", name: x.group + " " + x.name, label: x.name }) : `<span class="db-av" style="--h:${dbHash(x.name) % 360}">${esc(initials(x.name))}</span>`}</span>`;
+const dbAv = (x, big) => `<span class="db-pic${big ? " big" : ""}">${x.photo ? `<span class="av"><img src="${esc(x.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>` : typeof avatarHtml === "function" ? avatarHtml(x.solo ? { type: "artist", name: x.name, label: x.name } : { type: "guest", name: x.group + " " + x.name, label: x.name }) : `<span class="db-av" style="--h:${dbHash(x.name) % 360}">${esc(initials(x.name))}</span>`}</span>`;
 const dbIdolChip = (id, extra = "") => { const x = DB.idols[id]; return `<li class="db-mem" data-db-idol="${esc(id)}" title="Ver atributos">${dbAv(x)}<span><b>${esc(x.name)}</b><small>${esc(x.group)}${dbHidden() ? "" : ` · ${dbPos(x)} · ${x.ovr}`}</small></span>${extra}</li>`; };
 function debutHtml() {
   if (dbNet.on && typeof dbNetHtml === "function") { const h = dbNetHtml(); if (h) return h; } // the room: lobby, waiting, the host away
@@ -748,7 +763,7 @@ function dbYearHtml() {
         <div class="db-choice" role="radiogroup" aria-label="Proposta"><button type="button" role="radio" aria-checked="${P.offer === "yes"}" class="db-opt${P.offer === "yes" ? " on" : ""}" data-db="pick" data-k="offer" data-v="yes">✅ Aceitar</button><button type="button" role="radio" aria-checked="${P.offer === "no"}" class="db-opt${P.offer === "no" ? " on" : ""}" data-db="pick" data-k="offer" data-v="no">✋ Recusar</button></div></section>`; })()}
     <section class="panel db-pickp"><h3>Ritmo</h3>${dbChoices("genre", DB_GENRES)}<h3>Conceito</h3>${dbChoices("concept", DB_CONCEPTS)}<h3>Estilo de coreografia</h3>${dbChoices("choreo", DB_CHOREOS)}
       <h3>Treino do ano</h3>${dbChoices("train", DB_STATS)}
-<p class="hint">O grupo inteiro treina um atributo antes do comeback: cada integrante ganha de +1 a +6 nele (quem está mais fraco ali ganha mais), até 99. Nos últimos 4 anos os outros atributos caem um pouco.</p>
+<p class="hint">O grupo inteiro treina um atributo antes do comeback: cada integrante ganha de +1 a +6 nele (quem está mais fraco ali ganha mais; nos 4 primeiros anos as promessas, com geral abaixo de 74, ganham 60% a mais e os destaques 20%), até 99. Nos últimos 4 anos os outros atributos caem um pouco.</p>
       ${(() => { const cash = dbCash(me), sel = P.buy || [], spent = sel.reduce((a, id) => a + dbBuyCost(id), 0); return `<h3>💰 Investimentos <small class="hint">caixa da agência: <b>${cash}</b> moedas${spent ? ` · depois: ${cash - spent}` : ""}</small></h3>
         <div class="db-choice db-buys">${DB_BUYS.map(([id, label, , desc]) => { const on = sel.includes(id), cost = dbBuyCost(id), can = on || cash - spent >= cost; return `<button type="button" role="checkbox" aria-checked="${on}" class="db-opt${on ? " on" : ""}" data-db="buy" data-v="${id}"${can ? "" : " disabled"} title="${esc(desc)}">${label} <small>${cost}</small></button>`; }).join("")}</div>
         <p class="hint">Opcional. ${DB_BUYS.map(([, l, , d]) => `${l.split(" ")[0]} ${d}`).join(" · ")}. As vendas de cada ano rendem mais moedas.</p>`; })()}
@@ -873,7 +888,7 @@ function dbYearResultHtml() {
       <div class="fd-tiles db-tiles"><div class="fd-tile"><span>Pico nas paradas</span><b>#${me.peak}</b></div><div class="fd-tile"><span>Vitórias em programas musicais</span><b>${me.wins}</b></div><div class="fd-tile"><span>Batalhas de palco vencidas</span><b>${me.battle} de ${R.rows.length - 1}</b></div><div class="fd-tile"><span>Vendas</span><b>${fmtN(me.sales, 0)}</b></div><div class="fd-tile"><span>Fandom</span><b>${fmtN(t.fandom, 0)}</b></div><div class="fd-tile"><span>Caixa da agência</span><b>💰 ${me.cash != null ? me.cash : dbCash(t)}</b></div></div>
       ${me.income != null ? `<p class="db-line good">💰 As vendas renderam <b>+${me.income}</b> moedas${(me.buys || []).length ? ` · investiu em ${me.buys.map((b) => DB_BUYS.find((x) => x[0] === b)[1]).join(", ")}` : ""}.</p>` : ""}
       ${me.auto ? `<p class="db-line bad">⏱ O tempo acabou: parte das escolhas foi sorteada.</p>` : ""}
-      ${TR && TR.k && TR.gains ? `<p class="db-train">🏋️ Treino de ${dbName(DB_STATS, TR.k)}: ${TR.gains.map((g) => `${esc(DB.idols[g.id].name)} ${g.from}→<b>${g.to}</b>`).join(" · ")}</p>` : ""}
+      ${TR && TR.k && TR.gains ? `<p class="db-train">🏋️ Treino de ${dbName(DB_STATS, TR.k)}: ${TR.gains.map((g) => `${esc(DB.idols[g.id].name)}${g.young ? " 🌱" : ""} ${g.from}→<b>${g.to}</b>`).join(" · ")}${TR.gains.some((g) => g.young) ? ` <small class="hint">🌱 promessa: cresce mais rápido</small>` : ""}</p>` : ""}
       ${me.notes.length || me.happen ? `<p class="db-event">${[me.happen, ...me.notes].filter(Boolean).map(esc).join(" · ")}</p>` : ""}
       ${me.offer ? (() => { const o = DB_OFFERS.find((x) => x[0] === me.offer.id); return `<p class="db-line ${me.offer.yes ? (me.offer.good ? "good" : "bad") : ""}">${o ? esc(o[1]) : "Proposta"}: ${me.offer.yes ? `aceitou · <b>${esc(me.offer.text || "")}</b>` : "recusou"}</p>`; })() : ""}
       ${(R.duels || []).filter((d) => d.a === mi || d.b === mi).map((d) => { const o = DB.teams[d.a === mi ? d.b : d.a]; return `<p class="db-line ${d.win === mi ? "good" : "bad"}">⚔️ Duelo de ex-colegas (${esc(d.groups.join(", "))}) contra ${esc(o.name)}: ${d.win === mi ? "<b>você venceu</b> e ganhou fãs" : "<b>você perdeu</b> alguns fãs"}</p>`; }).join("")}</section>
@@ -911,7 +926,7 @@ function dbRadarImg(s, size) {
 // site doesn't allow it; the initials stay under it)
 function dbShotPhoto(x) {
   let url = x.photo || "";
-  if (!url && typeof art !== "undefined" && typeof artKey === "function") { const c = art.get(artKey({ type: "guest", name: x.group + " " + x.name })); if (c && c.url) url = c.url; }
+  if (!url && typeof art !== "undefined" && typeof artKey === "function") { const c = art.get(artKey(x.solo ? { type: "artist", name: x.name } : { type: "guest", name: x.group + " " + x.name })); if (c && c.url) url = c.url; }
   return `<span class="db-shot-av" style="--h:${dbHash(x.name) % 360}"><b>${esc(initials(x.name))}</b>${url ? `<img src="${esc(url)}" alt="" crossorigin="anonymous">` : ""}</span>`;
 }
 function dbShareOpen(btn) {
