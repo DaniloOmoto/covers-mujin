@@ -18,6 +18,7 @@
 // GET  /api/settings?stats=1&days=30     -> { days: [{ date, views, visitors, votes, answers, v: { section: n } }] } (password)
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
 // PUT /api/settings  { debutBatch: [{ key, s, ... } | { key, reset: true }] } -> many idols at once (CSV import) (password)
+// PUT /api/settings  { debutGroupOff: { group, off } } -> switches a whole group off (or back on) in the Idol Draft (password)
 // PUT /api/settings  { gameOn: true | false } -> the Idol Draft open to every visitor (otherwise only in the UAENA mode) (password)
 // PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
 import { readCache, STATS_PREFIX, STAT_VIEWS, statDay, statInc } from "./_lib.js";
@@ -27,7 +28,7 @@ import { captureError } from "./_sentry.js";
 import { put as blobPut } from "@vercel/blob";
 import { listBackups, readBackup } from "./_backup.js";
 import { cleanPromo } from "./_ytpromo.js";
-import { cleanDebutIdols, applyDebutIdol, ablyTokenRequest, okPid, cleanAblyKey, ablyCheck } from "./_debut.js";
+import { cleanDebutOff, cleanDebutIdols, applyDebutIdol, ablyTokenRequest, okPid, cleanAblyKey, ablyCheck } from "./_debut.js";
 
 // favorite episodes of the editor mode: kept out of the browser so they follow the password to any device.
 // Changes come as add/remove lists (not the whole list), so two devices saving at once don't undo each other.
@@ -186,7 +187,8 @@ export default async function handler(req, res) {
       return send(res, 200, tr, { "Cache-Control": "no-store" });
     }
     if (req.method === "GET" && (qp.get("debut") || (req.query && req.query.debut))) {
-      return send(res, 200, { debutIdols: cleanDebutIdols(parse(await db.hget(SETTINGS_KEY, "debutidols"))) }, readCache(req));
+      const [ids, off] = await Promise.all([db.hget(SETTINGS_KEY, "debutidols"), db.hget(SETTINGS_KEY, "debutoff")]);
+      return send(res, 200, { debutIdols: cleanDebutIdols(parse(ids)), debutOff: cleanDebutOff(parse(off)) }, readCache(req));
     }
     if (req.method === "GET" && (req.query ? req.query.archive : new URL(req.url, "http://x").searchParams.get("archive"))) {
       const all = (await db.hgetall(ARCHIVE_KEY)) || {};
@@ -238,6 +240,14 @@ export default async function handler(req, res) {
           } catch (e) { console.warn("blob upload", e && e.message); }
         }
         return send(res, 200, { url: data, stored: "inline" });
+      }
+      if (body.debutGroupOff !== undefined) {
+        const o = body.debutGroupOff || {}, g = String(o.group || "").trim().slice(0, 60); if (!g) return send(res, 400, { error: "Grupo inválido." });
+        const raw = await db.hget(SETTINGS_KEY, "debutoff"), before = cleanDebutOff(parse(raw)), key = cleanDebutOff([g])[0];
+        const next = cleanDebutOff(o.off ? [...before, key] : before.filter((x) => x !== key));
+        await db.hset(SETTINGS_KEY, { debutoff: JSON.stringify(next) });
+        await logChange(req, withUndo({ area: "debut", action: "editado", title: `Idol Draft: grupo ${g} ${o.off ? "desativado" : "ativado"}`, details: [] }, [fieldOp(SETTINGS_KEY, "debutoff", raw, next)]));
+        return send(res, 200, { debutOff: next });
       }
       if (body.debutBatch !== undefined) { // the CSV import of the Idols tab: every change in one go, undone together
         const list = Array.isArray(body.debutBatch) ? body.debutBatch.slice(0, 800) : [];
