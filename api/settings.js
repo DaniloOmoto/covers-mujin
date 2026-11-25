@@ -25,7 +25,7 @@ import { captureError } from "./_sentry.js";
 import { put as blobPut } from "@vercel/blob";
 import { listBackups, readBackup } from "./_backup.js";
 import { cleanPromo } from "./_ytpromo.js";
-import { cleanDebutIdols, applyDebutIdol, ablyTokenRequest, okPid } from "./_debut.js";
+import { cleanDebutIdols, applyDebutIdol, ablyTokenRequest, okPid, cleanAblyKey, ablyCheck } from "./_debut.js";
 
 // favorite episodes of the editor mode: kept out of the browser so they follow the password to any device.
 // Changes come as add/remove lists (not the whole list), so two devices saving at once don't undo each other.
@@ -174,8 +174,9 @@ export default async function handler(req, res) {
       return send(res, 200, { favs: applyFavs(parse(await db.hget(SETTINGS_KEY, "favs")), null) }, { "Cache-Control": "no-store" });
     }
     if (req.method === "GET" && (qp.get("ably") || (req.query && req.query.ably))) { // a token for the Debut rooms
-      const key = process.env.ABLY_API_KEY, cid = String(qp.get("cid") || (req.query && req.query.cid) || "");
+      const key = cleanAblyKey(process.env.ABLY_API_KEY), cid = String(qp.get("cid") || (req.query && req.query.cid) || "");
       if (!key) return send(res, 503, { error: "O multiplayer ainda não foi configurado (falta a chave do Ably na Vercel).", code: "no-key" }, { "Cache-Control": "no-store" });
+      if (cid === "check") return send(res, 200, await ablyCheck(key), { "Cache-Control": "no-store" }); // the key, tested with Ably
       if (!okPid(cid)) return send(res, 400, { error: "Jogador inválido." });
       const tr = ablyTokenRequest(key, cid);
       if (!tr) return send(res, 500, { error: "A chave do Ably está num formato inválido." });

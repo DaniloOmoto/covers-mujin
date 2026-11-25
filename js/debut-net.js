@@ -9,7 +9,8 @@
 // (the whole game, gzip + base64, in parts if big) · lot {seq, lot} (a bid: only the lot) · act {a, …} (a player's
 // action, to the host) · deny {to, why} · closed (the host ended the room). Every message has from (the player id)
 // and the host's have now (its clock, for the lot's timer).
-const DBN_ABLY_SRC = "https://cdn.jsdelivr.net/npm/ably@2.29.0/build/ably.min.js";
+// Ably's client for browsers (accounts on the new per-user pricing refuse the old "ably" 2.x package, error 40168)
+const DBN_ABLY_SRC = "https://cdn.jsdelivr.net/npm/@ably/pubsub-device@3.1.0/dist/cdn/ably.min.js";
 const DBN_ROOM = "mujin_debut_room", DBN_PID = "mujin_debut_pid", DBN_MAX = 10, DBN_PART = 45000;
 const dbn = { t: null, lobby: null, here: new Set(), conn: "", err: "", seq: 0, applied: 0, parts: {}, q: Promise.resolve(), pushT: 0, paintT: 0, joinCode: "", hostSeen: 0 };
 const DBN_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -30,7 +31,7 @@ const dbnLink = () => location.origin + "/#debut/" + dbNet.room;
 
 // ---------- transports
 async function dbnAblyLoad() {
-  if (window.Ably) return;
+  if (window.AblyPubSub) return;
   await new Promise((ok, no) => { const s = document.createElement("script"); s.src = DBN_ABLY_SRC; s.onload = ok; s.onerror = () => no(new Error("Não foi possível carregar o Ably.")); document.head.appendChild(s); });
 }
 async function dbnToken(pid) {
@@ -42,13 +43,22 @@ async function dbnToken(pid) {
 async function dbnAbly(room, pid, on) {
   await dbnToken(pid); // a clear message now if the server has no key
   await dbnAblyLoad();
-  const client = new Ably.Realtime({ clientId: pid, echoMessages: false,
+  const client = AblyPubSub.createClient({ clientId: pid, echoMessages: false,
     authCallback: (params, cb) => { dbnToken(pid).then((t) => cb(null, t), (e) => cb(e.message, null)); } });
   const ch = client.channels.get("debut:" + room);
   const pres = () => ch.presence.get().then((list) => on.presence(list.map((m) => ({ pid: m.clientId, data: m.data })))).catch(() => {});
-  client.connection.on((c) => on.conn(c.current, c.reason && c.reason.message));
-  await ch.subscribe((m) => on.msg(m.name, m.data, m.clientId));
-  await ch.presence.subscribe(pres);
+  client.connection.on((c) => on.conn(c.current, c.reason && (c.reason.message || "") + (c.reason.code ? ` (código ${c.reason.code})` : "")));
+  // a connection that doesn't open in 15 s is given up, with Ably's own reason and a test of the key on the server
+  const wait = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 15000))]);
+  try {
+    await wait(ch.subscribe((m) => on.msg(m.name, m.data, m.clientId)));
+    await wait(ch.presence.subscribe(pres));
+  } catch (e) {
+    const why = client.connection.errorReason ? client.connection.errorReason.message + (client.connection.errorReason.code ? ` (código ${client.connection.errorReason.code})` : "") : (e && e.message !== "timeout" ? e.message : "");
+    try { client.close(); } catch (x) {}
+    let check = null; try { check = await (await fetch("/api/settings?ably=1&cid=check", { cache: "no-store" })).json(); } catch (x) {}
+    throw new Error(check && !check.ok ? check.error : `Não deu para conectar à sala${why ? `: ${why}` : " (a conexão demorou demais)"}.${check && check.ok ? " A chave do Ably está funcionando; pode ser a rede deste aparelho (Wi-Fi da empresa, VPN, bloqueador). Tente de novo ou em outra rede." : ""}`);
+  }
   return { send: (name, data) => ch.publish(name, data).catch((e) => on.conn("failed", e && e.message)),
     enter: (data) => ch.presence.enter(data).then(pres).catch(() => {}),
     close: () => { try { ch.presence.leave(); } catch (e) {} setTimeout(() => client.close(), 300); } };
@@ -177,7 +187,7 @@ function dbnPresence(list) {
   dbRender();
 }
 function dbnConn(state, why) {
-  dbn.conn = state;
+  dbn.conn = state; dbn.connWhy = why || "";
   if (state === "failed" || state === "suspended") dbn.err = "A conexão com a sala caiu" + (why ? ` (${why})` : "") + ". Recarregue a página para voltar.";
   dbRender();
 }
@@ -202,16 +212,23 @@ async function dbnCreate(name) {
   const ok = await dbnConnect(dbnCode(), true, name); if (!ok) return;
   DB = null;
   dbn.lobby = { host: dbNet.pid, started: false, players: [{ pid: dbNet.pid, name }],
-    setup: { kind: "mixed", size: 5, rivals: 2, lots: 80, coins: 100, hide: false, years: "rand" } };
+    setup: { kind: "mixed", size: 5, rivals: 2, lots: 80, coins: 100, hide: false, years: "rand", turn: 60 } };
   dbnLobby(); dbRender();
 }
 async function dbnJoin(code, name) {
   dbn.lobby = null; DB = null;
   const ok = await dbnConnect(code, false, name); if (!ok) return;
   dbnSend("hello", { name }); dbRender();
+  // say hello again until the host answers (it may have missed the first one); after 30 s, say what may be wrong
+  clearInterval(dbn.helloT); const t0 = Date.now();
+  dbn.helloT = setInterval(() => {
+    if (!dbNet.on || dbNet.host || dbn.lobby || DB) return clearInterval(dbn.helloT);
+    if (Date.now() - t0 > 30000) { clearInterval(dbn.helloT); dbn.err = `Ninguém respondeu na sala ${dbNet.room}. Confira o código e se quem criou a sala está com a página do Debut aberta.`; dbRender(); return; }
+    dbnSend("hello", { name });
+  }, 3000);
 }
 function dbnStop(keepErr) {
-  clearInterval(dbn.paintT); clearTimeout(dbn.pushT);
+  clearInterval(dbn.paintT); clearInterval(dbn.helloT); clearTimeout(dbn.pushT);
   if (dbn.t) { try { dbn.t.close(); } catch (e) {} }
   dbn.t = null; if (!keepErr) dbn.err = "";
   dbNet = { on: false, host: false, pid: dbNet.pid, room: "", skew: 0 };
@@ -264,15 +281,16 @@ const DBN_RULES = [
   ["lots", "Lotes de idols", [[30, "30"], [50, "50"], [80, "80"], [120, "120"], ["all", "Todos"]]],
   ["coins", "Moedas iniciais", [50, 100, 150, 200, 300].map((n) => [n, String(n)])],
   ["hide", "Atributos no leilão", [[false, "Visíveis"], [true, "Escondidos até o fim do leilão"]]],
+  ["turn", "Tempo por rodada", [[0, "Sem limite"], [30, "30 s"], [60, "1 min"], [90, "1 min 30 s"], [120, "2 min"], [180, "3 min"]]],
   ["years", "Duração da carreira", [["rand", "Sorteada (15 a 17 anos)"], ["15", "15 anos"], ["16", "16 anos"], ["17", "17 anos"]]],
 ];
 // the room before the game (and while connecting, or after being left out); "" = draw the game itself
 function dbNetHtml() {
   if (!dbNet.on) return "";
-  if (dbn.err && !DB) return `<section class="panel db-hero"><h2>Sala ${esc(dbNet.room)}</h2><p class="db-wait">⚠️ ${esc(dbn.err)}</p><div class="db-acts"><button class="btn" type="button" data-dbn="leave">Voltar</button></div></section>`;
+  if (dbn.err && !DB) return `<section class="panel db-hero"><h2>Sala ${esc(dbNet.room)}</h2><p class="db-wait">⚠️ ${esc(dbn.err)}</p><div class="db-acts"><button class="btn primary" type="button" data-dbn="retry">Tentar de novo</button><button class="btn" type="button" data-dbn="leave">Voltar</button></div></section>`;
   if (DB) return "";
   const L = dbn.lobby;
-  if (!L) return `<section class="panel db-hero"><h2>Entrando na sala ${esc(dbNet.room)}…</h2><p class="hint">${dbn.conn === "connected" ? "Esperando o anfitrião responder. Ele precisa estar com a sala aberta." : "Conectando…"}</p><div class="db-acts"><button class="btn ghost" type="button" data-dbn="leave">Cancelar</button></div></section>`;
+  if (!L) return `<section class="panel db-hero"><h2>Entrando na sala ${esc(dbNet.room)}…</h2><p class="hint">${dbn.conn === "connected" ? "Conectado. Esperando o anfitrião responder: ele precisa estar com a sala aberta." : `Conectando…${dbn.conn && dbn.conn !== "connecting" && dbn.conn !== "initialized" ? ` (${esc(dbn.conn)}${dbn.connWhy ? `: ${esc(dbn.connWhy)}` : ""})` : ""}`}</p><div class="db-acts"><button class="btn ghost" type="button" data-dbn="leave">Cancelar</button></div></section>`;
   const S = L.setup || {}, host = dbNet.host, n = L.players.length;
   return `<section class="panel db-hero dbn-lobby"><p class="db-kicker">Sala de jogo · ao vivo</p>
       <h2>Sala <span class="dbn-code">${esc(dbNet.room)}</span></h2>
@@ -304,7 +322,7 @@ function dbNetBarHtml() {
     if (DB.phase === "auction" && DB.lot) return dbNeed(t) <= 0 ? ["ok", "✓ completo"] : (DB.lot.pass || {})[i] ? ["", "passou"] : DB.lot.lead === i ? ["ok", "na frente"] : ["", ""];
     return ["", ""];
   };
-  return `<div class="dbn-bar"><span>🎮 Sala <b>${esc(dbNet.room)}</b></span><span class="dbn-who">${DB.teams.map((t, i) => (t.human ? [t, i] : null)).filter(Boolean).map(([t, i]) => { const [c, l] = st(t, i); return `<span class="dbn-chip ${c}" title="${dbn.here.has(t.pid) ? "conectado" : "desconectado"}"><i class="dbn-dot${dbn.here.has(t.pid) ? " on" : ""}"></i>${esc(t.name)}${t.pid === dbNet.pid ? " (você)" : ""}${l ? ` <em>${l}</em>` : ""}</span>`; }).join("")}</span>
+  return `<div class="dbn-bar"><span>🎮 Sala <b>${esc(dbNet.room)}</b></span><span class="db-turn" id="db-turn"></span><span class="dbn-who">${DB.teams.map((t, i) => (t.human ? [t, i] : null)).filter(Boolean).map(([t, i]) => { const [c, l] = st(t, i); return `<span class="dbn-chip ${c}" title="${dbn.here.has(t.pid) ? "conectado" : "desconectado"}"><i class="dbn-dot${dbn.here.has(t.pid) ? " on" : ""}"></i>${esc(t.name)}${t.pid === dbNet.pid ? " (você)" : ""}${l ? ` <em>${l}</em>` : ""}</span>`; }).join("")}</span>
     ${dbNet.host && DB.phase === "auction" && DB.lot ? `<button class="btn sm ghost" type="button" data-db="force" title="Fecha o lote agora: leva quem está na frente">Encerrar o lote</button>` : ""}
     ${dbNet.host && ["year", "reveal", "year-result"].includes(DB.phase) ? `<button class="btn sm ghost" type="button" data-db="force" title="O jogo escolhe por quem falta e segue">Forçar a rodada</button>` : ""}
     <button class="btn sm ghost" type="button" data-dbn="copy">Copiar link</button><button class="btn sm ghost" type="button" data-dbn="leave">${dbNet.host ? "Fechar a sala" : "Sair"}</button></div>
@@ -333,6 +351,7 @@ document.addEventListener("click", async (ev) => {
   const act = b.dataset.dbn;
   if (act === "copy") { try { await navigator.clipboard.writeText(dbnLink()); toast("Link da sala copiado."); } catch (e) { toast(dbnLink()); } }
   else if (act === "leave") dbNetLeave();
+  else if (act === "retry") { const room = dbNet.room, host = dbNet.host, name = dbn.name; dbn.err = ""; if (host) { const lob = dbn.lobby; dbnConnect(room, true, name).then((ok) => { if (!ok) return; dbn.lobby = lob || { host: dbNet.pid, started: false, players: [{ pid: dbNet.pid, name }], setup: { kind: "mixed", size: 5, rivals: 2, lots: 80, coins: 100, hide: false, years: "rand" } }; dbnLobby(); dbRender(); }); } else dbnJoin(room, name); }
   else if (act === "ready" && !dbNet.host && dbn.lobby) { const me = dbn.lobby.players.find((p) => p.pid === dbNet.pid); const v = !(me && me.ready); if (me) me.ready = v; dbnSend("lready", { v }); dbRender(); }
   else if (act === "start" && dbNet.host && dbn.lobby && !dbn.lobby.started) {
     b.disabled = true;
