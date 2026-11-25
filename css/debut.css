@@ -1204,3 +1204,25 @@
 #v-debut .st-legend span { display: inline-flex; align-items: center; gap: 6px; }
 #v-debut .st-legend span.me { color: var(--c-pri); font-weight: 800; }
 #v-debut .st-legend i { width: 14px; height: 3px; border-radius: 2px; }
+/* each member's growth */
+#v-debut .st-evos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+#v-debut .st-evo { --x: var(--c-pri); display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: var(--c-low); box-shadow: 0 4px 14px rgba(0, 0, 0, .3); animation: dbAw .5s ease-out both; animation-delay: calc(var(--k) * .08s); }
+#v-debut .st-evo.indigo { --x: #818cf8; } #v-debut .st-evo.cyan { --x: #22d3ee; } #v-debut .st-evo.ter { --x: #38bdf8; } #v-debut .st-evo.pink { --x: #e879f9; } #v-debut .st-evo.sec { --x: #c084fc; } #v-debut .st-evo.gold { --x: #fbbf24; } #v-debut .st-evo.green { --x: #34d399; }
+#v-debut .st-evo-ph { position: relative; overflow: hidden; aspect-ratio: 4 / 5; border-radius: 10px; display: grid; place-items: center; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--x) 35%, transparent), #100c18 75%); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--x) 55%, transparent); }
+#v-debut .st-evo-ph > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#v-debut .st-evo-ph::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(10, 8, 16, .92), transparent 50%); pointer-events: none; }
+#v-debut .st-evo-ph .db-pic.big .av { width: 96px; height: 96px; }
+#v-debut .st-evo-tag { position: absolute; top: 8px; left: 8px; z-index: 1; padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #100c18; background: color-mix(in srgb, var(--x) 85%, #fff); }
+#v-debut .st-evo-n { position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 1; }
+#v-debut .st-evo-n b { display: block; font: 800 18px var(--st-head); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#v-debut .st-evo-n small { font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--x) 70%, #fff); }
+#v-debut .st-evo-s { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 11px; color: var(--c-on-var); }
+#v-debut .st-evo-s b { font: 700 13px "Geist Mono", ui-monospace, monospace; color: var(--c-on); white-space: nowrap; }
+#v-debut .st-evo-s em { font-style: normal; color: var(--x); }
+#v-debut .st-evo-s i { font-style: normal; font-size: 10px; color: var(--c-green); }
+#v-debut .st-evo-bar { position: relative; display: block; height: 6px; border-radius: 999px; background: var(--c-lowest); overflow: hidden; }
+#v-debut .st-evo-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; }
+#v-debut .st-evo-bar .now { background: var(--x); box-shadow: 0 0 8px var(--x); }
+#v-debut .st-evo-bar .was { z-index: 1; background: color-mix(in srgb, var(--x) 45%, #fff); opacity: .55; }
+#v-debut .st-evo p { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--c-on-var); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#v-debut .st-evo p .msym { font-size: 15px; color: var(--x); }

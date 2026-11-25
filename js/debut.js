@@ -1102,6 +1102,24 @@ function dbCountDone() {
   const awp = $(".db-awp.anim"); if (awp && dbLocal.awardsShown !== key) { awp.scrollIntoView({ behavior: "smooth", block: "start" }); }
   dbLocal.awardsShown = key;
 }
+// each member's growth this year: the trained attribute, from → to
+const DB_EVO_C = { leader: "indigo", mvoc: "cyan", lvoc: "ter", mdan: "pink", mrap: "sec", vis: "gold", center: "green" };
+function dbEvoHtml(t, TR) {
+  const f = dbForm(t), k = TR && TR.k, gains = Object.fromEntries(((TR && TR.gains) || []).map((g) => [g.id, g])), young = Object.values(gains).some((g) => g.young);
+  const cards = dbSlots().map((pos, n) => {
+    const id = f[pos[0]], x = DB.idols[id]; if (!x) return "";
+    const g = gains[id], c = DB_CAM[pos[0]] || ["", "", "stg", ""], st = k || c[2], to = g ? g.to : x.s[st], from = g ? g.from : to, d = to - from;
+    const note = g && g.young ? ["rocket_launch", "Promessa: XP acelerado"] : d >= 5 ? ["trending_up", "Salto no treino do ano"] : d > 0 ? ["fitness_center", `Treino de ${dbName(DB_STATS, st)} rendeu`] : DB.year > DB.years - dbLateN() ? ["hourglass_bottom", "Fase de veterana"] : ["check_circle", "Atributo no limite do treino"];
+    return `<div class="st-evo ${DB_EVO_C[pos[0]] || "pri"}" style="--k:${n}"><div class="st-evo-ph">${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : dbAv(x, true)}<span class="st-evo-tag">${esc(pos[1])}</span>
+        <div class="st-evo-n"><b>${esc(x.name)}</b><small>${esc(c[1] || pos[3])}</small></div></div>
+      <div class="st-evo-s"><span>${esc(dbName(DB_STATS, st))}</span><b>${from}${d ? ` → <em>${to}</em>` : ""}${d ? ` <i>(+${d} XP)</i>` : ""}</b></div>
+      <span class="st-evo-bar"><i class="was" style="width:${from}%"></i><i class="now" style="width:${to}%"></i></span>
+      <p>${msym(note[0])} ${esc(note[1])}</p></div>`;
+  }).join("");
+  return `<section class="st-rc-sec"><div class="st-rc-h"><div><i class="sec"></i><div><h2>Evolução individual das integrantes (${esc(t.name)})</h2><small>Ganhos do treino do ano${k ? ` (${dbName(DB_STATS, k)})` : ""}, posição no palco e o que mudou para cada uma</small></div></div>
+      ${young && DB.year <= dbEarlyN() ? `<span class="st-rc-pill">${msym("rocket_launch")} Bônus de debut ativo: +60% XP das promessas</span>` : k ? `<span class="st-rc-pill">${msym("fitness_center")} Treino de ${dbName(DB_STATS, k)}</span>` : ""}</div>
+    <div class="st-evos">${cards}</div></section>`;
+}
 // ---------- after the show: the year's awards and the agency's report (Stitch "Premiações anuais & relatório financeiro")
 const DB_AW_SHOW = { "Daesang: Artista do ano": ["MAMA", "Artista do ano", "emoji_events", "pri"], "Daesang: Música do ano": ["Melon Music Awards", "Música do ano", "trophy", "pri"],
   "Revelação do ano": ["Golden Disc", "Revelação do ano", "award_star", "sec"], "Melhor performance": ["Seoul Music Awards", "Melhor performance", "star", "ter"], Bonsang: ["Circle Chart", "Bonsang anual", "military_tech", "gold"] };
@@ -1170,6 +1188,7 @@ function dbRecapHtml(R, me, t, TR, mi, key) {
             <div class="st-compl"><span><i class="pri"></i>Caixa anterior (${prev})</span><span><i class="ter"></i>Vendas (+${inc})</span>${spent ? `<span><i class="err"></i>Investido (-${spent})</span>` : ""}</div></div>
           ${TR && TR.k && TR.gains ? `<div class="st-trn">${msym("insights")}<div><b>Treino de ${dbName(DB_STATS, TR.k)}</b><p>${TR.gains.map((g) => `${esc(DB.idols[g.id].name)}${g.young ? " 🌱" : ""} ${g.from}→<b>${g.to}</b>`).join(" · ")}</p>${TR.gains.some((g) => g.young) ? `<small>🌱 promessa: cresce mais rápido</small>` : ""}</div></div>` : ""}
           <div class="st-fin-cls"><span>Classificação da agência:</span><b>${me.rank === 1 ? "Topo da geração" : me.rank <= 3 ? "Pódio do ano" : me.rank <= Math.ceil(R.rows.length / 2) ? "Primeira metade" : "Em reconstrução"}</b></div></div></div></section>
+    ${dbEvoHtml(t, TR)}
     <section class="panel db-podium-p"><div class="panel-head"><h2>🎤 Pódio de ${yr}</h2></div>
       <div class="db-podium">${[1, 0, 2].map((k) => R.rows[k]).filter(Boolean).map((r) => { const tm = DB.teams[r.i]; return `<div class="db-pod p${r.rank}${r.i === mi ? " is-me" : ""}"><span class="db-medal">${["🥇", "🥈", "🥉"][r.rank - 1]}</span><b>${esc(tm.name)}</b><small>“${esc(r.song)}”</small><span class="db-pod-bar"><em>${r.rank}º</em><small>pico #${r.peak} · ${r.wins} vitórias</small></span></div>`; }).join("")}</div>
       ${me.rank > 3 ? `<p class="hint db-pod-me">Seu grupo: <b>${me.rank}º</b> no ano.</p>` : ""}</section>
