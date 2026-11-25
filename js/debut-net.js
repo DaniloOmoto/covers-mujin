@@ -212,7 +212,7 @@ async function dbnCreate(name) {
   const ok = await dbnConnect(dbnCode(), true, name); if (!ok) return;
   DB = null;
   dbn.lobby = { host: dbNet.pid, started: false, players: [{ pid: dbNet.pid, name }],
-    setup: { kind: "mixed", size: 5, rivals: 2, lots: 80, coins: 100, hide: false, years: "rand" } };
+    setup: { kind: "mixed", size: 5, rivals: 2, lots: 80, coins: 100, hide: false, years: "rand", turn: 60 } };
   dbnLobby(); dbRender();
 }
 async function dbnJoin(code, name) {
@@ -281,6 +281,7 @@ const DBN_RULES = [
   ["lots", "Lotes de idols", [[30, "30"], [50, "50"], [80, "80"], [120, "120"], ["all", "Todos"]]],
   ["coins", "Moedas iniciais", [50, 100, 150, 200, 300].map((n) => [n, String(n)])],
   ["hide", "Atributos no leilão", [[false, "Visíveis"], [true, "Escondidos até o fim do leilão"]]],
+  ["turn", "Tempo por rodada", [[0, "Sem limite"], [30, "30 s"], [60, "1 min"], [90, "1 min 30 s"], [120, "2 min"], [180, "3 min"]]],
   ["years", "Duração da carreira", [["rand", "Sorteada (15 a 17 anos)"], ["15", "15 anos"], ["16", "16 anos"], ["17", "17 anos"]]],
 ];
 // the room before the game (and while connecting, or after being left out); "" = draw the game itself
@@ -321,7 +322,7 @@ function dbNetBarHtml() {
     if (DB.phase === "auction" && DB.lot) return dbNeed(t) <= 0 ? ["ok", "✓ completo"] : (DB.lot.pass || {})[i] ? ["", "passou"] : DB.lot.lead === i ? ["ok", "na frente"] : ["", ""];
     return ["", ""];
   };
-  return `<div class="dbn-bar"><span>🎮 Sala <b>${esc(dbNet.room)}</b></span><span class="dbn-who">${DB.teams.map((t, i) => (t.human ? [t, i] : null)).filter(Boolean).map(([t, i]) => { const [c, l] = st(t, i); return `<span class="dbn-chip ${c}" title="${dbn.here.has(t.pid) ? "conectado" : "desconectado"}"><i class="dbn-dot${dbn.here.has(t.pid) ? " on" : ""}"></i>${esc(t.name)}${t.pid === dbNet.pid ? " (você)" : ""}${l ? ` <em>${l}</em>` : ""}</span>`; }).join("")}</span>
+  return `<div class="dbn-bar"><span>🎮 Sala <b>${esc(dbNet.room)}</b></span><span class="db-turn" id="db-turn"></span><span class="dbn-who">${DB.teams.map((t, i) => (t.human ? [t, i] : null)).filter(Boolean).map(([t, i]) => { const [c, l] = st(t, i); return `<span class="dbn-chip ${c}" title="${dbn.here.has(t.pid) ? "conectado" : "desconectado"}"><i class="dbn-dot${dbn.here.has(t.pid) ? " on" : ""}"></i>${esc(t.name)}${t.pid === dbNet.pid ? " (você)" : ""}${l ? ` <em>${l}</em>` : ""}</span>`; }).join("")}</span>
     ${dbNet.host && DB.phase === "auction" && DB.lot ? `<button class="btn sm ghost" type="button" data-db="force" title="Fecha o lote agora: leva quem está na frente">Encerrar o lote</button>` : ""}
     ${dbNet.host && ["year", "reveal", "year-result"].includes(DB.phase) ? `<button class="btn sm ghost" type="button" data-db="force" title="O jogo escolhe por quem falta e segue">Forçar a rodada</button>` : ""}
     <button class="btn sm ghost" type="button" data-dbn="copy">Copiar link</button><button class="btn sm ghost" type="button" data-dbn="leave">${dbNet.host ? "Fechar a sala" : "Sair"}</button></div>

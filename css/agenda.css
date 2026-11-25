@@ -1596,3 +1596,10 @@ body.db-dragging, body.db-dragging * { cursor: grabbing !important; user-select:
 .db-wn { font-size: 11.5px; color: var(--muted); text-align: center; opacity: 0; transition: opacity .4s; }
 .db-roulette.go .db-wn { transition-delay: var(--d); opacity: 1; }
 .db-roulette.done .db-wn { transition-delay: 0s; opacity: 1; }
+/* Debut: cash and the round's time */
+.db-buys .db-opt small { margin-left: 4px; font-weight: 800; color: #f5b301; }
+.db-buys .db-opt.on small { color: #fff; }
+.db-buys .db-opt[disabled] { opacity: .45; cursor: not-allowed; }
+.db-pickp h3 small { font-weight: 400; margin-left: 6px; }
+.db-turn { font-weight: 800; font-variant-numeric: tabular-nums; }
+.db-turn.crit { color: #ef4444; }
