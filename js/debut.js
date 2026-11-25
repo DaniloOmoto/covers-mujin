@@ -859,6 +859,8 @@ function dbFormHtml() {
     <div class="db-acts"><button class="btn ghost" type="button" data-db="autoform">Montar automaticamente</button></div>`;
 }
 // who the game is waiting for (with friends): "Aguardando: A, B" and, for the host, a button not to wait
+// what is still missing in the year's choices: [[key, label]]
+const dbPickMissing = (P, offer) => [["genre", "ritmo"], ["concept", "conceito"], ["choreo", "coreografia"], ["train", "treino"], ...(offer ? [["offer", "a proposta do ano (no topo da página)"]] : [])].filter(([k]) => !P[k]);
 function dbWaitHtml(done, label) {
   if (!dbNet.on) return "";
   const missing = dbHumans().filter((i) => !(done || {})[i]).map((i) => DB.teams[i].name);
@@ -1007,6 +1009,7 @@ function dbYearHtml() {
   const lab = (ic, c, t, sel) => `<div class="st-lab"><label>${msym(ic)}<span class="${c}"></span>${t}</label>${sel ? `<span>Selecionado: <b class="${c}">${esc(sel)}</b></span>` : ""}</div>`;
   const sel = P.buy || [], spent = sel.reduce((a, id) => a + dbBuyCost(id), 0), BC = { train: "gold", mv: "sec", tour: "cyan" };
   const ok = P.genre && P.concept && P.choreo && P.train && (!o || P.offer);
+  const miss = dbPickMissing(P, !!o).map(([, l]) => l);
   // fatigue forecast and the expected training gain, for the header, the training and the condition box
   const fNow = Math.round(dbFatAvg(me)), fNext = Math.max(0, Math.min(100, Math.round(fNow + dbFatLoad(sel) + 2))), fLbl = dbFatLabel(fNext);
   const risk = me.members.filter((id) => Math.min(100, dbFat(id) + dbFatLoad(sel) + 2) > 60).length;
@@ -1038,7 +1041,7 @@ function dbYearHtml() {
           <div class="st-cond-f"><small>Opcional. ${spent ? `Após os investimentos sobram <b>${cash - spent} moedas</b>.` : `Caixa: <b>${cash} moedas</b>.`}</small><small class="ter">As vendas do single rendem mais moedas no fim do ano.</small></div></div></div></div>
     ${dbStageCfgHtml(P)}
     <div class="st-cfg-f st-cfg2-f"><p>${msym("warning")}<span><b>Atenção:</b> repetir o mesmo gênero ou conceito de ${last ? yr - 1 : "um ano para o outro"} cansa o público e a crítica. Os rivais também escolhem sem saber as tendências.</span></p>
-      <div class="st-cfg2-b"><button class="st-sbtn" type="button" data-db="auto">Escolher por mim (IA)</button>${dbNet.on ? "" : `<button class="st-sbtn" type="button" data-db="skip" title="O jogo escolhe por você até a graduação">Simular até o fim</button>`}<button class="st-launch" type="button" data-db="release"${ok ? "" : " disabled"}>${msym("play_arrow", 1)} Lançar o comeback e sortear</button></div></div>
+      <div class="st-cfg2-b"><button class="st-sbtn" type="button" data-db="auto">Escolher por mim (IA)</button>${dbNet.on ? "" : `<button class="st-sbtn" type="button" data-db="skip" title="O jogo escolhe por você até a graduação">Simular até o fim</button>`}<button class="st-launch" type="button" data-db="release"${ok ? "" : ` aria-disabled="true" title="Falta escolher: ${esc(miss.join(", "))}"`}>${msym("play_arrow", 1)} Lançar o comeback e sortear</button>${ok ? "" : `<small class="st-miss">${msym("info")} Falta escolher: <b>${esc(miss.join(", "))}</b></small>`}</div></div>
     ${dbWaitHtml(DB.picks, "Ainda escolhendo")}</section>`;
   return `${head}${offer}${cfg}${career}`;
 }
@@ -1802,7 +1805,14 @@ document.addEventListener("click", (ev) => {
     while (true) { dbRunYear({ 0: dbBotChoice({ ...dbMe(), style: { trend: .5 } }, DB.lastTrends, dbMe().hist[dbMe().hist.length - 1]) }); if (DB.year >= DB.years) break; DB.year++; }
     dbFinish();
   }
-  else if (act === "release") { const P = dbLocal.pick || {}; if (P.genre && P.concept && P.choreo && P.train && (!(DB.offers || {})[dbMeI()] || P.offer)) { dbLocal.pick = {}; dbDo({ a: "pick", c: P }); } }
+  else if (act === "release") {
+    const P = dbLocal.pick || {}, miss = dbPickMissing(P, !!(DB.offers || {})[dbMeI()]);
+    if (!miss.length) { dbLocal.pick = {}; dbDo({ a: "pick", c: P }); return; }
+    // something is still missing (often the year's offer, at the top of the page): say what and go there
+    toast("Falta escolher: " + miss.map(([, l]) => l).join(", ") + ".");
+    const el = document.querySelector(`#v-debut [data-db="pick"][data-k="${miss[0][0]}"]`), box = el && (el.closest(".db-offer, .st-blk, .st-trbox") || el);
+    if (box) { box.scrollIntoView({ behavior: "smooth", block: "center" }); box.classList.remove("st-flash"); void box.offsetWidth; box.classList.add("st-flash"); }
+  }
   else if (act === "share") dbShareOpen();
   else if (act === "spinskip") dbSpinDone(true);
   else if (act === "charttab") { dbLocal.chartTab = Number(b.dataset.v) || 0; for (const x of document.querySelectorAll("[data-db=charttab]")) { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); } }
