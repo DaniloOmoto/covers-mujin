@@ -1934,3 +1934,6 @@
   #v-debut .st-bar { padding: 8px 10px; }
   #v-debut .st-bar-r { margin-top: -2px; }
 }
+/* a card held to be dragged with a finger */
+#v-debut .db-hold { transform: scale(1.05) !important; box-shadow: 0 0 0 2px var(--c-pri), 0 0 20px rgba(225, 78, 246, .45) !important; transition: transform .15s, box-shadow .15s; }
+#v-debut [data-db-drag] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

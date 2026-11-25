@@ -1599,11 +1599,17 @@ document.addEventListener("dragstart", (ev) => { if (ev.target.closest && ev.tar
 document.addEventListener("pointerdown", (ev) => {
   const slot = ev.target.closest && ev.target.closest("[data-db-drag]");
   if (!slot || !slot.dataset.dbIdol || ev.button > 0 || ev.target.closest("select, label, button")) return;
-  if (ev.pointerType !== "mouse" && !ev.target.closest(".db-grip")) return; // on a phone, only the photo drags (the rest scrolls)
-  dbDrag = { from: slot.dataset.dbDrag, slot, x: ev.clientX, y: ev.clientY, ghost: null, over: null, id: ev.pointerId };
+  // with a finger: from the photo the drag starts at once; anywhere else on the card, after holding it a moment (a
+  // quick swipe still scrolls the page)
+  const touch = ev.pointerType !== "mouse", grip = !!ev.target.closest(".db-grip");
+  dbDrag = { from: slot.dataset.dbDrag, slot, x: ev.clientX, y: ev.clientY, ghost: null, over: null, id: ev.pointerId, active: !touch || grip, timer: 0 };
+  if (touch && !grip) { const d = dbDrag; d.timer = setTimeout(() => { if (dbDrag !== d) return; d.active = true; slot.classList.add("db-hold"); if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {} }, 300); }
 });
+// while dragging with a finger, the page must not scroll (touch-action isn't enough on iPhones)
+document.addEventListener("touchmove", (ev) => { if (dbDrag && dbDrag.active) ev.preventDefault(); }, { passive: false });
 document.addEventListener("pointermove", (ev) => {
   const d = dbDrag; if (!d || ev.pointerId !== d.id) return;
+  if (!d.active) { if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 8) { clearTimeout(d.timer); dbDrag = null; } return; } // a swipe: let it scroll
   if (!d.ghost) {
     if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 6) return;
     const pic = d.slot.querySelector(".db-grip"); d.ghost = (pic || d.slot).cloneNode(true); d.ghost.className = "db-ghost"; document.body.appendChild(d.ghost);
@@ -1617,6 +1623,7 @@ document.addEventListener("pointermove", (ev) => {
 }, { passive: false });
 function dbDragEnd(ev, cancel) {
   const d = dbDrag; if (!d || (ev && ev.pointerId !== d.id)) return;
+  clearTimeout(d.timer); d.slot.classList.remove("db-hold");
   dbDrag = null; document.body.classList.remove("db-dragging");
   if (d.ghost) d.ghost.remove(); d.slot.classList.remove("dragging"); if (d.over) d.over.classList.remove("drop");
   if (d.ghost) dbDragAt = Date.now(); // the click that ends a drag doesn't open the card
