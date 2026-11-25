@@ -1471,8 +1471,7 @@ function dbNewsHtml(R, mi) {
   const prev = (i) => { const h = (DB.teams[i] || {}).hist || []; return h.length >= 2 ? h[h.length - 2].rank : null; };
   const out = [];
   if (top) out.push(["trophy", "gold", `${nm(top.i)} fecha ${yr} em #1 com “${top.song}”`, `Pico #${top.peak} nas paradas e ${plural(top.wins || 0, "vitória", "vitórias")} em programas musicais.`]);
-  const dae = R.awards.filter((a) => a.name.startsWith("Daesang"));
-  if (dae.length) out.push(["workspace_premium", "pri", dae.length > 1 && dae.every((a) => a.ti === dae[0].ti) ? `${dae[0].who} faz a limpa: ${dae.length} Daesangs` : `${dae[0].who} leva o ${dae[0].name}`, dae.length > 1 && !dae.every((a) => a.ti === dae[0].ti) ? `Também premiados: ${[...new Set(dae.slice(1).map((a) => a.who))].join(", ")}.` : "A noite mais importante do K-pop teve dono."]);
+  // the Daesangs are not here: the awards come right below
   if (mine) {
     const p = prev(mi), d = p ? p - mine.rank : 0;
     if (mine.rank !== 1) out.push([d > 0 ? "trending_up" : d < 0 ? "trending_down" : "equalizer", d < 0 ? "rose" : "cyan", d > 1 ? `${nm(mi)} sobe ${d} posições e termina em #${mine.rank}` : d < -1 ? `${nm(mi)} cai ${-d} posições e fecha em #${mine.rank}` : `${nm(mi)} termina o ano em #${mine.rank}`, `“${mine.song}” chegou ao pico #${mine.peak}${mine.happen ? `; ${mine.happen.toLowerCase()}` : ""}.`]);
