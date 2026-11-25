@@ -49,6 +49,7 @@ export function cleanDebutIdol(v) {
     out.s = s;
   }
   if (okPhoto(v.p)) out.p = v.p;
+  if (v.x === true && !v.add) out.x = true; // taken out of the game (the editors can bring it back)
   if (v.add) { // added by hand: kept even with nothing adjusted
     const n = str(v.n, 60), g = str(v.g, 60);
     if (!n || !g || n.includes("|") || g.includes("|")) return null;

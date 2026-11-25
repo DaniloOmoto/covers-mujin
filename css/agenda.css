@@ -1606,3 +1606,6 @@ body.db-dragging, body.db-dragging * { cursor: grabbing !important; user-select:
 /* a Wikipedia photo in the Debut idol editor's picker */
 .dbe-pics .pick-opt.wiki { position: relative; }
 .dbe-pics .pick-opt.wiki i { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #fff; color: #111; font: 700 11px Georgia, serif; font-style: normal; box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
+/* an idol taken out of the Debut game */
+.dbe-card.is-out { opacity: .6; }
+.dbe-tag.out { background: color-mix(in srgb, #ef4444 18%, transparent); color: #ef4444; }
