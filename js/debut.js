@@ -752,7 +752,7 @@ function dbSetupHtml() {
         <label class="st-fld st-fld-name"><span>Seu nome (produtor) <em>*</em></span><span class="st-inp">${msym("person")}<input type="text" name="pd" maxlength="28" placeholder="Ex.: PD Tohr" required></span></label>
         <label class="st-fld st-fld-name"><span>Nome do seu grupo <em>*</em></span><span class="st-inp">${msym("badge")}<input type="text" name="name" maxlength="24" placeholder="Ex.: LUNAVERSE" required></span></label>
         <div class="st-fgrid">
-          ${sel("kind", "Tipo de grupo", DB_KINDS.map(([v, l], k) => [v, l, k === 0]))}
+          ${sel("kind", "Tipo de grupo", DB_KINDS.map(([v, l]) => [v, l + (v === "girl" ? " (padrão)" : ""), v === "girl"]))}
           ${sel("size", "Integrantes", [3, 4, 5, 6, 7].map((n) => [n, `${n} integrantes${n === 5 ? " (padrão)" : ""}`, n === 5]))}
           ${sel("rivals", "Grupos rivais (bots)", [3, 5, 7].map((n) => [n, `${n} rivais (${n + 1} no total)`, n === 5]))}
           ${sel("extra", "Idols extras no leilão", [2, 3, 4, 5].map((n) => [n, `+${n} por grupo`, n === 3]))}

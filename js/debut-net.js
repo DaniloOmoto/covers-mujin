@@ -231,7 +231,7 @@ async function dbnCreate(name, pd, max) {
   const ok = await dbnConnect(dbnCode(), true, name, pd); if (!ok) return;
   DB = null;
   dbn.lobby = { host: dbNet.pid, started: false, max: Math.max(2, Math.min(DBN_MAX, Number(max) || 4)), players: [{ pid: dbNet.pid, name, pd: pd || "" }],
-    setup: { kind: "mixed", size: 5, rivals: 2, extra: 3, coins: 100, hide: true, years: 10, sim: 20, turn: 60 } };
+    setup: { kind: "girl", size: 5, rivals: 2, extra: 3, coins: 100, hide: true, years: 10, sim: 20, turn: 60 } };
   dbnLobby(); dbRender();
 }
 async function dbnJoin(code, name, pd) {
@@ -396,7 +396,7 @@ document.addEventListener("click", async (ev) => {
   const act = b.dataset.dbn;
   if (act === "copy") { try { await navigator.clipboard.writeText(dbnLink()); toast("Link da sala copiado."); } catch (e) { toast(dbnLink()); } }
   else if (act === "leave") dbNetLeave();
-  else if (act === "retry") { const room = dbNet.room, host = dbNet.host, name = dbn.name; dbn.err = ""; if (host) { const lob = dbn.lobby; dbnConnect(room, true, name).then((ok) => { if (!ok) return; dbn.lobby = lob || { host: dbNet.pid, started: false, players: [{ pid: dbNet.pid, name }], setup: { kind: "mixed", size: 5, rivals: 2, lots: 80, coins: 100, hide: false, years: "rand" } }; dbnLobby(); dbRender(); }); } else dbnJoin(room, name); }
+  else if (act === "retry") { const room = dbNet.room, host = dbNet.host, name = dbn.name; dbn.err = ""; if (host) { const lob = dbn.lobby; dbnConnect(room, true, name).then((ok) => { if (!ok) return; dbn.lobby = lob || { host: dbNet.pid, started: false, players: [{ pid: dbNet.pid, name }], setup: { kind: "girl", size: 5, rivals: 2, lots: 80, coins: 100, hide: false, years: "rand" } }; dbnLobby(); dbRender(); }); } else dbnJoin(room, name); }
   else if (act === "ready" && !dbNet.host && dbn.lobby) { const me = dbn.lobby.players.find((p) => p.pid === dbNet.pid); const v = !(me && me.ready); if (me) me.ready = v; dbnSend("lready", { v }); dbRender(); }
   else if (act === "start" && dbNet.host && dbn.lobby && !dbn.lobby.started) {
     b.disabled = true;
