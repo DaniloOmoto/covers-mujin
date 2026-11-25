@@ -1503,3 +1503,50 @@ body.db-dragging, body.db-dragging * { cursor: grabbing !important; user-select:
 .db-roulette.done .db-wafter { transition-delay: 0s; }
 .db-roulette .db-acts { justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .db-wg { transition-duration: .01s; } .db-clock.crit b { animation: none; } }
+.dbn-st { margin-left: auto; font-size: 12px; color: var(--muted); }
+.dbn-st.ok { color: #22c55e; font-weight: 700; }
+.dbn-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); }
+.dbn-chip em { font-style: normal; font-size: 12px; color: var(--muted); }
+.dbn-chip.ok { border-color: color-mix(in srgb, #22c55e 60%, var(--line)); }
+.dbn-chip.ok em { color: #22c55e; font-weight: 700; }
+/* Debut: the year's countdown */
+.db-countlist li.hid { visibility: hidden; }
+@keyframes dbIn { 0% { opacity: 0; transform: translateX(-24px); } 100% { opacity: 1; transform: none; } }
+.db-countlist li.in { animation: dbIn .45s ease-out both; }
+@keyframes dbCrown { 0% { box-shadow: 0 0 0 0 rgba(245,179,1,.0); } 40% { box-shadow: 0 0 0 6px rgba(245,179,1,.45); } 100% { box-shadow: 0 0 0 0 rgba(245,179,1,0); } }
+.db-countlist li.first { background: color-mix(in srgb, #f5b301 12%, transparent); }
+.db-countlist li.first.in { animation: dbIn .5s ease-out both, dbCrown 1.2s .3s ease-out; }
+.db-countnow { min-height: 1.4em; margin: 0 0 8px; font-weight: 800; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .db-countlist li.in { animation: none; } }
+/* Debut: offers, chemistry, duels */
+.db-offer { border-color: color-mix(in srgb, #f5b301 50%, var(--line)); background: linear-gradient(135deg, color-mix(in srgb, #f5b301 10%, transparent), transparent 60%), var(--surface); }
+.db-offer h3 { margin: 4px 0; font-size: 19px; }
+.db-offer p { margin: 0 0 10px; }
+.db-line { margin: 8px 0 0; font-size: 14px; }
+.db-line.good { color: #22c55e; }
+.db-line.bad { color: #ef4444; }
+.db-chem { margin: -2px 0 8px; font-size: 12.5px; color: #22c55e; }
+.db-chemp { margin: 10px 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); }
+.db-chemp p { margin: 4px 0; font-size: 14px; }
+.db-shot-row { display: flex; align-items: center; gap: 24px; margin: 26px 0 10px; }
+.db-shot-mems { flex: 1; display: flex; flex-wrap: wrap; gap: 16px 14px; }
+.db-shot-mem { width: 104px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.db-shot-mem b { font-size: 15px; }
+.db-shot-mem small { font-size: 11px; opacity: .75; text-transform: uppercase; letter-spacing: .05em; }
+.db-shot-av { position: relative; width: 92px; height: 92px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; border: 3px solid #f5b301; background: hsl(var(--h) 45% 45%); }
+.db-shot-av b { font-size: 28px; }
+.db-shot-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.db-shot-radar { flex: none; }
+.db-shot-tro { font-size: 26px !important; letter-spacing: 2px !important; text-transform: none !important; opacity: 1 !important; margin: 6px 0 14px !important; }
+/* Debut: the live chart */
+.db-live { position: relative; }
+.db-live li { position: absolute; left: 0; right: 0; top: 0; height: 58px; box-sizing: border-box; overflow: hidden; transition: transform .8s cubic-bezier(.3, .8, .25, 1), background .3s; }
+.db-live li .db-rn small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.db-live li .db-rk { display: flex; flex-direction: column; align-items: center; line-height: 1.1; min-width: 34px; }
+.db-live li .db-rk i { font-style: normal; font-size: 10.5px; font-weight: 800; }
+.db-live li .db-rk i.up { color: #22c55e; }
+.db-live li .db-rk i.down { color: #ef4444; }
+.db-live li.lead { background: color-mix(in srgb, #f5b301 10%, transparent); }
+.db-live li.crown { animation: dbCrown 1.4s ease-out 2; }
+@media (prefers-reduced-motion: reduce) { .db-live li { transition-duration: .01s; } }
+.db-live .db-rs { visibility: hidden; }
