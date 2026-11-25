@@ -1550,3 +1550,41 @@ body.db-dragging, body.db-dragging * { cursor: grabbing !important; user-select:
 .db-live li.crown { animation: dbCrown 1.4s ease-out 2; }
 @media (prefers-reduced-motion: reduce) { .db-live li { transition-duration: .01s; } }
 .db-live .db-rs { visibility: hidden; }
+/* Debut: the same layout in every group card */
+.db-teams { align-items: stretch; }
+.db-team { display: flex; flex-direction: column; }
+.db-team h3 { min-height: 24px; }
+.db-chem { min-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-chem.none { color: var(--muted); opacity: .6; }
+.db-team-b { flex: 1; flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+.db-team-b .db-mems { flex: none; }
+.db-team-b .db-radar { margin: auto auto 0; }
+.db-mem { cursor: pointer; min-height: 40px; border-radius: 8px; padding: 2px 4px; margin: 0 -4px; }
+.db-mem:hover { background: color-mix(in srgb, var(--db) 8%, transparent); }
+.db-mem > span:nth-child(2) { min-width: 0; flex: 1; }
+.db-mem b, .db-mem small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-mem .db-postag { flex: none; }
+/* the formation card, without the list */
+.db-slot { cursor: grab; }
+.db-sname { font-size: 15px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-slot:focus-visible { outline: 2px solid var(--db); outline-offset: 2px; }
+/* an idol's card */
+.db-pop-bg { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.55); }
+.db-pop { position: relative; width: min(620px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.db-pop .db-card { margin-top: 6px; }
+.db-pop h3 { margin: 16px 0 8px; font-size: 15px; }
+.db-pop-x { position: absolute; top: 8px; right: 10px; z-index: 1; }
+.db-fits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.db-fits li { display: grid; grid-template-columns: 110px 1fr 30px 70px; align-items: center; gap: 10px; font-size: 13.5px; padding: 4px 6px; border-radius: 8px; }
+.db-fits li.here { background: color-mix(in srgb, var(--db) 12%, transparent); font-weight: 700; }
+.db-fits .db-fit { height: 8px; }
+@media (max-width: 640px) { .db-fits li { grid-template-columns: 90px 1fr 26px 64px; } }
+/* Debut: wins flying in the live chart, awards one by one */
+.db-live li { overflow: visible; }
+.db-wc { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+@keyframes dbFly { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: 1; transform: translate(0, -10px) scale(1.3); } 100% { opacity: 0; transform: translate(0, -46px) scale(1); } }
+.db-wfly { position: absolute; right: 22px; top: 6px; font-size: 20px; pointer-events: none; animation: dbFly 1.4s ease-out forwards; }
+@keyframes dbAw { 0% { opacity: 0; transform: translateY(16px) scale(.92); } 60% { opacity: 1; transform: translateY(-3px) scale(1.03); } 100% { opacity: 1; transform: none; } }
+.db-awp.anim .db-awards li { opacity: 0; animation: dbAw .55s ease-out forwards; animation-delay: calc(var(--k) * .7s + .3s); }
+.db-awp.anim .db-aw-i { display: inline-block; animation: dbTick .6s ease-in-out 2; animation-delay: calc(var(--k) * .7s + .5s); }
+@media (prefers-reduced-motion: reduce) { .db-awp.anim .db-awards li { animation: none; opacity: 1; } .db-wfly { display: none; } }
