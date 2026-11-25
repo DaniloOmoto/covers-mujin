@@ -328,10 +328,21 @@ function dbNetBarHtml() {
     if (DB.phase === "auction" && DB.lot) return dbNeed(t) <= 0 ? ["ok", "✓ completo"] : (DB.lot.pass || {})[i] ? ["", "passou"] : DB.lot.lead === i ? ["ok", "na frente"] : ["", ""];
     return ["", ""];
   };
-  return `<div class="dbn-bar"><span>🎮 Sala <b>${esc(dbNet.room)}</b></span><span class="db-turn" id="db-turn"></span><span class="dbn-who">${DB.teams.map((t, i) => (t.human ? [t, i] : null)).filter(Boolean).map(([t, i]) => { const [c, l] = st(t, i); return `<span class="dbn-chip ${c}" title="${dbn.here.has(t.pid) ? "conectado" : "desconectado"}"><i class="dbn-dot${dbn.here.has(t.pid) ? " on" : ""}"></i>${esc(t.name)}${t.pid === dbNet.pid ? " (você)" : ""}${l ? ` <em>${l}</em>` : ""}</span>`; }).join("")}</span>
-    ${dbNet.host && DB.phase === "auction" && DB.lot ? `<button class="btn sm ghost" type="button" data-db="force" title="Fecha o lote agora: leva quem está na frente">Encerrar o lote</button>` : ""}
-    ${dbNet.host && ["year", "reveal", "year-result"].includes(DB.phase) ? `<button class="btn sm ghost" type="button" data-db="force" title="O jogo escolhe por quem falta e segue">Forçar a rodada</button>` : ""}
-    <button class="btn sm ghost" type="button" data-dbn="copy">Copiar link</button><button class="btn sm ghost" type="button" data-dbn="leave">${dbNet.host ? "Fechar a sala" : "Sair"}</button></div>
+  // who is done in this step (the bots always are), for the count and the progress bar
+  const step = DB.phase === "year" ? DB.picks || {} : DB.phase === "reveal" || DB.phase === "year-result" ? DB.ready || {} : null;
+  const done = (t, i) => !t.human || (step ? !!step[i] : dbNeed(t) <= 0);
+  const nDone = DB.teams.filter((t, i) => done(t, i)).length, pct = Math.round((nDone / DB.teams.length) * 100);
+  const chip = (t, i) => {
+    const on = !t.human || dbn.here.has(t.pid), ok = done(t, i), [, l] = st(t, i), me = t.pid === dbNet.pid;
+    const cls = !on ? "off" : ok ? "ok" : step ? "wait" : "";
+    return `<span class="dbn-chip st-mpc ${cls}" title="${!t.human ? "bot" : on ? "conectado" : "desconectado"}">${!on ? "⌛" : ok ? "" : step ? "⌛" : ""} <b>${esc(t.name)}${me ? " (você)" : ""}</b>${ok ? " ✓" : step && on ? ` <em>(${DB.phase === "year" ? "escolhendo" : "não está pronto"})</em>` : !on ? ` <em>(desconectado)</em>` : l ? ` <em>${l}</em>` : ""}</span>`;
+  };
+  return `<div class="dbn-bar st-mpbar">
+    <div class="st-mp-top"><span class="st-mp-room"><i></i>Sala ${esc(dbNet.room)} ${step ? `(${nDone}/${DB.teams.length} prontos)` : `· ${DB.teams.length} agências`}</span>
+      <span class="st-mp-time">${msym("timer")}<span class="db-turn" id="db-turn"></span></span>
+      ${step ? `<span class="st-mp-prog"><span><i style="width:${pct}%"></i></span><b>${pct}%</b></span>` : `<span class="st-mp-phase">${DB.phase === "auction" ? `Leilão ao vivo${DB.lot ? ` · lote ${DB.lot.n}` : ""}` : DB.phase === "final" ? "Graduação" : ""}</span>`}</div>
+    <div class="st-mp-chips">${DB.teams.map((t, i) => chip(t, i)).join("")}</div>
+    <div class="st-mp-acts">${dbNet.host && DB.phase === "auction" && DB.lot ? `<button class="btn sm ghost" type="button" data-db="force" title="Fecha o lote agora: leva quem está na frente">Encerrar o lote</button>` : ""}${dbNet.host && ["year", "reveal", "year-result"].includes(DB.phase) ? `<button class="btn sm ghost" type="button" data-db="force" title="O jogo escolhe por quem falta e segue">Forçar a rodada</button>` : ""}<button class="btn sm ghost" type="button" data-dbn="copy">Copiar link</button><button class="btn sm ghost" type="button" data-dbn="leave">${dbNet.host ? "Fechar a sala" : "Sair"}</button></div></div>
     ${hostOn ? "" : `<p class="db-wait">⏸️ O anfitrião saiu da sala. A partida continua quando ele voltar (é o navegador dele que roda o jogo).</p>`}
     ${dbn.err ? `<p class="db-wait">⚠️ ${esc(dbn.err)}</p>` : ""}`;
 }

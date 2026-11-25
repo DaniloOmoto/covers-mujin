@@ -558,7 +558,7 @@ function dbTurnTick() {
   if (!DB || !DB.deadline || !dbNet.on || !["year", "reveal", "year-result"].includes(DB.phase)) { if (el) el.textContent = ""; dbTurnFloat(null); return; }
   const left = DB.deadline - (Date.now() + (dbNet.host ? 0 : dbNet.skew)), mi = dbMeI(), key = `${DB.gid}:${DB.phase}:${DB.year}`;
   dbTurnFloat(left, key);
-  if (el) { const sec = Math.max(0, Math.ceil(left / 1000)); el.textContent = left > 0 ? `⏱ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : "⏱ tempo esgotado"; el.className = "db-turn" + (left < 10000 ? " crit" : ""); }
+  if (el) { const sec = Math.max(0, Math.ceil(left / 1000)); el.textContent = left > 0 ? `Tempo restante: ${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}` : "Tempo esgotado"; el.className = "db-turn" + (left < 10000 ? " crit" : ""); }
   if (left > 0) return;
   if (dbLocal.autoKey !== key && mi >= 0) {
     if (DB.phase === "year" && !(DB.picks || {})[mi]) { dbLocal.autoKey = key; const c = dbRandChoice(dbMe(), dbLocal.pick); dbLocal.pick = {}; toast("O tempo acabou: o que faltava escolher foi sorteado."); dbDo({ a: "pick", c }); }
@@ -853,7 +853,7 @@ function dbWaitHtml(done, label) {
   if (!dbNet.on) return "";
   const missing = dbHumans().filter((i) => !(done || {})[i]).map((i) => DB.teams[i].name);
   if (!missing.length) return "";
-  return `<p class="db-wait">⏳ ${label || "Aguardando"}: <b>${missing.map(esc).join(", ")}</b>${dbNet.host ? ` <button class="btn sm ghost" type="button" data-db="force">Seguir sem esperar</button>` : ""}</p>`;
+  return `<div class="db-wait st-mpwait"><span>⏳</span><p>${label || "Aguardando"}: <b>${missing.map(esc).join(", ")}</b> <em>(aguardando ${missing.length > 1 ? "os outros jogadores" : "o outro jogador"}…)</em></p>${dbNet.host ? `<button class="btn sm ghost" type="button" data-db="force">${msym("fast_forward")} Seguir sem esperar</button>` : ""}</div>`;
 }
 const dbReadyBtn = (label) => { const done = dbNet.on && (DB.ready || {})[dbMeI()]; return done ? `<button class="btn primary" type="button" disabled>✓ Pronto</button>` : `<button class="btn primary" type="button" data-db="ready">${label}</button>`; };
 function dbRevealHtml() {
