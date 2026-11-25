@@ -1466,27 +1466,6 @@ function dbVoteShare(R, ti) {
   const sum = rows.reduce((a, r) => a + w(r), 0), me = rows.find((r) => r.i === ti);
   return me ? Math.max(8, Math.min(78, (w(me) / sum) * 100)) : 0;
 }
-function dbNewsHtml(R, mi) {
-  const yr = DB.startYear + DB.year - 1, nm = (i) => (DB.teams[i] || {}).name || "?", rows = [...R.rows].sort((a, b) => a.rank - b.rank), top = rows[0], mine = R.rows.find((r) => r.i === mi);
-  const prev = (i) => { const h = (DB.teams[i] || {}).hist || []; return h.length >= 2 ? h[h.length - 2].rank : null; };
-  const out = [];
-  if (top) out.push(["trophy", "gold", `${nm(top.i)} fecha ${yr} em #1 com “${top.song}”`, `Pico #${top.peak} nas paradas e ${plural(top.wins || 0, "vitória", "vitórias")} em programas musicais.`]);
-  // the Daesangs are not here: the awards come right below
-  if (mine) {
-    const p = prev(mi), d = p ? p - mine.rank : 0;
-    if (mine.rank !== 1) out.push([d > 0 ? "trending_up" : d < 0 ? "trending_down" : "equalizer", d < 0 ? "rose" : "cyan", d > 1 ? `${nm(mi)} sobe ${d} posições e termina em #${mine.rank}` : d < -1 ? `${nm(mi)} cai ${-d} posições e fecha em #${mine.rank}` : `${nm(mi)} termina o ano em #${mine.rank}`, `“${mine.song}” chegou ao pico #${mine.peak}${mine.happen ? `; ${mine.happen.toLowerCase()}` : ""}.`]);
-  }
-  const sb = (R.sabs || []).slice().sort((a, b) => (b.by === mi || b.to === mi) - (a.by === mi || a.to === mi))[0];
-  if (sb) out.push(["theater_comedy", sb.ok ? "vio" : "rose", sb.ok ? `${nm(sb.to)} vira alvo de ${sb.lv === "forte" ? "escândalo plantado" : "boatos"} e perde força` : `Sabotagem de ${nm(sb.by)} contra ${nm(sb.to)} é descoberta`, sb.ok ? "Ninguém assumiu a autoria, mas a internet tem suspeitos." : `O tiro saiu pela culatra: ${nm(sb.by)} perde nota e fãs.`]);
-  const ev = (R.live || []).map((e) => [e, DB_LIVE_EV.find((x) => x[0] === e.id)]).filter(([e, d]) => d && e.ti >= 0);
-  if (ev.length) { const [e, d] = ev[dbHash(DB.gid + yr) % ev.length]; let good = true; try { good = Number(d[3]({})) >= 0; } catch (x) {} out.push([d[1], good ? "cyan" : "rose", `${d[2]}: ${nm(e.ti)} ${good ? "rouba a cena" : "no centro da polêmica"}`, "Aconteceu ao vivo durante a promoção do comeback."]); }
-  const trend = R.trends && R.trends.genre, hit = trend ? R.rows.filter((r) => r.c && r.c.genre === trend).map((r) => nm(r.i)) : [];
-  if (trend) out.push(["local_fire_department", "gold", `${dbName(DB_GENRES, trend)} domina ${yr}`, hit.length ? `Acertaram a tendência: ${hit.join(", ")}.` : "Nenhum grupo apostou nesse som este ano."]);
-  const hurt = R.rows.filter((r) => (r.inj || []).length);
-  if (hurt.length) out.push(["healing", "rose", `Fadiga cobra o preço: ${plural(hurt.reduce((a, r) => a + r.inj.length, 0), "lesão", "lesões")} no ano`, hurt.map((r) => `${nm(r.i)} (${r.inj.map((id) => DB.idols[id].name).join(", ")})`).join(" · ")]);
-  return `<section class="panel st-hl"><div class="st-hl-h">${msym("newspaper")}<h3>Manchetes de ${yr}</h3><span>K-Media Daily</span></div>
-    <div class="st-hl-l">${out.slice(0, 4).map(([ic, c, h, sub], k) => `<article class="st-hl-i${k === 0 ? " big" : ""}" style="--k:${k}"><span class="st-hl-ic ${c}">${msym(ic)}</span><div><h4>${esc(h)}</h4><p>${esc(sub)}</p></div></article>`).join("")}</div></section>`;
-}
 function dbRecapHtml(R, me, t, TR, mi, key) {
   const yr = DB.startYear + DB.year - 1, mine = (a) => a.ti === mi || (a.me && !dbNet.on), row = (ti) => R.rows.find((r) => r.i === ti) || {};
   const myAw = R.awards.filter(mine), dae = myAw.filter((a) => a.name.startsWith("Daesang")).length;
@@ -1502,7 +1481,10 @@ function dbRecapHtml(R, me, t, TR, mi, key) {
   const crown = per.some((n) => n >= 3);
   // the trends, in words
   const tr = R.trends, hits = tr ? [me.c.genre === tr.genre && "acertou o gênero", me.c.concept === tr.concept && "acertou o conceito", me.c.choreo === tr.choreo && "acertou a coreografia", dbNear(DB_GENRES, tr.genre).includes(me.c.genre) && me.c.genre !== tr.cold && "gênero vizinho na roleta", dbNear(DB_CONCEPTS, tr.concept).includes(me.c.concept) && "conceito vizinho na roleta", dbNear(DB_CHOREOS, tr.choreo).includes(me.c.choreo) && "coreografia vizinha na roleta", me.c.genre === tr.cold && "caiu no gênero saturado"].filter(Boolean) : [];
-  const ev = [me.auto && ["timer", "bad", "O tempo acabou: parte das escolhas foi sorteada."],
+  const top = R.rows.find((r) => r.rank === 1), others = (R.sabs || []).filter((x) => x.by !== mi && x.to !== mi);
+  const ev = [top && top.i !== mi && ["trophy", "", `${esc(DB.teams[top.i].name)} fecha ${yr} em #1 com “${esc(top.song)}” (pico #${top.peak}, ${plural(top.wins || 0, "vitória", "vitórias")} em programas musicais)`],
+    ...others.map((x) => ["theater_comedy", "", x.ok ? `${esc(DB.teams[x.to].name)} foi alvo de ${x.lv === "forte" ? "um escândalo plantado" : "boatos"} e perdeu força` : `Sabotagem de ${esc(DB.teams[x.by].name)} contra ${esc(DB.teams[x.to].name)} foi descoberta`]),
+    me.auto && ["timer", "bad", "O tempo acabou: parte das escolhas foi sorteada."],
     me.offer && (() => { const o = DB_OFFERS.find((x) => x[0] === me.offer.id); return ["handshake", me.offer.yes ? (me.offer.good ? "good" : "bad") : "", `${o ? esc(o[1]) : "Proposta"}: ${me.offer.yes ? `aceitou · <b>${esc(me.offer.text || "")}</b>` : "recusou"}`]; })(),
     ...(R.duels || []).filter((d) => d.a === mi || d.b === mi).map((d) => { const o = DB.teams[d.a === mi ? d.b : d.a]; return ["swords", d.win === mi ? "good" : "bad", `Duelo de ex-colegas (${esc(d.groups.join(", "))}) contra ${esc(o.name)}: ${d.win === mi ? "<b>você venceu</b> e ganhou fãs" : "<b>você perdeu</b> alguns fãs"}`]; }),
     me.happen && ["campaign", "", esc(me.happen)],
@@ -1518,7 +1500,7 @@ function dbRecapHtml(R, me, t, TR, mi, key) {
   const prevF = t.hist.length >= 2 ? t.hist[t.hist.length - 2].fandom : 1000, fg = Math.round((t.fandom / Math.max(1, prevF) - 1) * 100);
   const line = (ic, c, title, sub, val, neg) => `<div class="st-fl${neg ? " neg" : ""}"><span class="st-fl-ic ${c}">${msym(ic)}</span><div><b>${title}</b><small>${sub}</small></div><em>${val}</em></div>`;
   const nextY = DB.year >= DB.years;
-  return `<div class="st-recap">${dbNewsHtml(R, mi)}
+  return `<div class="st-recap">
     <div class="st-rc-top"><div class="st-rc-chips"><span class="st-rc-chip"><i class="st-live"></i> Ano ${DB.year} / ${DB.years} (${yr}) · Resultado anual</span><span class="st-rc-chip sec">${msym("verified")} ${esc(t.name)}</span></div>
       <div class="st-rc-hl"><div><p class="st-rc-k"><span>K-Media official recap</span> • Cerimônias de inverno &amp; acerto do Hanteo</p>
         <h1>Premiações anuais &amp; <span>relatório financeiro</span></h1>
