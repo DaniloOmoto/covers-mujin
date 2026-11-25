@@ -332,8 +332,9 @@ function dbNetHtml() {
         <p class="hint">${S.rivals ? `Mais ${plural(Number(S.rivals), "grupo de bots", "grupos de bots")} na geração.` : "Sem bots: só os jogadores."} ${typeof dbLotCalc === "function" ? dbLotCalc(n + Number(S.rivals || 0), Number(S.size) || 5, Number(S.extra) || 3) + "." : ""}</p></section>
       <section class="panel"><div class="panel-head"><h2>Regras</h2></div>
         <div class="db-row dbn-rules">${DBN_RULES.map(([k, l, opts]) => host
-          ? `<label class="field"><span>${l}</span><select data-dbn-rule="${k}">${opts.map(([v, t]) => `<option value="${esc(String(v))}"${String(S[k]) === String(v) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`
-          : `<div class="field"><span>${l}</span><b>${esc((opts.find(([v]) => String(v) === String(S[k])) || [, "—"])[1])}</b></div>`).join("")}</div>
+          ? k === "years" ? `<label class="field"><span>${l} (anos)</span>${dbYearsSlider("years", Number(S.years) || 8, `data-dbn-rule="years"`)}</label>`
+          : `<label class="field"><span>${l}</span><select data-dbn-rule="${k}">${opts.map(([v, t]) => `<option value="${esc(String(v))}"${String(S[k]) === String(v) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`
+          : `<div class="field"><span>${l}</span><b>${k === "years" ? `${Number(S.years) || 8} anos` : esc((opts.find(([v]) => String(v) === String(S[k])) || [, "—"])[1])}</b></div>`).join("")}</div>
         <div class="db-acts">${host ? (() => {
           const others = L.players.filter((p) => p.pid !== L.host), ready = others.filter((p) => p.ready).length, all = others.length > 0 && ready === others.length, can = n + Number(S.rivals || 0) >= 2;
           return `<button class="btn primary" type="button" data-dbn="start"${can ? "" : " disabled"}>${all ? "Começar o leilão" : "Forçar o começo"}</button><span class="hint">${!can ? "Chame alguém ou ponha pelo menos 1 grupo de bots." : others.length ? `${ready} de ${others.length} ${others.length === 1 ? "jogador pronto" : "jogadores prontos"}${all ? "" : ": quem não estiver pronto entra assim mesmo"}` : "Ninguém entrou ainda: dá para jogar só contra os bots."}</span>`;

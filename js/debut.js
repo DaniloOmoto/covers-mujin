@@ -12,7 +12,9 @@
 
 const DB_SAVE = "mujin_debut_save", DB_HALL = "mujin_debut_hall";
 // the career lengths to choose from
-const DB_YEARS = [5, 8, 10, 13, 15]; // the career: 8 years by default, 15 at most
+const DB_YEARS = [5, 8, 10, 13, 15]; // the career: 8 years by default, 15 at most (a slider, any year in between)
+const DB_YEARS_MIN = 5, DB_YEARS_MAX = 15;
+const dbYearsSlider = (name, v, attrs = "") => `<span class="dbn-slider"><input type="range" name="${name}" min="${DB_YEARS_MIN}" max="${DB_YEARS_MAX}" step="1" value="${v}" ${attrs} aria-label="Duração da carreira em anos"><output>${v}</output></span>`;
 const DB_STATS = [["voc", "Vocal"], ["dan", "Dança"], ["rap", "Rap"], ["vis", "Visual"], ["stg", "Palco"]];
 // what each choice asks of the group: weights over the five attributes
 const DB_GENRES = [
@@ -758,7 +760,7 @@ function dbSetupHtml() {
           ${sel("extra", "Idols extras no leilão", [2, 3, 4, 5].map((n) => [n, `+${n} por grupo`, n === 3]))}
           ${sel("coins", "Moedas iniciais", [[50, "50 moedas (hardcore)"], [100, "100 moedas (padrão)", 1], [150, "150 moedas (farto)"], [200, "200 moedas"], [300, "300 moedas (whale)"]])}
           ${sel("hide", "Atributos no leilão", [["", "Visíveis (estratégico)"], ["1", "Escondidos (blind draft, padrão)", 1]])}
-          ${sel("years", "Duração da carreira", DB_YEARS.map((n) => [n, `${n} anos${n === 8 ? " (padrão)" : n === 5 ? " (rápida)" : ""}`, n === 8]))}
+          <label class="st-fld"><span>Duração da carreira (anos)</span>${dbYearsSlider("years", 8)}</label>
           ${sel("sim", "Tempo de simulação", DB_SIM_OPTS.map(([v, l]) => [v, l, v === 20]))}
         </div>
         <button class="st-go" type="submit">${msym("gavel")} Começar o leilão</button>
