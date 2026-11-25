@@ -800,26 +800,70 @@ function dbTrendsHtml(tr, label) {
   return `<div class="db-trends">${label ? `<span class="db-tr-l">${label}</span>` : ""}<span class="db-tr up">Gênero em alta: <b>${dbName(DB_GENRES, tr.genre)}</b></span><span class="db-tr up">Conceito em alta: <b>${dbName(DB_CONCEPTS, tr.concept)}</b></span><span class="db-tr up">Coreografia em alta: <b>${dbName(DB_CHOREOS, tr.choreo)}</b></span><span class="db-tr down">Saturado: <b>${dbName(DB_GENRES, tr.cold)}</b></span></div>
     <p class="db-event"><b>${esc(ev[1])}.</b> ${esc(ev[2])}</p>`;
 }
+// the genre buttons carry an icon (Material Symbols); the rest keep their emoji
+const DB_GENRE_MSYM = { pop: ["auto_awesome", "pri"], ballad: ["cloud", "ter"], rock: ["local_fire_department", "rose"], hiphop: ["sensors", "gold"], edm: ["bolt", "green"], rnb: ["headphones", "sec"], citypop: ["location_city", "pri"], latin: ["sunny", "orange"], trap: ["trip_origin", "rose"], retro: ["piano", "gold"] };
+// the year's stage card: colour, the attribute it shows, per position
+const DB_TAC = { mrap: ["sec", "Química de palco"], leader: ["indigo", "Moral de grupo"], mdan: ["green", "Sincronia rítmica"], vis: ["pink", "Fator estrela"], mvoc: ["cyan", "Alcance vocal"], center: ["gold", "Presença central"], lvoc: ["ter", "Harmonia"] };
+// the stage seen from above: the back (rap), the middle three, the front (vocals and the Center)
+function dbTacticalHtml() {
+  const me = dbMe(), f = dbForm(me), have = new Set(dbSlots().map((p) => p[0])), hid = dbHidden();
+  const rows = [["mrap", "lvoc"], ["leader", "mdan", "vis"], ["mvoc", "center"]].map((r) => r.filter((k) => have.has(k))).filter((r) => r.length);
+  const core = rows.length > 1 ? rows[1][Math.floor((rows[1].length - 1) / 2)] : "";
+  const card = (k) => {
+    const pos = DB_POSITIONS.find((p) => p[0] === k), id = f[k], x = DB.idols[id], fit = Math.round(dbPosFit(id, pos)), [c, lab] = DB_TAC[k];
+    const stats = dbLocal.tacStats && !hid ? `<div class="st-tac-st">${DB_STATS.map(([s, l]) => `<span><em>${l.slice(0, 3)}</em><b>${x.s[s]}</b></span>`).join("")}</div>` : "";
+    return `<div class="st-tac ${c}${k === core ? " core" : ""}" data-db-drag="${k}" data-db-idol="${esc(id)}" tabindex="0" role="button" aria-label="${esc(pos[1])}: ${esc(x.name)}${hid ? "" : `, encaixe ${fit}`}. Ver atributos">
+      <div class="st-tac-top"><span class="st-tac-av db-grip" title="Arraste para outra posição">${dbAv(x)}${hid ? "" : `<i>${x.ovr}</i>`}</span>
+        <div><span class="st-tac-pos">${esc(pos[1] === "Visual" ? "Visual / Face" : pos[1])}${k === core ? " <em>CORE</em>" : ""}</span><h3>${esc(x.name)}</h3><p>${esc(pos[3])}</p></div></div>
+      ${hid ? "" : `<div class="st-tac-m"><span>${lab}</span><b>${fit}%</b></div><span class="st-tac-bar"><i style="width:${fit}%"></i></span>`}${stats}</div>`;
+  };
+  return `<section class="panel st-tactical"><div class="st-tac-h"><div class="st-cfg-t"><span class="st-cfg-ic sec">${msym("groups")}</span><div><h2>Formação tática de palco ${hid ? "" : `<span class="st-fitchip">Encaixe tático: ${Math.round(dbFormFit(me))} / 100</span>`}</h2>
+      <p>Como na escalação de um time: posicione cada integrante para maximizar o atributo-chave do palco. Arraste uma carta para outra posição e as duas trocam de lugar.</p></div></div>
+      <div class="st-tac-btns"><button class="st-sbtn pri" type="button" data-db="autoform">${msym("magic_button")} Montar automaticamente</button>${hid ? "" : `<button class="st-sbtn" type="button" data-db="tacstats" aria-pressed="${!!dbLocal.tacStats}">${dbLocal.tacStats ? "Esconder atributos" : "Ver atributos"}</button>`}</div></div>
+    <div class="st-arena">${rows.map((r) => `<div class="st-arow n${r.length}">${r.map(card).join("")}</div>`).join("")}
+      <div class="st-front">${msym("expand_more")}<span>Frente do palco / câmera central</span>${msym("expand_more")}</div></div></section>`;
+}
 function dbYearHtml() {
-  const me = dbMe(), last = me.hist[me.hist.length - 1], P = dbLocal.pick || {}, lt = DB.lastTrends, sent = dbNet.on && (DB.picks || {})[dbMeI()];
-  return `<section class="panel db-yearhead"><p class="db-kicker">Ano ${DB.year} de ${DB.years} · ${DB.startYear + DB.year - 1}${DB.year === 1 ? " · ano do debut" : DB.year === DB.years ? " · último ano antes da graduação" : ""}</p>
-      <h2>${esc(me.name)}: o comeback de ${DB.startYear + DB.year - 1}</h2>
-      <p class="db-secret">🎲 As tendências deste ano ainda não saíram: elas são sorteadas <b>depois</b> que todos os grupos escolhem, e só então o ano é simulado. Aposte no que o seu grupo faz melhor${lt ? " ou no que estava em alta no ano passado" : ""}.</p>
-      ${lt ? dbTrendsHtml(lt, `Tendências de ${DB.startYear + DB.year - 2}:`) : ""}
-      ${last ? `<p class="hint">Ano passado: “${esc(last.song)}” (${dbName(DB_GENRES, last.c.genre)}, ${dbName(DB_CONCEPTS, last.c.concept)}) · ${last.rank}º do ano · pico #${last.peak} · fandom ${fmtN(me.fandom, 0)}</p>` : ""}</section>
-    ${me.hist.length >= 2 ? `<section class="panel">${dbCareerChart(me, `${me.name}: a carreira até agora`)}</section>` : ""}
-    ${sent ? `<section class="panel db-pickp"><h3>Escolhas enviadas ✓</h3><p class="hint">${dbName(DB_GENRES, sent.genre)} · ${dbName(DB_CONCEPTS, sent.concept)} · ${dbName(DB_CHOREOS, sent.choreo)} · treino de ${dbName(DB_STATS, sent.train)}${(sent.buy || []).length ? ` · ${sent.buy.map((b) => DB_BUYS.find((x) => x[0] === b)[1]).join(", ")}` : ""}${sent.auto ? " (o que faltava foi sorteado)" : ""}. O ano é simulado quando todos escolherem.</p>${dbWaitHtml(DB.picks, "Esperando as escolhas de")}</section>` : `${(() => { const off = (DB.offers || {})[dbMeI()], o = off && DB_OFFERS.find((x) => x[0] === off); if (!o) return ""; return `<section class="panel db-offer"><p class="db-kicker">Proposta do ano</p><h3>${esc(o[1])}</h3><p>${esc(o[2])}</p>
-        <div class="db-choice" role="radiogroup" aria-label="Proposta"><button type="button" role="radio" aria-checked="${P.offer === "yes"}" class="db-opt${P.offer === "yes" ? " on" : ""}" data-db="pick" data-k="offer" data-v="yes">✅ Aceitar</button><button type="button" role="radio" aria-checked="${P.offer === "no"}" class="db-opt${P.offer === "no" ? " on" : ""}" data-db="pick" data-k="offer" data-v="no">✋ Recusar</button></div></section>`; })()}
-    <section class="panel db-pickp"><h3>Ritmo</h3>${dbChoices("genre", DB_GENRES)}<h3>Conceito</h3>${dbChoices("concept", DB_CONCEPTS)}<h3>Estilo de coreografia</h3>${dbChoices("choreo", DB_CHOREOS)}
-      <h3>Treino do ano</h3>${dbChoices("train", DB_STATS)}
-<p class="hint">O grupo inteiro treina um atributo antes do comeback: cada integrante ganha de +1 a +6 nele (quem está mais fraco ali ganha mais; nos 4 primeiros anos as promessas, com geral abaixo de 74, ganham 60% a mais e os destaques 20%), até 99. Nos últimos 4 anos os outros atributos caem um pouco.</p>
-      ${(() => { const cash = dbCash(me), sel = P.buy || [], spent = sel.reduce((a, id) => a + dbBuyCost(id), 0); return `<h3>💰 Investimentos <small class="hint">caixa da agência: <b>${cash}</b> moedas${spent ? ` · depois: ${cash - spent}` : ""}</small></h3>
-        <div class="db-choice db-buys">${DB_BUYS.map(([id, label, , desc]) => { const on = sel.includes(id), cost = dbBuyCost(id), can = on || cash - spent >= cost; return `<button type="button" role="checkbox" aria-checked="${on}" class="db-opt${on ? " on" : ""}" data-db="buy" data-v="${id}"${can ? "" : " disabled"} title="${esc(desc)}">${label} <small>${cost}</small></button>`; }).join("")}</div>
-        <p class="hint">Opcional. ${DB_BUYS.map(([, l, , d]) => `${l.split(" ")[0]} ${d}`).join(" · ")}. As vendas de cada ano rendem mais moedas.</p>`; })()}
-      <div class="db-acts"><button class="btn primary" type="button" data-db="release"${P.genre && P.concept && P.choreo && P.train && (!(DB.offers || {})[dbMeI()] || P.offer) ? "" : " disabled"}>Lançar o comeback e sortear as tendências</button><button class="btn ghost" type="button" data-db="auto">Escolher por mim</button>${dbNet.on ? "" : `<button class="btn ghost" type="button" data-db="skip" title="O jogo escolhe por você até a graduação">Simular até o fim</button>`}</div>
-      <p class="hint">Os rivais também escolhem sem saber as tendências. Repetir o gênero ou o conceito do ano anterior cansa o público.</p>${dbWaitHtml(DB.picks, "Ainda escolhendo")}</section>`}
-    <details class="panel db-form db-formd" data-db-fd${dbLocal.formOpen ? " open" : ""}><summary><b>Formação</b> <span class="hint">encaixe ${Math.round(dbFormFit(me))} · pode mudar a cada comeback</span></summary>${dbFormHtml()}</details>
-    ${dbTeamCard(me)}`;
+  const me = dbMe(), last = me.hist[me.hist.length - 1], prev = me.hist[me.hist.length - 2], P = dbLocal.pick || {}, lt = DB.lastTrends, sent = dbNet.on && (DB.picks || {})[dbMeI()];
+  const yr = DB.startYear + DB.year - 1, cash = dbCash(me);
+  // the hype: how much the fandom grew last year; the overall ranking: the legacy so far, against everyone
+  const g = last ? (prev ? last.fandom / Math.max(1, prev.fandom) - 1 : null) : null;
+  const hype = !last ? ["Expectativa de debut", "pri"] : g == null ? [`Estreia: #${last.rank} do ano`, "green"] : g >= .25 ? [`Hype: alto (+${Math.round(g * 100)}%)`, "green"] : g >= .08 ? [`Hype: em alta (+${Math.round(g * 100)}%)`, "green"] : g >= 0 ? [`Hype: estável (+${Math.round(g * 100)}%)`, "gold"] : [`Hype: em queda (${Math.round(g * 100)}%)`, "rose"];
+  const rank = DB.teams.map((t, i) => [dbLegacy(t), i]).sort((a, b) => b[0] - a[0]).findIndex((x) => x[1] === dbMeI()) + 1;
+  const head = `<section class="panel st-yhead"><div class="st-yhead-in"><div><div class="st-ychips"><span class="st-ych pri">${msym("auto_awesome")} Ano ${DB.year} de ${DB.years} · ${yr}${DB.year === 1 ? " · ano do debut" : DB.year === DB.years ? " · último ano" : ""}</span><span class="st-ych ${hype[1]}">${msym("trending_up")} ${hype[0]}</span>${last ? `<span class="st-ych sec">${msym("emoji_events")} Ranking geral: #${rank}</span>` : ""}</div>
+      <h1>${esc(me.name)}: o comeback de ${yr}</h1><p>Planeje o novo lançamento da temporada, gerencie os investimentos da agência e posicione as integrantes para maximizar o impacto nas paradas.</p>
+      ${last ? `<p class="st-ylast">Ano passado: “${esc(last.song)}” (${dbName(DB_GENRES, last.c.genre)}, ${dbName(DB_CONCEPTS, last.c.concept)}) · ${last.rank}º do ano · pico #${last.peak} · fandom ${fmtN(me.fandom, 0)}</p>` : ""}</div>
+      <div class="st-ycash"><span>${msym("savings")}</span><div><small>Caixa da agência</small><b>${fmtN(cash, 0)} <em>moedas</em></b></div></div></div>
+    <div class="st-hidden">${msym("casino")}<p><strong>Tendências ocultas:</strong> as tendências deste ano ainda não saíram. Elas são sorteadas <b>depois</b> que todas as agências confirmam as escolhas, e só então o ano é simulado. Aposte no que o seu grupo faz melhor${lt ? " ou no que estava em alta no ano passado" : ""}.</p></div>
+    ${lt ? dbTrendsHtml(lt, `Tendências de ${yr - 1}:`) : ""}</section>`;
+  const career = me.hist.length >= 2 ? `<section class="panel">${dbCareerChart(me, `${me.name}: a carreira até agora`)}</section>` : "";
+  if (sent) return `${head}<section class="panel st-cfg"><div class="st-cfg-h"><div class="st-cfg-t"><span class="st-cfg-ic green">${msym("check")}</span><div><h2>Escolhas enviadas</h2><p>${dbName(DB_GENRES, sent.genre)} · ${dbName(DB_CONCEPTS, sent.concept)} · ${dbName(DB_CHOREOS, sent.choreo)} · treino de ${dbName(DB_STATS, sent.train)}${(sent.buy || []).length ? ` · ${sent.buy.map((b) => DB_BUYS.find((x) => x[0] === b)[1]).join(", ")}` : ""}${sent.auto ? " (o que faltava foi sorteado)" : ""}. O ano é simulado quando todos escolherem.</p></div></div></div>${dbWaitHtml(DB.picks, "Esperando as escolhas de")}</section>${career}${dbTacticalHtml()}${dbTeamCard(me)}`;
+  const off = (DB.offers || {})[dbMeI()], o = off && DB_OFFERS.find((x) => x[0] === off);
+  const offer = o ? `<section class="panel db-offer"><p class="db-kicker">Proposta do ano</p><h3>${esc(o[1])}</h3><p>${esc(o[2])}</p>
+        <div class="db-choice" role="radiogroup" aria-label="Proposta"><button type="button" role="radio" aria-checked="${P.offer === "yes"}" class="db-opt${P.offer === "yes" ? " on" : ""}" data-db="pick" data-k="offer" data-v="yes">✅ Aceitar</button><button type="button" role="radio" aria-checked="${P.offer === "no"}" class="db-opt${P.offer === "no" ? " on" : ""}" data-db="pick" data-k="offer" data-v="no">✋ Recusar</button></div></section>` : "";
+  const tag = (kind, id) => (lt && lt[kind] === id ? " <small class=\"st-was\">em alta em " + (yr - 1) + "</small>" : "") + (last && kind !== "choreo" && last.c[kind] === id ? " <small class=\"st-rep\">repetido</small>" : "");
+  const opt = (kind, id, inner, cls) => `<button type="button" role="radio" aria-checked="${P[kind] === id}" class="st-opt ${cls}${P[kind] === id ? " on" : ""}" data-db="pick" data-k="${kind}" data-v="${id}">${inner}</button>`;
+  const lab = (ic, c, t, sel) => `<div class="st-lab"><label>${msym(ic)}<span class="${c}"></span>${t}</label>${sel ? `<span>Selecionado: <b class="${c}">${esc(sel)}</b></span>` : ""}</div>`;
+  const sel = P.buy || [], spent = sel.reduce((a, id) => a + dbBuyCost(id), 0), BC = { train: "gold", mv: "sec", tour: "cyan" };
+  const ok = P.genre && P.concept && P.choreo && P.train && (!o || P.offer);
+  const cfg = `<section class="panel st-cfg"><div class="st-cfg-h"><div class="st-cfg-t"><span class="st-cfg-ic pri">${msym("album")}</span><div><h2>Configuração do lançamento</h2><p>Defina o tom, a sonoridade e o foco de treino do single</p></div></div><span class="st-phase">Fase 1 / escolha criativa</span></div>
+    <div class="st-blk">${lab("music_note", "sec", "Ritmo &amp; gênero musical", P.genre && dbName(DB_GENRES, P.genre))}
+      <div class="st-genres" role="radiogroup" aria-label="Ritmo">${DB_GENRES.map(([id, l]) => opt("genre", id, `<span class="msym ${DB_GENRE_MSYM[id][1]}" aria-hidden="true">${DB_GENRE_MSYM[id][0]}</span>${esc(l)}${tag("genre", id)}`, "sec")).join("")}</div></div>
+    <div class="st-blk">${lab("palette", "pri", "Conceito visual &amp; estética", P.concept && dbName(DB_CONCEPTS, P.concept))}
+      <div class="st-pills" role="radiogroup" aria-label="Conceito">${DB_CONCEPTS.map(([id, l]) => opt("concept", id, `<span aria-hidden="true">${dbIco("concept", id)}</span> ${esc(l)}${P.concept === id ? `<i class="st-pulse"></i>` : ""}${tag("concept", id)}`, "pri")).join("")}</div></div>
+    <div class="st-blk">${lab("monitoring", "ter", "Estilo de coreografia", P.choreo && dbName(DB_CHOREOS, P.choreo))}
+      <div class="st-choreos" role="radiogroup" aria-label="Coreografia">${DB_CHOREOS.map(([id, l]) => opt("choreo", id, `<span class="st-emo" aria-hidden="true">${dbIco("choreo", id)}</span><b>${esc(l)}</b>${tag("choreo", id)}`, "ter")).join("")}</div></div>
+    <div class="st-g2c">
+      <div class="st-blk">${lab("fitness_center", "green", "Treino pré-comeback")}
+        <div class="st-trains" role="radiogroup" aria-label="Treino">${DB_STATS.map(([id, l]) => opt("train", id, `${dbIco("train", id)} ${l}`, "green")).join("")}</div>
+        <p class="st-note">💡 O grupo inteiro foca neste atributo antes do comeback. Cada integrante ganha de <strong class="green">+1 a +6</strong> (quem está mais fraco ganha mais; nos 4 primeiros anos as promessas, com geral abaixo de 74, ganham 60% a mais e os destaques 20%), até 99. Nos últimos 4 anos os outros atributos caem um pouco.</p></div>
+      <div class="st-blk">${lab("paid", "gold", "Investimentos opcionais da agência")}
+        <div class="st-buys">${DB_BUYS.map(([id, label, , desc]) => { const on = sel.includes(id), cost = dbBuyCost(id), can = on || cash - spent >= cost; return `<button type="button" role="checkbox" aria-checked="${on}" class="st-buy ${BC[id]}${on ? " on" : ""}" data-db="buy" data-v="${id}"${can ? "" : " disabled"}><span class="st-buy-h"><b>${({ train: "Treino intensivo", mv: "Clipe premium", tour: "Turnê prévia" })[id] || esc(label.replace(/^\S+\s/, ""))}</b><em>${cost} 🪙</em></span><small>${esc(desc)}.</small>${on ? `<i class="msym" aria-hidden="true">check_circle</i>` : ""}</button>`; }).join("")}</div>
+        <p class="st-note">Opcional. ${spent ? `Depois dos investimentos sobram <b class="gold">${cash - spent}</b> moedas.` : `Caixa: <b class="gold">${cash}</b> moedas.`} As vendas de cada ano rendem mais moedas.</p></div></div>
+    <div class="st-cfg-f"><p>⚠️ <span>Atenção:</span> repetir o mesmo gênero ou conceito de ${last ? yr - 1 : "um ano para o outro"} cansa o público. Os rivais também escolhem sem saber as tendências.</p>
+      <div class="st-cfg-b"><button class="st-sbtn" type="button" data-db="auto">Escolher por mim (IA)</button>${dbNet.on ? "" : `<button class="st-sbtn" type="button" data-db="skip" title="O jogo escolhe por você até a graduação">Simular até o fim</button>`}<button class="st-launch" type="button" data-db="release"${ok ? "" : " disabled"}>${msym("play_arrow", 1)} Lançar o comeback e sortear</button></div></div>
+    ${dbWaitHtml(DB.picks, "Ainda escolhendo")}</section>`;
+  return `${head}${offer}${cfg}${dbTacticalHtml()}${career}${dbTeamCard(me)}`;
 }
 // ---------- the draw of the year's trends, as roulette wheels (gênero, conceito, coreografia) that stop on what came out
 const dbSpinKey = () => (DB.gid || "solo") + ":" + DB.year;
@@ -1221,6 +1265,8 @@ function dbSwapPos(a, b) {
   if (dbAuth()) dbDo({ a: "form", form: f }); else { dbRender(); dbDo({ a: "form", form: f }); }
 }
 let dbDrag = null;
+// the photos would start the browser's own image drag (which cancels ours)
+document.addEventListener("dragstart", (ev) => { if (ev.target.closest && ev.target.closest("[data-db-drag]")) ev.preventDefault(); });
 document.addEventListener("pointerdown", (ev) => {
   const slot = ev.target.closest && ev.target.closest("[data-db-drag]");
   if (!slot || !slot.dataset.dbIdol || ev.button > 0 || ev.target.closest("select, label, button")) return;
@@ -1302,6 +1348,7 @@ document.addEventListener("click", (ev) => {
   }
   else if (act === "autofill") dbDo({ a: "autofill" });
   else if (act === "pass") { if (L) dbDo({ a: "pass", n: L.n }); }
+  else if (act === "tacstats") { dbLocal.tacStats = !dbLocal.tacStats; dbRender(); }
   else if (act === "autoform") { const me = dbMe(); me.form = dbAutoForm(me); dbDo({ a: "form", form: me.form }); if (!dbAuth()) dbRender(); }
   else if (act === "ready" || act === "debut" || act === "next") dbDo({ a: "ready" });
   else if (act === "force") dbDo({ a: "force" });
