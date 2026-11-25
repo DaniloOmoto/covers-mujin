@@ -2287,3 +2287,15 @@
   #v-dbedit .dbx-bar b { font-size: 11px; }
   #v-dbedit .dbx-pager { justify-content: center; }
 }
+
+/* the CSV import preview */
+#v-dbedit .dbx-imp { display: flex; flex-direction: column; gap: 10px; border-color: rgba(47, 217, 244, .4); }
+#v-dbedit .dbx-imp h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--st-head); font-size: 18px; }
+#v-dbedit .dbx-imp p { margin: 0; color: var(--c-on-var); font-size: 13.5px; }
+#v-dbedit .dbx-imp-l { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+#v-dbedit .dbx-imp-l li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 6px 10px; border-radius: 8px; background: var(--c-cont); font-size: 13px; }
+#v-dbedit .dbx-imp-l small { color: var(--c-on-var); }
+#v-dbedit .dbx-imp-l span { font-variant-numeric: tabular-nums; }
+#v-dbedit .dbx-imp-l em { font-style: normal; font-weight: 700; color: var(--c-ter); }
+#v-dbedit .dbx-imp-l i { margin-left: auto; font-style: normal; font-weight: 700; color: var(--c-pri); }
+#v-dbedit .dbx-imp summary { cursor: pointer; font-size: 13px; color: var(--c-on-var); }
