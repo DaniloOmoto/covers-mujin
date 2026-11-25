@@ -1072,6 +1072,80 @@ function dbCountDone() {
   const awp = $(".db-awp.anim"); if (awp && dbLocal.awardsShown !== key) { awp.scrollIntoView({ behavior: "smooth", block: "start" }); }
   dbLocal.awardsShown = key;
 }
+// ---------- after the show: the year's awards and the agency's report (Stitch "Premiações anuais & relatório financeiro")
+const DB_AW_SHOW = { "Daesang: Artista do ano": ["MAMA", "Artista do ano", "emoji_events", "pri"], "Daesang: Música do ano": ["Melon Music Awards", "Música do ano", "trophy", "pri"],
+  "Revelação do ano": ["Golden Disc", "Revelação do ano", "award_star", "sec"], "Melhor performance": ["Seoul Music Awards", "Melhor performance", "star", "ter"], Bonsang: ["Circle Chart", "Bonsang anual", "military_tech", "gold"] };
+const DB_MSHOWS = ["Inkigayo", "M Countdown", "Music Bank", "Show Champion"];
+function dbRecapHtml(R, me, t, TR, mi, key) {
+  const yr = DB.startYear + DB.year - 1, mine = (a) => a.ti === mi || (a.me && !dbNet.on), row = (ti) => R.rows.find((r) => r.i === ti) || {};
+  const myAw = R.awards.filter(mine), dae = myAw.filter((a) => a.name.startsWith("Daesang")).length;
+  const feat = R.awards.find((a) => mine(a) && a.name.startsWith("Daesang")) || R.awards.find((a) => a.name === "Daesang: Música do ano") || R.awards[0];
+  const fr = row(feat.ti), fs = DB_AW_SHOW[feat.name] || ["K-Media", feat.name, "emoji_events", "pri"], rivals = R.rows.filter((r) => r.i !== feat.ti).slice(0, 2);
+  const card = (a, k) => { const s = DB_AW_SHOW[a.name] || ["K-Media", a.name, "workspace_premium", "sec"], r = row(a.ti), m = mine(a);
+    return `<div class="st-awc ${s[3]}${m ? " me" : ""}" style="--k:${k}"><div class="st-awc-h"><span class="st-awc-tag">${esc(s[0])} ${yr}</span>${msym(m ? "verified" : "workspace_premium")}</div>
+      <div class="st-awc-m"><span class="st-awc-ic">${msym(s[2], 1)}</span><div><small>${esc(s[1])}</small><h4>${esc(a.who)}</h4></div></div>
+      <p>${r.song ? `“${esc(r.song)}” · ${r.rank}º do ano · pico #${r.peak} · ${plural(r.wins || 0, "vitória", "vitórias")}` : ""}</p>
+      <div class="st-awc-f"><span>${m ? "Sua agência levou" : "Vencedor"}</span><b>${m ? "🏆 " + esc(a.who) : esc(a.who)}</b></div></div>`; };
+  // the music shows: this year's wins spread over the weekly shows
+  const per = [0, 0, 0, 0]; for (let k = 0; k < me.wins; k++) per[(dbHash(me.song) + k) % 4]++;
+  const crown = per.some((n) => n >= 3);
+  // the trends, in words
+  const tr = R.trends, hits = tr ? [me.c.genre === tr.genre && "acertou o gênero", me.c.concept === tr.concept && "acertou o conceito", me.c.choreo === tr.choreo && "acertou a coreografia", dbNear(DB_GENRES, tr.genre).includes(me.c.genre) && me.c.genre !== tr.cold && "gênero vizinho na roleta", dbNear(DB_CONCEPTS, tr.concept).includes(me.c.concept) && "conceito vizinho na roleta", dbNear(DB_CHOREOS, tr.choreo).includes(me.c.choreo) && "coreografia vizinha na roleta", me.c.genre === tr.cold && "caiu no gênero saturado"].filter(Boolean) : [];
+  const ev = [me.auto && ["timer", "bad", "O tempo acabou: parte das escolhas foi sorteada."],
+    me.offer && (() => { const o = DB_OFFERS.find((x) => x[0] === me.offer.id); return ["handshake", me.offer.yes ? (me.offer.good ? "good" : "bad") : "", `${o ? esc(o[1]) : "Proposta"}: ${me.offer.yes ? `aceitou · <b>${esc(me.offer.text || "")}</b>` : "recusou"}`]; })(),
+    ...(R.duels || []).filter((d) => d.a === mi || d.b === mi).map((d) => { const o = DB.teams[d.a === mi ? d.b : d.a]; return ["swords", d.win === mi ? "good" : "bad", `Duelo de ex-colegas (${esc(d.groups.join(", "))}) contra ${esc(o.name)}: ${d.win === mi ? "<b>você venceu</b> e ganhou fãs" : "<b>você perdeu</b> alguns fãs"}`]; }),
+    me.happen && ["campaign", "", esc(me.happen)]].filter(Boolean);
+  const notes = [...new Set(me.notes || [])].filter((n) => n !== me.happen && !(me.offer && me.offer.text === n));
+  // the money
+  const buys = (me.buys || []).map((b) => [DB_BUYS.find((x) => x[0] === b), dbBuyCost(b)]), spent = buys.reduce((s, b) => s + b[1], 0), inc = me.income || 0, net = inc - spent;
+  const cash = me.cash != null ? me.cash : dbCash(t), prev = Math.max(0, cash - net), grow = prev ? Math.round((net / prev) * 100) : 0, tot = Math.max(1, prev + inc);
+  const prevF = t.hist.length >= 2 ? t.hist[t.hist.length - 2].fandom : 1000, fg = Math.round((t.fandom / Math.max(1, prevF) - 1) * 100);
+  const line = (ic, c, title, sub, val, neg) => `<div class="st-fl${neg ? " neg" : ""}"><span class="st-fl-ic ${c}">${msym(ic)}</span><div><b>${title}</b><small>${sub}</small></div><em>${val}</em></div>`;
+  const nextY = DB.year >= DB.years;
+  return `<div class="st-recap">
+    <div class="st-rc-top"><div class="st-rc-chips"><span class="st-rc-chip"><i class="st-live"></i> Ano ${DB.year} / ${DB.years} (${yr}) · Resultado anual</span><span class="st-rc-chip sec">${msym("verified")} ${esc(t.name)}</span></div>
+      <div class="st-rc-hl"><div><p class="st-rc-k"><span>K-Media official recap</span> • Cerimônias de inverno &amp; acerto do Hanteo</p>
+        <h1>Premiações anuais &amp; <span>relatório financeiro</span></h1>
+        <p>A apuração oficial de ${yr} foi concluída. “${esc(me.song)}” fechou o ano em <b>${me.rank}º lugar</b>. Confira os troféus das premiações e o balanço da sua agência.</p></div>
+        <div class="st-rc-sum"><span>${msym("military_tech", 1)}</span><div><small>Conquistas no ano</small><b>${plural(myAw.length, "troféu", "troféus")}${dae ? ` <em>(${plural(dae, "Daesang", "Daesangs")})</em>` : ""}</b></div></div></div></div>
+    <section class="st-rc-sec db-awp${dbLocal.awardsShown === key ? "" : " anim"}"><div class="st-rc-h"><div><i class="pri"></i><div><h2>Cerimônia de premiações</h2><small>MAMA, Melon Music Awards, Golden Disc, Seoul Music Awards &amp; Circle Chart</small></div></div><span class="st-rc-pill">${msym("celebration")} Gala ${yr} concluída</span></div>
+      <div class="st-bento">
+        <div class="st-awf${mine(feat) ? " me" : ""}" style="--k:0"><div class="st-awf-h"><span class="st-awf-tag">${msym("stars", 1)} Vencedor oficial · ${esc(feat.name.replace("Daesang: ", "Daesang "))} ${yr}</span><span class="st-awf-sub">${mine(feat) ? "Sua agência!" : esc(fs[0])}</span></div>
+          <div class="st-awf-m"><div class="st-awf-box"><span class="msym fill">${fs[2]}</span><small>${esc(fs[0])}</small></div>
+            <div><span class="st-awf-k">${esc(fs[1])} · ${esc(feat.who)}</span><h3>“${esc(fr.song || "")}”</h3><p>${fr.rank}º do ano, pico #${fr.peak} nas paradas e ${plural(fr.wins || 0, "vitória", "vitórias")} em programas musicais.</p>
+              ${rivals.length ? `<div class="st-awf-riv"><span>Superou rivais:</span>${rivals.map((r) => `<s>${esc(DB.teams[r.i].name)}</s>`).join("")}</div>` : ""}</div></div>
+          <div class="st-awf-f"><span>${msym("equalizer")} Votação global + streaming Hanteo</span><b>${Math.min(99.9, 60 + (fr.score || 0) * .4).toFixed(1)}% dos votos válidos</b></div></div>
+        ${R.awards.filter((a) => a !== feat).map((a, k) => card(a, k + 1)).join("")}
+        <div class="st-msw" style="--k:${R.awards.length}"><div class="st-msw-l"><span>${msym("electric_bolt", 1)}</span><div><p><b>Music show grand slam</b>${crown ? `<em>Triple crown</em>` : ""}</p><h4>${me.wins ? `${me.wins}× vitórias em programas musicais` : "Nenhuma vitória em programas musicais"}</h4><small>Pico #${me.peak} nas paradas · ${me.battle} de ${R.rows.length - 1} batalhas de palco vencidas · ${fmtN(me.sales, 0)} cópias vendidas</small></div></div>
+          <div class="st-msw-b">${DB_MSHOWS.map((n, k) => `<span><i class="c${k}"></i>${n}: <b>${per[k]}×</b></span>`).join("")}</div></div>
+      </div>
+      <div class="st-news"><div class="st-news-h"><span>${msym("feed")} <b>Repercussão &amp; manchetes da K-Media</b></span><small>Naver Entertainment trending</small></div>
+        <div class="st-news-g"><article><div><span class="st-nt pri">Breaking news</span><small>Soompi Korea · agora</small></div><h5>${esc(t.name)} fecha ${yr} em ${me.rank}º lugar com “${esc(me.song)}” e chega ao pico #${me.peak}.</h5>
+            <p>“O lançamento de ${dbName(DB_GENRES, me.c.genre)} com conceito ${dbName(DB_CONCEPTS, me.c.concept).toLowerCase()} vendeu ${fmtN(me.sales, 0)} cópias${me.wins ? ` e somou ${plural(me.wins, "vitória", "vitórias")} nos programas musicais` : ""}.”</p>
+            <footer><span>${msym("favorite")} ${fmtN(Math.round(t.fandom * 2.7), 0)} reações</span><span>${msym("share")} ${fmtN(Math.round(t.fandom * .7), 0)} compartilhamentos</span></footer></article>
+          <article><div><span class="st-nt sec">Knetz community</span><small>TheQoo / Pann · agora</small></div><h5>${tr ? `As tendências de ${yr}: ${dbName(DB_GENRES, tr.genre)}, ${dbName(DB_CONCEPTS, tr.concept)} e ${dbName(DB_CHOREOS, tr.choreo)}.` : "Os fãs comentam o comeback."}</h5>
+            <p>Você escolheu ${dbName(DB_GENRES, me.c.genre)}, ${dbName(DB_CONCEPTS, me.c.concept)} e ${dbName(DB_CHOREOS, me.c.choreo)}: ${hits.join(", ") || "nenhuma tendência acertada"}.</p>
+            <footer><span>${msym("forum")} ${fmtN(Math.round(t.fandom / 9), 0)} comentários</span><span>${msym("trending_up")} ${Math.max(12, Math.min(99, 100 - me.rank * 7 + (hits.length - 1) * 6))}% de aprovação</span></footer></article></div>
+        ${ev.length ? `<ul class="st-evs">${ev.map(([ic, c, txt]) => `<li class="${c}">${msym(ic)}<span>${txt}</span></li>`).join("")}</ul>` : ""}
+        ${notes.length ? `<div class="st-notes"><span>${msym("tag")} Na nota do comeback:</span>${notes.map((n) => `<em>${esc(n)}</em>`).join("")}</div>` : ""}</div></section>
+    <section class="st-rc-sec"><div class="st-rc-h"><div><i class="ter"></i><div><h2>Relatório financeiro da agência</h2><small>Balanço consolidado do ano ${DB.year} (${esc(t.name)})</small></div></div><span class="st-rc-pill">${msym("currency_exchange")} Moeda: moedas</span></div>
+      <div class="st-fin"><div class="st-fin-l"><div class="st-fin-h"><b>Demonstrativo de receitas e despesas</b><small>Ano fiscal ${yr}</small></div>
+          ${line("album", "sec", "Vendas do álbum (Hanteo / Circle Chart)", `${fmtN(me.sales, 0)} cópias de “${esc(me.song)}”`, `+${inc} moedas`)}
+          ${buys.map(([b, c]) => line(b[0] === "train" ? "fitness_center" : b[0] === "mv" ? "movie" : "flight", "err", esc(b[1].replace(/^\S+\s/, "")), esc(b[3]), `-${c} moedas`, true)).join("")}
+          ${buys.length ? "" : `<p class="st-fin-none">Nenhum investimento da agência neste ano.</p>`}
+          <div class="st-fin-net"><span>${msym("account_balance_wallet")}</span><div><small>Transferência para o caixa</small><b>Saldo líquido do ano</b></div><strong class="${net < 0 ? "neg" : ""}">${net >= 0 ? "+" : ""}${net} moedas</strong></div></div>
+        <div class="st-fin-r"><div class="st-fin-h"><small>Cofre da agência</small>${grow ? `<span class="st-rc-pill ter">${msym(grow > 0 ? "trending_up" : "trending_down")} ${grow > 0 ? "+" : ""}${grow}%</span>` : ""}</div>
+          <div class="st-vault"><small>Saldo acumulado${nextY ? "" : ` (pronto para o ano ${DB.year + 1})`}:</small><p><b>${fmtN(cash, 0)}</b> <span>moedas</span></p><em>${msym("check_circle")} Para treinos, clipes e turnês</em></div>
+          <div class="st-comp"><div><span>Composição do caixa</span><b>Fandom ${fmtN(t.fandom, 0)} (${fg >= 0 ? "+" : ""}${fg}%)</b></div><span class="st-compbar"><i class="pri" style="width:${(prev / tot) * 100}%"></i><i class="ter" style="width:${(inc / tot) * 100}%"></i></span>
+            <div class="st-compl"><span><i class="pri"></i>Caixa anterior (${prev})</span><span><i class="ter"></i>Vendas (+${inc})</span>${spent ? `<span><i class="err"></i>Investido (-${spent})</span>` : ""}</div></div>
+          ${TR && TR.k && TR.gains ? `<div class="st-trn">${msym("insights")}<div><b>Treino de ${dbName(DB_STATS, TR.k)}</b><p>${TR.gains.map((g) => `${esc(DB.idols[g.id].name)}${g.young ? " 🌱" : ""} ${g.from}→<b>${g.to}</b>`).join(" · ")}</p>${TR.gains.some((g) => g.young) ? `<small>🌱 promessa: cresce mais rápido</small>` : ""}</div></div>` : ""}
+          <div class="st-fin-cls"><span>Classificação da agência:</span><b>${me.rank === 1 ? "Topo da geração" : me.rank <= 3 ? "Pódio do ano" : me.rank <= Math.ceil(R.rows.length / 2) ? "Primeira metade" : "Em reconstrução"}</b></div></div></div></section>
+    <section class="panel db-podium-p"><div class="panel-head"><h2>🎤 Pódio de ${yr}</h2></div>
+      <div class="db-podium">${[1, 0, 2].map((k) => R.rows[k]).filter(Boolean).map((r) => { const tm = DB.teams[r.i]; return `<div class="db-pod p${r.rank}${r.i === mi ? " is-me" : ""}"><span class="db-medal">${["🥇", "🥈", "🥉"][r.rank - 1]}</span><b>${esc(tm.name)}</b><small>“${esc(r.song)}”</small><span class="db-pod-bar"><em>${r.rank}º</em><small>pico #${r.peak} · ${r.wins} vitórias</small></span></div>`; }).join("")}</div>
+      ${me.rank > 3 ? `<p class="hint db-pod-me">Seu grupo: <b>${me.rank}º</b> no ano.</p>` : ""}</section>
+    <section class="st-nextp"><div class="st-nextp-l"><span>${msym(nextY ? "school" : "forward")}</span><div><p><em>Próxima fase</em> ${nextY ? "Fim da carreira" : `Ano ${DB.year + 1} de ${DB.years}`}</p><h3>${nextY ? "Hora da graduação" : `Pronto para o ciclo de ${yr + 1}?`}</h3><small>${nextY ? "O último ano acabou: veja o legado, a turnê de despedida e o card comemorativo." : "Prepare o próximo comeback: escolha o gênero, o conceito, o treino e os investimentos."}</small></div></div>
+      <div class="st-nextp-b">${dbReadyBtn(nextY ? "🏁 Finalizar a carreira e ver a graduação" : `Avançar para o ano ${DB.year + 1} (${yr + 1}) →`)}</div>${dbWaitHtml(DB.ready, "Esperando")}</section></div>`;
+}
 function dbYearResultHtml() {
   const R = DB.result, mi = dbMeI(), me = R.rows.find((r) => r.i === mi) || R.rows[0], t = dbMe(), TR = (R.trains || {})[mi] || R.train;
   const key = dbSpinKey(), spin = R.trends && dbLocal.spun !== key, counting = dbLocal.counted !== key;
@@ -1080,23 +1154,7 @@ function dbYearResultHtml() {
     ${R.trends ? dbRouletteHtml(R.trends) : ""}
     ${dbShowHtml(R, counting, spin)}
     <div class="db-yr-rest"${spin || counting ? " hidden" : ""}>
-    <section class="panel db-awp${dbLocal.awardsShown === key ? "" : " anim"}"><div class="panel-head"><h2>🏆 Premiação de fim de ano</h2></div>
-      <ul class="db-awards">${R.awards.map((a, k) => `<li style="--k:${k}" class="${a.ti === mi || (a.me && !dbNet.on) ? "is-me" : ""}"><span class="db-aw-i" aria-hidden="true">${DB_AWARD_ICO(a.name)}</span><span>${esc(a.name)}</span><b>${esc(a.who)}</b></li>`).join("")}</ul></section>
-    <section class="panel db-yearhead"><p class="db-kicker">Ano ${DB.year} de ${DB.years} · ${DB.startYear + DB.year - 1}</p>
-      <h2>“${esc(me.song)}”: ${me.rank}º lugar no ano</h2>
-      <div class="fd-tiles db-tiles"><div class="fd-tile"><span>Pico nas paradas</span><b>#${me.peak}</b></div><div class="fd-tile"><span>Vitórias em programas musicais</span><b>${me.wins}</b></div><div class="fd-tile"><span>Batalhas de palco vencidas</span><b>${me.battle} de ${R.rows.length - 1}</b></div><div class="fd-tile"><span>Vendas</span><b>${fmtN(me.sales, 0)}</b></div><div class="fd-tile"><span>Fandom</span><b>${fmtN(t.fandom, 0)}</b></div><div class="fd-tile"><span>Caixa da agência</span><b>💰 ${me.cash != null ? me.cash : dbCash(t)}</b></div></div>
-      ${me.income != null ? `<p class="db-line good">💰 As vendas renderam <b>+${me.income}</b> moedas${(me.buys || []).length ? ` · investiu em ${me.buys.map((b) => DB_BUYS.find((x) => x[0] === b)[1]).join(", ")}` : ""}.</p>` : ""}
-      ${me.auto ? `<p class="db-line bad">⏱ O tempo acabou: parte das escolhas foi sorteada.</p>` : ""}
-      ${TR && TR.k && TR.gains ? `<p class="db-train">🏋️ Treino de ${dbName(DB_STATS, TR.k)}: ${TR.gains.map((g) => `${esc(DB.idols[g.id].name)}${g.young ? " 🌱" : ""} ${g.from}→<b>${g.to}</b>`).join(" · ")}${TR.gains.some((g) => g.young) ? ` <small class="hint">🌱 promessa: cresce mais rápido</small>` : ""}</p>` : ""}
-      ${me.notes.length || me.happen ? `<p class="db-event">${[me.happen, ...me.notes].filter(Boolean).map(esc).join(" · ")}</p>` : ""}
-      ${me.offer ? (() => { const o = DB_OFFERS.find((x) => x[0] === me.offer.id); return `<p class="db-line ${me.offer.yes ? (me.offer.good ? "good" : "bad") : ""}">${o ? esc(o[1]) : "Proposta"}: ${me.offer.yes ? `aceitou · <b>${esc(me.offer.text || "")}</b>` : "recusou"}</p>`; })() : ""}
-      ${(R.duels || []).filter((d) => d.a === mi || d.b === mi).map((d) => { const o = DB.teams[d.a === mi ? d.b : d.a]; return `<p class="db-line ${d.win === mi ? "good" : "bad"}">⚔️ Duelo de ex-colegas (${esc(d.groups.join(", "))}) contra ${esc(o.name)}: ${d.win === mi ? "<b>você venceu</b> e ganhou fãs" : "<b>você perdeu</b> alguns fãs"}</p>`; }).join("")}</section>
-    ${R.trends ? `<section class="panel db-reveal"><div class="panel-head"><h2>🎲 As tendências sorteadas de ${DB.startYear + DB.year - 1}</h2></div>${dbTrendsHtml(R.trends)}
-      <p class="hint">Você escolheu ${dbName(DB_GENRES, me.c.genre)}, ${dbName(DB_CONCEPTS, me.c.concept)} e ${dbName(DB_CHOREOS, me.c.choreo)}: ${[me.c.genre === R.trends.genre && "acertou o gênero", me.c.concept === R.trends.concept && "acertou o conceito", me.c.choreo === R.trends.choreo && "acertou a coreografia", dbNear(DB_GENRES, R.trends.genre).includes(me.c.genre) && me.c.genre !== R.trends.cold && "gênero vizinho na roleta", dbNear(DB_CONCEPTS, R.trends.concept).includes(me.c.concept) && "conceito vizinho na roleta", dbNear(DB_CHOREOS, R.trends.choreo).includes(me.c.choreo) && "coreografia vizinha na roleta", me.c.genre === R.trends.cold && "caiu no gênero saturado"].filter(Boolean).join(", ") || "nenhuma tendência acertada"}.</p></section>` : ""}
-    <section class="panel db-podium-p"><div class="panel-head"><h2>🎤 Pódio de ${DB.startYear + DB.year - 1}</h2></div>
-      <div class="db-podium">${[1, 0, 2].map((k) => R.rows[k]).filter(Boolean).map((r) => { const tm = DB.teams[r.i]; return `<div class="db-pod p${r.rank}${r.i === mi ? " is-me" : ""}"><span class="db-medal">${["🥇", "🥈", "🥉"][r.rank - 1]}</span><b>${esc(tm.name)}</b><small>“${esc(r.song)}”</small><span class="db-pod-bar"><em>${r.rank}º</em><small>pico #${r.peak} · ${r.wins} vitórias</small></span></div>`; }).join("")}</div>
-      ${me.rank > 3 ? `<p class="hint db-pod-me">Seu grupo: <b>${me.rank}º</b> no ano.</p>` : ""}</section>
-    <div class="db-acts db-next">${dbReadyBtn(DB.year >= DB.years ? "🏁 Finalizar a carreira e ver a graduação" : `Ano ${DB.year + 1} →`)}</div>${dbWaitHtml(DB.ready, "Esperando")}</div>`;
+    ${dbRecapHtml(R, me, t, TR, mi, key)}</div>`;
 }
 // ---------- the graduation (Stitch "Graduação")
 const DB_VENUES = ["Gocheok Sky Dome", "Seoul Olympic Stadium", "KSPO Dome", "Tokyo Dome", "Inspire Arena"];
