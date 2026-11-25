@@ -50,13 +50,19 @@ export function cleanDebutIdol(v) {
     out.s = s;
   }
   if (okPhoto(v.p)) out.p = v.p;
-  if (v.x === true && !v.add) out.x = true; // taken out of the game (the editors can bring it back)
+  if (v.x === true) out.x = true; // switched off: not in the game, kept as it is (the editors switch it back on)
   if (v.add) { // added by hand: kept even with nothing adjusted
     const n = str(v.n, 60), g = str(v.g, 60);
     if (!n || !g || n.includes("|") || g.includes("|")) return null;
     return { add: true, n, g, k: DEBUT_KINDS.includes(v.k) ? v.k : "", ...out };
   }
   return Object.keys(out).length ? out : null;
+}
+// whole groups switched off in the game (their idols stay in the list, with their numbers and photos)
+export function cleanDebutOff(v) {
+  const out = [];
+  for (const g of Array.isArray(v) ? v : []) { const n = norm(g).slice(0, 60); if (n && !n.includes("|") && !out.includes(n)) out.push(n); if (out.length >= 300) break; }
+  return out.sort();
 }
 export function cleanDebutIdols(all) {
   const out = {};

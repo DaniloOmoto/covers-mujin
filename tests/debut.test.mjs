@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cleanDebutIdol, cleanDebutIdols, applyDebutIdol, debutKey } from "../api/_debut.js";
+import { cleanDebutOff, cleanDebutIdol, cleanDebutIdols, applyDebutIdol, debutKey } from "../api/_debut.js";
 
 test("debut key is normalized", () => {
   assert.equal(debutKey(" Jisoo ", "BLACKPINK"), "jisoo|blackpink");
@@ -62,5 +62,9 @@ test("an idol can be taken out of the game and brought back", () => {
   const back = applyDebutIdol(out.idols, { key: "karina|aespa", reset: true });
   assert.equal(back.idols["karina|aespa"], undefined);
   assert.equal(cleanDebutIdol({ x: "yes" }), null); // only a real true
-  assert.equal(cleanDebutIdol({ add: true, n: "A", g: "B", x: true }).x, undefined); // added idols are deleted, not marked
+  assert.equal(cleanDebutIdol({ add: true, n: "A", g: "B", x: true }).x, true); // an added idol can be switched off too (and back on)
+});
+test("whole groups switched off: normalized, no repeats, no separators", () => {
+  assert.deepEqual(cleanDebutOff(["  Red   Velvet ", "red velvet", "BIGBANG", "a|b", "", 5]), ["5", "bigbang", "red velvet"]);
+  assert.deepEqual(cleanDebutOff("nope"), []);
 });

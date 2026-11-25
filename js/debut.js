@@ -58,12 +58,12 @@ const dbShuffle = (list) => { const a = list.slice(); for (let i = a.length - 1;
 let dbSeedGroups = null;
 // girl group, boy group or co-ed, by the group's name (the Grupos tab doesn't say). A group missing from these lists
 // only enters a "Misto" game.
-const DB_GIRL = ["i-dle", "(g)i-dle", "gidle", "ive", "sistar", "le sserafim", "fromis_9", "viviz", "itzy", "stayc", "purple kiss", "nmixx", "babymonster", "meovv",
+const DB_GIRL = ["miss a", "newjeans", "gfriend", "mamamoo", "red velvet", "i-dle", "(g)i-dle", "gidle", "ive", "sistar", "le sserafim", "fromis_9", "viviz", "itzy", "stayc", "purple kiss", "nmixx", "babymonster", "meovv",
   "baby don't cry", "kiiikiii", "kiss of life", "triples", "atheart", "young posse", "wjsn", "rescene", "snsd", "girls' generation", "izna", "illit", "twice", "blackpink",
   "aespa", "newjeans", "njz", "red velvet", "mamamoo", "apink", "gfriend", "kep1er", "loona", "artms", "dreamcatcher", "everglow", "weeekly", "billlie", "h1-key", "hearts2hearts",
   "qwer", "unis", "fifty fifty", "vcha", "2ne1", "wonder girls", "f(x)", "t-ara", "aoa", "exid", "oh my girl", "lovelyz", "clc", "brave girls", "secret", "miss a", "4minute",
   "rainbow", "kara", "after school", "girl's day", "nature", "cignature", "lightsum", "xg", "badvillain", "say my name", "ifeye", "izone", "iz*one", "everglow", "woo!ah!", "tri.be"];
-const DB_BOY = ["nct", "stray kids", "txt", "tomorrow x together", "exo", "monsta x", "seventeen", "wayv", "enhypen", "highlight", "beast", "ateez", "btob", "boynextdoor", "nexz",
+const DB_BOY = ["pentagon", "zerobaseone", "zb1", "bigbang", "2pm", "nct", "stray kids", "txt", "tomorrow x together", "exo", "monsta x", "seventeen", "wayv", "enhypen", "highlight", "beast", "ateez", "btob", "boynextdoor", "nexz",
   "day6", "cortis", "p1harmony", "kickflip", "tws", "alpha drive one", "got7", "riize", "idntt", "xdinary heroes", "nct 127", "nct dream", "nct", "nct wish", "tunexx",
   "xikers", "bts", "shinee", "big bang", "bigbang", "super junior", "zerobaseone", "zb1", "the boyz", "treasure", "ikon", "winner", "astro", "vixx", "infinite", "2pm",
   "b.a.p", "sf9", "pentagon", "cravity", "oneus", "verivery", "tempest", "evnne", "&team", "8turn", "the wind", "ampers&one", "younite", "n.flying", "the rose", "lucy",
@@ -72,11 +72,11 @@ const DB_COED = ["kard", "jaurim", "akmu", "akdong musician", "cool", "koyote", 
 function dbGroupKind(name) { const n = normText(name); const has = (l) => l.some((x) => normText(x) === n); return has(DB_GIRL) ? "girl" : has(DB_BOY) ? "boy" : has(DB_COED) ? "coed" : ""; }
 const DB_KINDS = [["mixed", "Misto (todos os idols)"], ["girl", "Girl group"], ["boy", "Boy group"]];
 // the editors' adjustments (the hidden "Idols do Debut" tab): { "<idol>|<group>": { s, p } }
-let dbAdj = null;
+let dbAdj = null, dbOffGroups = new Set(); // the groups switched off in the game (Idols tab), normalized
 const dbAdjKey = (name, group) => normText(name).replace(/\s+/g, " ") + "|" + normText(group).replace(/\s+/g, " ");
 async function dbAdjLoad(force) {
   if (dbAdj && !force) return dbAdj;
-  try { const r = await fetch(edUrl("/api/settings?debut=1"), { cache: "no-store" }); const j = r.ok ? await r.json() : {}; dbAdj = j.debutIdols || {}; } catch (e) { dbAdj = dbAdj || {}; }
+  try { const r = await fetch(edUrl("/api/settings?debut=1"), { cache: "no-store" }); const j = r.ok ? await r.json() : {}; dbAdj = j.debutIdols || {}; dbOffGroups = new Set(j.debutOff || []); } catch (e) { dbAdj = dbAdj || {}; }
   return dbAdj;
 }
 // an idol with the editors' numbers and photo, when there are any
@@ -106,6 +106,14 @@ const DB_EXTRA = [
   ...["Nayeon", "Jeongyeon", "Momo", "Sana", "Jihyo", "Mina", "Dahyun", "Chaeyoung", "Tzuyu"].map((name) => ({ name, group: "TWICE", kind: "girl" })),
   ...["Jiwoo", "Carmen", "Yuha", "Stella", "Juun", "A-na", "Ian", "Ye-on"].map((name) => ({ name, group: "Hearts2Hearts", kind: "girl" })),
   ...["Irene", "Seulgi", "Wendy", "Joy", "Yeri"].map((name) => ({ name, group: "Red Velvet", kind: "girl" })),
+  ...["Hui",  "Jinho",  "Hongseok",  "Shinwon",  "Yeo One",  "Yan An",  "Yuto",  "Kino",  "Wooseok"].map((name) => ({ name, group: "PENTAGON", kind: "boy" })),
+  ...["Minji",  "Hanni",  "Danielle",  "Haerin",  "Hyein"].map((name) => ({ name, group: "NewJeans", kind: "girl" })),
+  ...["Sung Hanbin",  "Kim Jiwoong",  "Seok Matthew",  "Kim Taerae",  "Park Gunwook"].map((name) => ({ name, group: "ZEROBASEONE", kind: "boy" })),
+  ...["G-Dragon",  "Taeyang",  "Daesung"].map((name) => ({ name, group: "BIGBANG", kind: "boy" })),
+  ...["Sowon",  "Yerin",  "Yuju"].map((name) => ({ name, group: "GFRIEND", kind: "girl" })),
+  ...["Fei",  "Jia",  "Min",  "Suzy"].map((name) => ({ name, group: "miss A", kind: "girl" })),
+  ...["Jun. K",  "Nichkhun",  "Taecyeon",  "Wooyoung",  "Junho",  "Chansung"].map((name) => ({ name, group: "2PM", kind: "boy" })),
+  ...["Solar",  "Moonbyul",  "Wheein",  "Hwasa"].map((name) => ({ name, group: "MAMAMOO", kind: "girl" })),
 ];
 // the stars (Estrela and Lenda, geral 82 or more) are a bit above the average in everything: +2 in each attribute
 function dbStarBoost(x) {
@@ -113,8 +121,9 @@ function dbStarBoost(x) {
   const s = Object.fromEntries(DB_STATS.map(([k]) => [k, Math.min(99, x.s[k] + 2)]));
   return { ...x, s, ovr: dbOvr(s) };
 }
-// an idol the editors took out of the game
+// an idol the editors switched off, or one of a group switched off
 const dbOut = (k) => !!(dbAdj && dbAdj[k] && dbAdj[k].x);
+const dbGroupOff = (g) => dbOffGroups.has(normText(g).replace(/\s+/g, " "));
 // in the game, NCT's units are one group, "NCT" (the Grupos tab keeps NCT 127, NCT DREAM and WayV): a member of two
 // units (Mark, Haechan) is one idol
 const DB_GROUP_MERGE = { "nct 127": "NCT", "nct dream": "NCT", "wayv": "NCT", "nct u": "NCT", "nct wish": "NCT" };
@@ -127,12 +136,12 @@ async function dbPool() {
   if (!dbSeedGroups) { try { const r = await fetch("/data/seed-groups.json"); dbSeedGroups = r.ok ? await r.json() : []; } catch (e) { dbSeedGroups = []; } }
   const seen = new Map();
   for (const g of [...state.groups.values(), ...dbSeedGroups]) for (const m of g.members || []) {
-    const gn = dbGameGroup(g.name), name = dbGameName(m.name, gn), k = dbAdjKey(name, gn); if (!name || seen.has(k) || dbOut(k)) continue;
+    const gn = dbGameGroup(g.name), name = dbGameName(m.name, gn), k = dbAdjKey(name, gn); if (!name || seen.has(k) || dbOut(k) || dbGroupOff(gn)) continue;
     seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(name, gn)), kind: dbGroupKind(gn) }));
   }
-  for (const e of DB_EXTRA) { const k = dbAdjKey(e.name, e.group); if (!seen.has(k) && !dbOut(k)) seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(e.name, e.group)), kind: e.kind, solo: e.solo })); }
+  for (const e of DB_EXTRA) { const k = dbAdjKey(e.name, e.group); if (!seen.has(k) && !dbOut(k) && !dbGroupOff(e.group)) seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(e.name, e.group)), kind: e.kind, solo: e.solo })); }
   // the idols the editors added by hand (Idols do Debut)
-  for (const [k, o] of Object.entries(dbAdj || {})) if (o.add && !seen.has(k)) seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(o.n, o.g)), kind: o.k || dbGroupKind(o.g) }));
+  for (const [k, o] of Object.entries(dbAdj || {})) if (o.add && !o.x && !seen.has(k) && !dbGroupOff(o.g)) seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(o.n, o.g)), kind: o.k || dbGroupKind(o.g) }));
   return [...seen.values()];
 }
 const dbOvr = (s) => Math.min(99, Math.round((s.voc + s.dan + s.rap + s.vis + s.stg) / 5 + Math.max(s.voc, s.dan, s.rap, s.vis, s.stg) / 10));

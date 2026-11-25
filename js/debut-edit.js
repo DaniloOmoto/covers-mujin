@@ -2,7 +2,7 @@
 // The editors adjust the game's idols: the five attributes and the photo. Saved on the server (/api/settings
 // { debutIdol }), so every game in every browser uses them; "Voltar ao padrão" goes back to the game's own numbers
 // and the automatic photo. Uses debut.js (dbIdol, dbAdj, dbAdjLoad, dbAdjKey, dbAdjusted, dbAv, DB_STATS, dbSeedGroups).
-const dbe = { q: "", group: "", only: false, pics: {}, busy: null, adding: false, page: 1, sel: null, pos: "", kind: "", rar: "", sort: "ovr" };
+const dbe = { q: "", group: "", only: false, pics: {}, busy: null, adding: false, page: 1, sel: null, pos: "", kind: "", rar: "", sort: "ovr", st: "" };
 const DBE_KINDS = [["", "Pelo nome do grupo"], ["girl", "Girl group"], ["boy", "Boy group"], ["coed", "Grupo misto"]];
 
 async function dbeOpen() {
@@ -28,6 +28,8 @@ const DBE_PAGE = 12;
 const DBE_POS = [["", "Todos"], ["voc", "Main Vocal"], ["dan", "Main Dancer"], ["rap", "Main Rapper"], ["vis", "Visual"], ["stg", "Palco"]];
 const DBE_KIND = [["", "Todos"], ["boy", "Boy groups"], ["girl", "Girl groups"], ["solo", "Solistas"]];
 const DBE_RAR = [["", "Todos"], ["ssr", "SSR (90+)", 90, 99], ["srp", "SR+ (82–89)", 82, 89], ["sr", "SR (74–81)", 74, 81], ["r", "R (<74)", 0, 73]];
+const DBE_ST = [["", "Todos"], ["on", "No jogo"], ["off", "Desativados"]];
+const dbeIsOff = (x) => !!(x.adj && x.adj.x) || dbGroupOff(x.base.group);
 const DBE_SORT = [["ovr", "Maior geral"], ["ovr-", "Menor geral"], ["name", "Nome"], ["group", "Grupo"]];
 const DBE_RTAG = { lenda: ["SSR", "gold"], estrela: ["SR+", "pink"], destaque: ["SR", "vio"], promessa: ["R", "cyan"] };
 // the overall the game shows for these attributes (stars, 82 or more, get +2 in everything)
@@ -47,7 +49,7 @@ const dbeKindOf = (x) => (x.base.solo ? "solo" : (x.added && x.adj.k) || dbGroup
 function dbeList(all) {
   const q = normText(dbe.q), rar = DBE_RAR.find((r) => r[0] === dbe.rar);
   const list = all.filter((x) => (!q || normText(x.base.name + " " + x.base.group).includes(q)) && (!dbe.group || x.base.group === dbe.group) && (!dbe.only || x.adj)
-    && (!dbe.pos || dbeMain(x.now.s) === dbe.pos) && (!dbe.kind || dbeKindOf(x) === dbe.kind) && (!rar || !rar[2] && rar[0] === "" || (x.shown >= rar[2] && x.shown <= rar[3])));
+    && (!dbe.st || (dbe.st === "off") === dbeIsOff(x)) && (!dbe.pos || dbeMain(x.now.s) === dbe.pos) && (!dbe.kind || dbeKindOf(x) === dbe.kind) && (!rar || !rar[2] && rar[0] === "" || (x.shown >= rar[2] && x.shown <= rar[3])));
   const by = dbe.sort || "ovr";
   return list.sort((a, b) => by === "ovr" ? b.shown - a.shown || a.base.name.localeCompare(b.base.name) : by === "ovr-" ? a.shown - b.shown || a.base.name.localeCompare(b.base.name)
     : by === "name" ? a.base.name.localeCompare(b.base.name) : a.base.group.localeCompare(b.base.group) || b.shown - a.shown);
@@ -56,7 +58,8 @@ function dbeRender() {
   const el = $("#dbe-body"); if (!el || $("#v-dbedit").hidden) return;
   const all = dbeIdols(); for (const x of all) x.shown = dbeShown(x.now.s);
   const groups = [...new Set(all.map((x) => x.base.group))].sort((a, b) => a.localeCompare(b));
-  const list = dbeList(all), ro = !state.canEdit, inGame = all.filter((x) => !(x.adj && x.adj.x));
+  const list = dbeList(all), ro = !state.canEdit, inGame = all.filter((x) => !dbeIsOff(x));
+  const offGroups = [...dbOffGroups].map((n) => (all.find((x) => normText(x.base.group).replace(/\s+/g, " ") === n) || { base: { group: n } }).base.group);
   const nAdj = all.filter((x) => x.adj).length, avg = inGame.length ? inGame.reduce((a, x) => a + x.shown, 0) / inGame.length : 0;
   const pages = Math.max(1, Math.ceil(list.length / DBE_PAGE)); dbe.page = Math.min(Math.max(1, dbe.page || 1), pages);
   const shown = list.slice((dbe.page - 1) * DBE_PAGE, dbe.page * DBE_PAGE);
@@ -69,7 +72,7 @@ function dbeRender() {
         <p>Atributos, fotos e raridade de cada idol do jogo. O que muda aqui vale para todas as partidas novas, em qualquer navegador.</p></div>
       <div class="dbx-head-a"><button class="dbx-btn" type="button" data-dbe="csv">${msym("download")} Exportar tabela (CSV)</button>${ro ? "" : `<label class="dbx-btn">${msym("upload_file")} Importar CSV<input type="file" accept=".csv,text/csv,.txt" hidden data-dbe-csv></label>`}${ro ? "" : `<button class="dbx-btn pri" type="button" data-dbe="adding">${msym(dbe.adding ? "close" : "person_add")} ${dbe.adding ? "Fechar" : "Adicionar idol"}</button>`}</div></header>
     ${ro ? `<p class="dbx-lock">${msym("lock")} Entre para editar (botão “Entrar para editar”) para salvar mudanças.</p>` : ""}
-    <div class="dbx-kpis">${kpi("badge", "pink", inGame.length, "Idols no jogo")}${kpi("groups", "vio", new Set(inGame.map((x) => x.base.group)).size, "Grupos representados")}${kpi("monitoring", "cyan", fmtN(avg, 1), "Média geral (no jogo)")}${kpi("tune", "gold", nAdj, "Ajustados, adicionados ou excluídos")}</div>
+    <div class="dbx-kpis">${kpi("badge", "pink", inGame.length, "Idols no jogo")}${kpi("groups", "vio", new Set(inGame.map((x) => x.base.group)).size, "Grupos representados")}${kpi("monitoring", "cyan", fmtN(avg, 1), "Média geral (no jogo)")}${kpi("tune", "gold", nAdj, "Ajustados, adicionados ou desativados")}</div>
     ${dbe.imp && !ro ? dbeImpHtml() : ""}
     ${dbe.adding && !ro ? `<section class="dbx-panel">${dbeNewHtml(groups)}</section>` : ""}
     <section class="dbx-panel dbx-filters">
@@ -78,7 +81,9 @@ function dbeRender() {
         <label class="dbx-sort">${msym("sort")}<select id="dbe-sort" aria-label="Ordenar">${DBE_SORT.map(([v, l]) => `<option value="${v}"${(dbe.sort || "ovr") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label></div>
       <div class="dbx-frow"><span class="dbx-flab">Posição:</span>${chips("pos", DBE_POS, dbe.pos)}</div>
       <div class="dbx-frow dbx-frow2"><div><span class="dbx-flab">Gênero:</span>${chips("kind", DBE_KIND, dbe.kind)}</div><div><span class="dbx-flab">Raridade:</span>${chips("rar", DBE_RAR, dbe.rar)}</div>
-        <label class="dbx-only"><input type="checkbox" id="dbe-only"${dbe.only ? " checked" : ""}> Só ajustados (${nAdj})</label></div></section>
+        <label class="dbx-only"><input type="checkbox" id="dbe-only"${dbe.only ? " checked" : ""}> Só ajustados (${nAdj})</label></div>
+      <div class="dbx-frow"><span class="dbx-flab">Situação:</span>${chips("st", DBE_ST, dbe.st)}${dbe.group && !ro ? `<button class="dbx-btn sm${dbGroupOff(dbe.group) ? " pri" : ""}" type="button" data-dbe="goff" data-g="${esc(dbe.group)}" data-v="${dbGroupOff(dbe.group) ? "" : "1"}">${msym(dbGroupOff(dbe.group) ? "toggle_on" : "toggle_off")} ${dbGroupOff(dbe.group) ? `Ativar o grupo ${esc(dbe.group)}` : `Desativar o grupo ${esc(dbe.group)} inteiro`}</button>` : ""}</div>
+      ${offGroups.length ? `<div class="dbx-frow dbx-offg"><span class="dbx-flab">Grupos desativados:</span>${offGroups.map((g) => `<span class="dbx-offchip">${esc(g)}${ro ? "" : `<button type="button" data-dbe="goff" data-g="${esc(g)}" data-v="" title="Ativar ${esc(g)} no jogo" aria-label="Ativar ${esc(g)} no jogo">${msym("toggle_on")}</button>`}</span>`).join("")}</div>` : ""}</section>
     <div class="dbx-main"><div class="dbx-col">
       <div class="dbx-grid">${shown.map((x) => dbeCard(x)).join("") || `<div class="dbx-empty">${msym("search_off")}<h3>Nenhum idol encontrado</h3><p>Mude a busca ou os filtros.</p></div>`}</div>
       <nav class="dbx-pager" aria-label="Páginas"><span>Exibindo <b>${shown.length}</b> de <b>${list.length}</b> idols${list.length !== all.length ? ` (${all.length} no total)` : ""}</span>
@@ -90,9 +95,9 @@ const dbePageNums = (p, n) => { if (n <= 7) return Array.from({ length: n }, (_,
 const dbePhoto = (n) => (n.photo ? `<img src="${esc(n.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="dbx-ph-av">${dbAv(n, true)}</span>`);
 // one idol's card: photo, rarity, overall, the five attributes as bars and the strong point
 function dbeCard(x) {
-  const n = x.now, tr = dbTier(x.shown), rt = DBE_RTAG[tr[0]], main = dbeMain(n.s), out = !!(x.adj && x.adj.x);
+  const n = x.now, tr = dbTier(x.shown), rt = DBE_RTAG[tr[0]], main = dbeMain(n.s), out = dbeIsOff(x), gOff = dbGroupOff(x.base.group);
   return `<button type="button" class="dbx-card r-${rt[1]}${x.key === dbe.sel ? " on" : ""}${out ? " out" : ""}" data-dbe="sel" data-key="${esc(x.key)}" aria-pressed="${x.key === dbe.sel}">
-    <span class="dbx-ph">${dbePhoto(n)}<span class="dbx-rar ${rt[1]}">${rt[0]}</span>${out ? `<span class="dbx-flag out">Excluído</span>` : x.added ? `<span class="dbx-flag">Adicionado</span>` : x.adj ? `<span class="dbx-flag">Ajustado</span>` : ""}
+    <span class="dbx-ph">${dbePhoto(n)}<span class="dbx-rar ${rt[1]}">${rt[0]}</span>${gOff ? `<span class="dbx-flag out">Grupo desativado</span>` : out ? `<span class="dbx-flag out">Desativado</span>` : x.added ? `<span class="dbx-flag">Adicionado</span>` : x.adj ? `<span class="dbx-flag">Ajustado</span>` : ""}
       <span class="dbx-ph-t"><b>${esc(n.name)}</b><small>${esc(n.group)} · ${esc(tr[1])}</small></span><span class="dbx-ovr">${x.shown}</span></span>
     <span class="dbx-bars">${DB_STATS.map(([k]) => `<span class="dbx-bar${k === main ? " top" : ""}"><em>${DBN_SHORT[k]}</em><i><u style="width:${n.s[k]}%"></u></i><b>${n.s[k]}</b></span>`).join("")}</span>
     <span class="dbx-foot">Ponto forte: <b>${esc(dbName(DB_STATS, main))} ${n.s[main]}</b></span></button>`;
@@ -100,11 +105,11 @@ function dbeCard(x) {
 const DBN_SHORT = { voc: "VOC", dan: "DAN", rap: "RAP", vis: "VIS", stg: "PAL" };
 // the selected idol's sheet: big photo, overall, radar, and (editors) the form
 function dbeSheet(x, ro) {
-  const n = x.now, pics = dbe.pics[x.key], dis = ro ? " disabled" : "", out = !!(x.adj && x.adj.x), tr = dbTier(x.shown), rt = DBE_RTAG[tr[0]];
+  const n = x.now, pics = dbe.pics[x.key], dis = ro ? " disabled" : "", out = !!(x.adj && x.adj.x), gOff = dbGroupOff(x.base.group), tr = dbTier(x.shown), rt = DBE_RTAG[tr[0]];
   const total = DB_STATS.reduce((a, [k]) => a + n.s[k], 0), main = dbeMain(n.s);
   return `<form class="dbx-panel dbx-sheet${out ? " is-out" : ""}" data-dbe-form="${esc(x.key)}">
     <div class="dbx-sh-h"><h2>${msym("badge")} Ficha técnica</h2><span class="dbx-rar ${rt[1]}">${rt[0]}</span></div>
-    <div class="dbx-sh-id"><span class="dbx-sh-ph">${dbePhoto(n)}</span><div><h3>${esc(n.name)} <small>${esc(n.group)}</small></h3><p>${esc(tr[1])} · ${esc(dbName(DB_STATS, main))}${out ? ` · <span class="dbe-tag out">excluído do jogo</span>` : x.added ? ` · <span class="dbe-tag">adicionado</span>` : x.adj ? ` · <span class="dbe-tag">ajustado</span>` : ""}</p>
+    <div class="dbx-sh-id"><span class="dbx-sh-ph">${dbePhoto(n)}</span><div><h3>${esc(n.name)} <small>${esc(n.group)}</small></h3><p>${esc(tr[1])} · ${esc(dbName(DB_STATS, main))}${gOff ? ` · <span class="dbe-tag out">grupo desativado</span>` : ""}${out ? ` · <span class="dbe-tag out">desativado no jogo</span>` : x.added ? ` · <span class="dbe-tag">adicionado</span>` : x.adj ? ` · <span class="dbe-tag">ajustado</span>` : ""}</p>
       <div class="dbx-sh-ovr"><b data-dbe-shown>${x.shown}</b><span>Geral<br>no jogo</span></div></div></div>
     <div class="dbx-sh-radar"><div class="dbx-sh-rt"><span>Equilíbrio de atributos</span><span>Total: <b data-dbe-total>${total}</b> pts</span></div><div data-dbe-radar>${dbRadar(n.s, 220, "Atributos de " + n.name)}</div></div>
     <div class="dbx-ovrbox"><label for="dbe-ovr-${esc(x.key)}">${msym("tune")} Geral no jogo</label><div class="dbx-ovrrow"><input type="range" id="dbe-ovr-${esc(x.key)}" min="40" max="99" step="1" value="${x.shown}" data-dbe-ovr${dis}><input type="number" min="40" max="99" step="1" value="${x.shown}" data-dbe-ovrn aria-label="Geral no jogo"${dis}></div>
@@ -115,8 +120,8 @@ function dbeSheet(x, ro) {
     ${pics ? `<div class="dbe-pics">${pics.length ? pics.map((o) => `<button type="button" class="pick-opt${o.wiki ? " wiki" : ""}" data-dbe="usepic" data-url="${esc(o.url)}" title="${esc(o.label || "")}"><img src="${esc(o.url)}" alt="" loading="lazy">${o.wiki ? `<i>W</i>` : ""}</button>`).join("") : `<span class="hint">Nenhuma foto encontrada. Cole o endereço de uma imagem acima.</span>`}</div>` : ""}
     <div class="dbx-sh-a">${ro ? "" : `<button class="dbx-btn pri" type="submit"${dbe.busy === x.key ? " disabled" : ""}>${msym("save")} Salvar</button>`}
       <button class="dbx-btn" type="button" data-dbe="pics"${dis}>${msym("image_search")} ${pics === null ? "Buscando…" : "Buscar fotos"}</button>
-      ${ro ? "" : out ? `<button class="dbx-btn" type="button" data-dbe="reset">${msym("undo")} Voltar ao jogo</button>`
-        : `${x.adj && !x.added ? `<button class="dbx-btn" type="button" data-dbe="reset">${msym("restart_alt")} Voltar ao padrão</button>` : ""}<button class="dbx-btn danger" type="button" data-dbe="${x.added ? "reset" : "out"}">${msym("block")} ${dbe.delArm === x.key ? "Excluir mesmo?" : "Excluir do jogo"}</button>`}</div>
+      ${ro ? "" : `${x.adj && !x.added && (x.adj.s || x.adj.p) ? `<button class="dbx-btn" type="button" data-dbe="reset">${msym("restart_alt")} Voltar ao padrão</button>` : ""}${out ? `<button class="dbx-btn pri" type="button" data-dbe="on">${msym("toggle_on")} Ativar no jogo</button>` : `<button class="dbx-btn" type="button" data-dbe="out" title="Sai das próximas partidas, mas continua na lista com os números e a foto">${msym("toggle_off")} Desativar no jogo</button>`}${x.added ? `<button class="dbx-btn danger" type="button" data-dbe="reset">${msym("delete")} ${dbe.delArm === x.key ? "Apagar mesmo?" : "Apagar idol"}</button>` : ""}`}</div>
+    ${ro ? "" : `<div class="dbx-grp">${msym("groups")}<span>Grupo <b>${esc(x.base.group)}</b>: ${gOff ? "desativado no jogo" : "ativo no jogo"}</span><button class="dbx-btn sm${gOff ? " pri" : ""}" type="button" data-dbe="goff" data-g="${esc(x.base.group)}" data-v="${gOff ? "" : "1"}">${gOff ? "Ativar grupo" : "Desativar grupo inteiro"}</button></div>`}
   </form>`;
 }
 // the sheet follows what is typed: the overall, the total and the radar
@@ -196,11 +201,11 @@ async function dbeUpload(input) {
   if (url) { g.p.value = url; toast(key ? "Foto enviada. Clique em Salvar para usar." : "Foto enviada. Clique em Adicionar ao jogo."); }
 }
 document.addEventListener("change", (ev) => { if (ev.target.matches && ev.target.matches("[data-dbe-up]")) dbeUpload(ev.target); });
-async function dbeSave(key, change, label) {
+async function dbeSave(key, change, label, msg) {
   dbe.busy = key; dbeRender();
   try {
     const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ debutIdol: { key, label, ...change } }) });
-    dbAdj = j.debutIdols || {}; toast(change.x ? "Idol excluído do jogo. Ele não entra nas próximas partidas." : change.reset ? (change.del ? "Idol excluído do jogo." : "Idol voltou ao padrão do jogo.") : change.isNew ? "Idol adicionado ao jogo." : "Idol salvo. Vale para as próximas partidas.");
+    dbAdj = j.debutIdols || {}; toast(msg ? msg : change.x ? "Idol desativado." : change.reset ? (change.del ? "Idol excluído do jogo." : "Idol voltou ao padrão do jogo.") : change.isNew ? "Idol adicionado ao jogo." : "Idol salvo. Vale para as próximas partidas.");
     if (change.isNew) dbe.adding = false;
   } catch (e) { toast(errMsg(e)); }
   dbe.busy = null; dbeRender();
@@ -250,10 +255,17 @@ document.addEventListener("click", async (ev) => {
     if (x && x.added && dbe.delArm !== key) { dbe.delArm = key; dbeRender(); return; }
     dbe.delArm = null; dbeSave(key, { reset: true, del: !!(x && x.added) }, x ? `${x.base.name} (${x.base.group})` : key);
   }
-  else if (act === "out") { // a game idol out of the game: kept as a mark, so "Voltar ao jogo" brings it back
+  else if (act === "out" || act === "on") { // switched off (or back on): it keeps its numbers and photo, and stays in the list
     const x = dbeIdols().find((i) => i.key === key); if (!x) return;
-    if (dbe.delArm !== key) { dbe.delArm = key; dbeRender(); return; }
-    dbe.delArm = null; dbeSave(key, { x: true, ...(x.adj && x.adj.s ? { s: x.adj.s } : {}), ...(x.adj && x.adj.p ? { p: x.adj.p } : {}) }, `${x.base.name} (${x.base.group})`);
+    const o = { ...(x.adj || {}) }; delete o.x; dbe.delArm = null;
+    if (act === "out") return dbeSave(key, { ...o, x: true }, `${x.base.name} (${x.base.group})`, "Idol desativado: fica fora das próximas partidas, mas continua na lista.");
+    dbeSave(key, Object.keys(o).length ? o : { reset: true }, `${x.base.name} (${x.base.group})`, "Idol ativado: volta às próximas partidas.");
+  }
+  else if (act === "goff") { // a whole group off (or back on)
+    const g = b.dataset.g, off = b.dataset.v === "1"; b.disabled = true;
+    try { const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ debutGroupOff: { group: g, off } }) }); dbOffGroups = new Set(j.debutOff || []); toast(off ? `${g} desativado: o grupo inteiro fica fora das próximas partidas.` : `${g} ativado: volta às próximas partidas.`); }
+    catch (e) { toast(errMsg(e)); }
+    dbeRender();
   }
   else if (act === "usepic") { f.p.value = b.dataset.url; for (const o of f.querySelectorAll(".pick-opt")) o.classList.toggle("on", o === b); }
   else if (act === "pics") {
@@ -297,7 +309,7 @@ function dbeCsv() {
   const rows = [["Idol", "Grupo", ...DB_STATS.map(([, l]) => l), "Geral no jogo", "Raridade", "Situação"]];
   for (const x of all.sort((a, b) => a.base.group.localeCompare(b.base.group) || a.base.name.localeCompare(b.base.name))) {
     const sh = dbeShown(x.now.s), rt = DBE_RTAG[dbTier(sh)[0]][0];
-    rows.push([x.now.name, x.now.group, ...DB_STATS.map(([k]) => x.now.s[k]), sh, rt, x.adj && x.adj.x ? "excluído" : x.added ? "adicionado" : x.adj ? "ajustado" : ""]);
+    rows.push([x.now.name, x.now.group, ...DB_STATS.map(([k]) => x.now.s[k]), sh, rt, dbGroupOff(x.base.group) ? "grupo desativado" : x.adj && x.adj.x ? "desativado" : x.added ? "adicionado" : x.adj ? "ajustado" : ""]);
   }
   const blob = new Blob(["\ufeff" + rows.map((r) => r.map(q).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
   downloadBlob(blob, "idols-idol-draft.csv"); toast("Tabela exportada.");

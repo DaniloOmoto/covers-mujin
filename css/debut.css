@@ -2299,3 +2299,13 @@
 #v-dbedit .dbx-imp-l em { font-style: normal; font-weight: 700; color: var(--c-ter); }
 #v-dbedit .dbx-imp-l i { margin-left: auto; font-style: normal; font-weight: 700; color: var(--c-pri); }
 #v-dbedit .dbx-imp summary { cursor: pointer; font-size: 13px; color: var(--c-on-var); }
+
+/* switched off: groups and idols */
+#v-dbedit .dbx-btn.sm { padding: 6px 10px; font-size: 12.5px; }
+#v-dbedit .dbx-offg { gap: 6px; }
+#v-dbedit .dbx-offchip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: rgba(244, 63, 94, .12); border: 1px solid rgba(244, 63, 94, .35); color: var(--c-on); font-size: 12.5px; font-weight: 600; }
+#v-dbedit .dbx-offchip button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--c-green); cursor: pointer; }
+#v-dbedit .dbx-offchip button:hover { background: var(--c-high); }
+#v-dbedit .dbx-grp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: var(--c-cont); font-size: 13px; color: var(--c-on-var); }
+#v-dbedit .dbx-grp > span:not(.msym) { flex: 1; min-width: 0; }
+#v-dbedit .dbx-grp b { color: var(--c-on); }
