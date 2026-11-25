@@ -10,6 +10,8 @@
 //                    posters for the Agenda's "Reacts do Incentive": AniList (anime), TVmaze (K-dramas and series),
 //                    iTunes (movies, AniList for anime movies) and Steam (games), with English Wikipedia's
 //                    cover art as the last try for movies and games (found through Wikidata for Portuguese titles)
+// GET  /api/artwork?img=https://site/foto.jpg              -> the image itself, served from this site, so the share
+//                    images (html2canvas) can draw photos from sites that don't allow it from the browser
 // POST /api/artwork  body { items: [{ type, name, artist }] }   (up to 100, no password)
 //                    -> { results: [{ url, preview } | null] }  only what is already saved; null = ask with GET
 import { redis, send, checkAuth, readBody, normText } from "./_lib.js";
@@ -346,6 +348,32 @@ async function bulk(db, items) {
   });
 }
 
+// ---------- the image proxy: only http(s) images from public hosts, at most 4 MB; an honest user agent and this site
+// as the referer, so a site that refuses other sites' pages refuses this too
+const IMG_MAX = 4 * 1024 * 1024;
+export function imgProxyOk(u) {
+  let x; try { x = new URL(String(u || "")); } catch (e) { return false; }
+  if (!/^https?:$/.test(x.protocol) || x.username || x.password || (x.port && !["80", "443"].includes(x.port))) return false;
+  const h = x.hostname.toLowerCase();
+  if (!h.includes(".") || h === "localhost" || /\.(local|internal|localhost|lan|home|corp)$/.test(h)) return false;
+  if (/^[\d.]+$/.test(h) || h.includes(":") || h.startsWith("[")) return false; // IP addresses (v4 and v6)
+  return String(u).length <= 2000;
+}
+export async function proxyImage(u, fetchFn = fetch, referer = "") {
+  if (!imgProxyOk(u)) return { status: 400 };
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetchFn(u, { redirect: "follow", signal: ctl.signal, headers: { "User-Agent": "CentralDoTohr-ImagePreview/1.0", Accept: "image/*", ...(referer ? { Referer: referer } : {}) } });
+    if (!r.ok) return { status: 502 };
+    if (r.url && r.url !== u && !imgProxyOk(r.url)) return { status: 400 };
+    const type = String(r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (!/^image\/(png|jpe?g|gif|webp|avif|svg\+xml)$/.test(type)) return { status: 415 };
+    if (Number(r.headers.get("content-length") || 0) > IMG_MAX) return { status: 413 };
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (buf.length > IMG_MAX) return { status: 413 };
+    return { status: 200, type, buf };
+  } catch (e) { return { status: 504 }; } finally { clearTimeout(timer); }
+}
 export default async function handler(req, res) {
   const db = redis();
   try {
@@ -361,6 +389,14 @@ export default async function handler(req, res) {
     }
     if (req.method !== "GET") return send(res, 405, { error: "Método não permitido." });
     const q = req.query || Object.fromEntries(new URL(req.url, "http://x").searchParams);
+    if (q.img) {
+      const host = req.headers && (req.headers["x-forwarded-host"] || req.headers.host);
+      const r = await proxyImage(String(q.img), fetch, host ? `https://${host}/` : "");
+      if (r.status !== 200) { res.statusCode = r.status; res.setHeader("Cache-Control", "public, max-age=300"); return res.end(); }
+      res.statusCode = 200; res.setHeader("Content-Type", r.type === "image/svg+xml" ? "image/svg+xml" : r.type); res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=604800");
+      res.setHeader("X-Content-Type-Options", "nosniff"); res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+      return res.end(r.buf);
+    }
     if (q.tracks) {
       const artist = String(q.artist || "").trim().slice(0, 120), term = String(q.q || "").trim().slice(0, 120);
       if (!artist || term.length < 2) return send(res, 400, { error: "Informe o artista e pelo menos 2 letras do título." });
