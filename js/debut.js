@@ -1441,7 +1441,7 @@ function dbShowHtml(R, counting, spin) {
         <div class="st-stats3">
           <div class="panel st-stat pri"><span class="st-stat-ic">${msym("play_circle")}</span><div><small>Streams globais 24h</small><b id="st-streams">0</b><em class="ter">${msym("trending_up")} <span id="st-srate">+0/seg</span></em></div></div>
           <div class="panel st-stat ter"><span class="st-stat-ic">${msym("album")}</span><div><small>Vendas Hanteo 1ª semana</small><b id="st-sales">0</b><em class="ter">${msym("verified")} <span id="st-cert">Contando…</span></em></div></div>
-          <div class="panel st-stat sec" id="st-race-me"><span class="st-stat-ic">${msym("military_tech")}</span><div><small>Music show trophies</small><div class="st-mschips" id="st-mschips"></div><em id="st-wnote">Corrida de troféus da sala</em></div></div>
+          <div class="panel st-stat sec" id="st-race-me"><span class="st-stat-ic">${msym("military_tech")}</span><div><small>Music show trophies</small><b id="st-wtot">0</b><em class="sec" id="st-wnote">Corrida de troféus da sala</em><div class="st-mschips" id="st-mschips"></div></div></div>
         </div>
       </div>
       <div class="st-col">
@@ -1624,8 +1624,9 @@ function dbLivePaint(L, t, done, vt) {
   const sales = Math.round((row.sales || 0) * frac);
   if ($id("st-sales")) $id("st-sales").textContent = sales.toLocaleString("pt-BR");
   if ($id("st-cert")) $id("st-cert").textContent = sales >= 1e6 ? "Million seller" : sales >= 250000 ? "Certificação platina" : sales >= 100000 ? "Certificação ouro" : sales >= 30000 ? "Certificação prata" : "Contando as vendas…";
-  if ($id("st-mschips")) { const per = [0, 0, 0, 0]; for (let k = 0; k < W[mi]; k++) per[(dbHash(row.song || "") + k) % 4]++; $id("st-mschips").innerHTML = per.some(Boolean) ? DB_MSHOWS.map((n, k) => (per[k] ? `<span>${esc(n)} <b>#1${per[k] > 1 ? ` ×${per[k]}` : ""}</b></span>` : "")).join("") : `<span class="off">Nenhuma vitória ainda</span>`; }
-  if ($id("st-wnote")) $id("st-wnote").textContent = `${plural(W[mi], "vitória", "vitórias")} · #${myRank} na corrida de troféus da sala`;
+  if ($id("st-mschips")) { const per = [0, 0, 0, 0]; for (let k = 0; k < W[mi]; k++) per[(dbHash(row.song || "") + k) % 4]++; const h = DB_MSHOWS.map((n, k) => `<span class="${per[k] ? "" : "off"}"><i>${esc(n)}</i><strong>${per[k] ? `🏆 ${per[k]}` : "—"}</strong></span>`).join(""); if ($id("st-mschips").innerHTML !== h) $id("st-mschips").innerHTML = h; }
+  if ($id("st-wtot")) $id("st-wtot").textContent = String(W[mi]);
+  if ($id("st-wnote")) $id("st-wnote").textContent = `${W[mi] === 1 ? "vitória" : "vitórias"} · #${myRank} na corrida da sala`;
   if (W[mi] > prevW && !done) { const box = $id("st-race-me"); if (box) { const f = document.createElement("span"); f.className = "db-wfly"; f.textContent = "🏆"; box.appendChild(f); setTimeout(() => f.remove(), 1500); } }
   if ($id("st-mps")) $id("st-mps").textContent = `${(L.listen / 900).toFixed(0)} msgs/s`;
   if ($id("st-chat")) $id("st-chat").innerHTML = L.chat.map((c, k) => `<li class="${k === 0 && !done ? "new" : ""}"><div><b class="${c.c}">${c.u}</b><em>${k ? k + "s" : "agora"}</em></div><p>${esc(c.m)}</p></li>`).join("") || `<li><p>A sala está esperando o chart abrir…</p></li>`;

@@ -2535,3 +2535,10 @@
 #v-debut .st-evban em { font-size: 11px; }
 @keyframes st-evslide { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (max-width: 640px) { #v-debut .st-evban { right: 8px; bottom: 30px; max-width: 78%; padding: 6px 10px; } }
+
+/* music show trophies: the total like the other numbers, then the four shows in a small 2×2 grid */
+#v-debut .st-mschips { display: grid; grid-template-columns: 1fr; gap: 3px; margin: 8px 0 0; }
+#v-debut .st-mschips span { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 8px; border-radius: 6px; background: var(--c-high); min-width: 0; }
+#v-debut .st-mschips span i { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--c-on-var); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#v-debut .st-mschips span strong { flex: none; font-size: 12px; font-weight: 800; color: var(--c-pri); }
+#v-debut .st-mschips span.off strong { color: var(--c-outline); font-weight: 600; }
