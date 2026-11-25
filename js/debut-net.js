@@ -26,7 +26,7 @@ function dbnPid() {
 }
 const dbnCode = () => Array.from({ length: 5 }, () => DBN_ABC[Math.floor(Math.random() * DBN_ABC.length)]).join("");
 const dbnSaved = () => { try { return JSON.parse(dbnGet(DBN_ROOM) || "null"); } catch (e) { return null; } };
-function dbnRemember() { if (!dbNet.on) return; dbnSet(DBN_ROOM, JSON.stringify({ room: dbNet.room, host: dbNet.host, name: dbn.name, lobby: dbNet.host ? dbn.lobby : null })); }
+function dbnRemember() { if (!dbNet.on) return; dbnSet(DBN_ROOM, JSON.stringify({ room: dbNet.room, host: dbNet.host, name: dbn.name, pd: dbn.pd, lobby: dbNet.host ? dbn.lobby : null })); }
 const dbnLink = () => location.origin + "/#debut/" + dbNet.room;
 
 // ---------- transports
@@ -134,7 +134,7 @@ async function dbnOnMsg(name, d, from) {
   if (name === "lobby" && d.lobby) {
     if (dbn.lobby && dbn.lobby.host !== d.lobby.host && from !== d.lobby.host) return;
     dbn.lobby = d.lobby; dbn.err = "";
-    if (!d.lobby.players.some((p) => p.pid === dbNet.pid) && !d.lobby.started) dbnSend("hello", { name: dbn.name }); // the host doesn't know me yet
+    if (!d.lobby.players.some((p) => p.pid === dbNet.pid) && !d.lobby.started) dbnSend("hello", { name: dbn.name, pd: dbn.pd }); // the host doesn't know me yet
     dbnRemember(); dbRender(); return;
   }
   if (name === "deny") { dbn.err = d.why === "started" ? "Essa partida já começou sem você." : d.why === "full" ? `A sala está cheia (${DBN_MAX} jogadores).` : "Não foi possível entrar na sala."; dbnStop(true); dbRender(); return; }
@@ -164,7 +164,7 @@ async function dbnOnMsg(name, d, from) {
 // host: someone arrives (or comes back)
 function dbnHello(pid, d) {
   const L = dbn.lobby; if (!L) return;
-  const name = String(d.name || "").trim().slice(0, 24) || "Grupo";
+  const name = String(d.name || "").trim().slice(0, 24) || "Grupo", pd = String(d.pd || "").trim().slice(0, 28);
   if (L.started) {
     if (DB && DB.teams.some((t) => t.pid === pid)) { dbnLobby(); dbNetPush(); } else dbnSend("deny", { to: pid, why: "started" });
     return;
@@ -172,7 +172,7 @@ function dbnHello(pid, d) {
   if (!L.players.some((p) => p.pid === pid)) {
     if (L.players.length >= DBN_MAX) return dbnSend("deny", { to: pid, why: "full" });
     let nm = name, k = 2; while (L.players.some((p) => normText(p.name) === normText(nm))) nm = name.slice(0, 21) + " " + k++;
-    L.players.push({ pid, name: nm, at: Date.now() });
+    L.players.push({ pid, name: nm, pd, at: Date.now() });
   }
   dbnLobby(); dbRender();
 }
@@ -193,9 +193,9 @@ function dbnConn(state, why) {
 }
 
 // ---------- entering and leaving
-async function dbnConnect(room, host, name) {
+async function dbnConnect(room, host, name, pd) {
   dbnStop(true);
-  dbNet = { on: true, host, pid: dbnPid(), room, skew: 0 }; dbn.name = name; dbn.err = ""; dbn.applied = 0; dbn.parts = {}; dbn.conn = "connecting";
+  dbNet = { on: true, host, pid: dbnPid(), room, skew: 0 }; dbn.name = name; dbn.pd = pd || ""; dbn.err = ""; dbn.applied = 0; dbn.parts = {}; dbn.conn = "connecting";
   dbn.seq = Date.now() * 100; // keeps growing even when the host reloads the page, so the players take the new messages
   dbRender();
   try {
@@ -208,23 +208,23 @@ async function dbnConnect(room, host, name) {
   dbnRemember();
   return true;
 }
-async function dbnCreate(name) {
-  const ok = await dbnConnect(dbnCode(), true, name); if (!ok) return;
+async function dbnCreate(name, pd) {
+  const ok = await dbnConnect(dbnCode(), true, name, pd); if (!ok) return;
   DB = null;
-  dbn.lobby = { host: dbNet.pid, started: false, players: [{ pid: dbNet.pid, name }],
+  dbn.lobby = { host: dbNet.pid, started: false, players: [{ pid: dbNet.pid, name, pd: pd || "" }],
     setup: { kind: "mixed", size: 5, rivals: 2, extra: 3, coins: 100, hide: false, years: 15, turn: 60 } };
   dbnLobby(); dbRender();
 }
-async function dbnJoin(code, name) {
+async function dbnJoin(code, name, pd) {
   dbn.lobby = null; DB = null;
-  const ok = await dbnConnect(code, false, name); if (!ok) return;
-  dbnSend("hello", { name }); dbRender();
+  const ok = await dbnConnect(code, false, name, pd); if (!ok) return;
+  dbnSend("hello", { name, pd: dbn.pd }); dbRender();
   // say hello again until the host answers (it may have missed the first one); after 30 s, say what may be wrong
   clearInterval(dbn.helloT); const t0 = Date.now();
   dbn.helloT = setInterval(() => {
     if (!dbNet.on || dbNet.host || dbn.lobby || DB) return clearInterval(dbn.helloT);
-    if (Date.now() - t0 > 30000) { clearInterval(dbn.helloT); dbn.err = `Ninguém respondeu na sala ${dbNet.room}. Confira o código e se quem criou a sala está com a página do Debut aberta.`; dbRender(); return; }
-    dbnSend("hello", { name });
+    if (Date.now() - t0 > 30000) { clearInterval(dbn.helloT); dbn.err = `Ninguém respondeu na sala ${dbNet.room}. Confira o código e se quem criou a sala está com a página do Idol Draft aberta.`; dbRender(); return; }
+    dbnSend("hello", { name, pd: dbn.pd });
   }, 3000);
 }
 function dbnStop(keepErr) {
@@ -252,13 +252,13 @@ function dbNetBoot() {
   if (!saved || !saved.room) return false;
   if (saved.host) {
     let g = null; try { g = JSON.parse(localStorage.getItem(DB_SAVE_NET) || "null"); } catch (e) {}
-    dbnConnect(saved.room, true, saved.name).then((ok) => {
+    dbnConnect(saved.room, true, saved.name, saved.pd).then((ok) => {
       if (!ok) return;
-      dbn.lobby = saved.lobby || { host: dbNet.pid, started: !!g, players: [{ pid: dbNet.pid, name: saved.name }], setup: {} };
+      dbn.lobby = saved.lobby || { host: dbNet.pid, started: !!g, players: [{ pid: dbNet.pid, name: saved.name, pd: saved.pd || "" }], setup: {} };
       DB = g && g.phase ? g : null;
       dbnLobby(); if (DB) { dbChanged(); dbResume(); } else dbRender();
     });
-  } else dbnJoin(saved.room, saved.name);
+  } else dbnJoin(saved.room, saved.name, saved.pd);
   return true;
 }
 
@@ -270,11 +270,13 @@ function dbNetSetupHtml() {
       ${dbn.err ? `<p class="db-wait">⚠️ ${esc(dbn.err)}</p>` : ""}
       <div class="st-net2">
         <form class="st-netbox" data-dbn-create><div class="st-netbox-t pri">${msym("add_circle")} Criar sala</div>
+<label class="st-fld"><span>Seu nome (produtor)</span><input type="text" name="pd" maxlength="28" required placeholder="Ex.: PD Tohr" value="${esc((saved && saved.pd) || "")}"></label>
           <label class="st-fld"><span>Nome do grupo</span><input type="text" name="name" maxlength="24" required placeholder="Ex.: LUNAVERSE" value="${esc((saved && saved.name) || "")}"></label>
           <p class="st-netbox-n">As regras (integrantes, bots, idols extras, moedas, duração) são escolhidas na sala, antes de começar.</p>
           <button class="st-go sm" type="submit">${msym("cell_tower")} Criar sala &amp; gerar código</button></form>
         <form class="st-netbox" data-dbn-join><div class="st-netbox-t sec">${msym("login")} Entrar na sala</div>
           <label class="st-fld"><span>Código de acesso</span><input class="st-code" type="text" name="code" maxlength="5" required placeholder="EX.: K7M2Q" value="${esc(dbn.joinCode)}" autocapitalize="characters"></label>
+<label class="st-fld"><span>Seu nome (produtor)</span><input type="text" name="pd" maxlength="28" required placeholder="Ex.: PD Luna" value="${esc((saved && saved.pd) || "")}"></label>
           <label class="st-fld"><span>Nome do seu grupo</span><input type="text" name="name" maxlength="24" required placeholder="Ex.: STARRY9" value="${esc((saved && saved.name) || "")}"></label>
           <button class="st-go sm ghost" type="submit">${msym("arrow_forward")} Entrar no lobby</button></form>
       </div>
@@ -304,7 +306,7 @@ function dbNetHtml() {
       ${dbn.err ? `<p class="db-wait">⚠️ ${esc(dbn.err)}</p>` : ""}</section>
     <div class="dbn-grid">
       <section class="panel"><div class="panel-head"><h2>Jogadores</h2><span class="pill">${n} de ${DBN_MAX}</span></div>
-        <ul class="dbn-players">${L.players.map((p) => `<li><span class="dbn-dot${dbn.here.has(p.pid) ? " on" : ""}" title="${dbn.here.has(p.pid) ? "conectado" : "desconectado"}"></span><b>${esc(p.name)}</b>${p.pid === L.host ? ` <small>👑 anfitrião</small>` : ""}${p.pid === dbNet.pid ? ` <small>você</small>` : ""}<span class="dbn-st${p.pid === L.host || p.ready ? " ok" : ""}">${p.pid === L.host ? "cria a sala" : p.ready ? "✓ pronto" : "⏳ não está pronto"}</span></li>`).join("")}</ul>
+        <ul class="dbn-players">${L.players.map((p) => `<li><span class="dbn-dot${dbn.here.has(p.pid) ? " on" : ""}" title="${dbn.here.has(p.pid) ? "conectado" : "desconectado"}"></span><b>${esc(p.name)}</b>${p.pd ? ` <small class="dbn-pd">${esc(p.pd)}</small>` : ""}${p.pid === L.host ? ` <small>👑 anfitrião</small>` : ""}${p.pid === dbNet.pid ? ` <small>você</small>` : ""}<span class="dbn-st${p.pid === L.host || p.ready ? " ok" : ""}">${p.pid === L.host ? "cria a sala" : p.ready ? "✓ pronto" : "⏳ não está pronto"}</span></li>`).join("")}</ul>
         <p class="hint">${S.rivals ? `Mais ${plural(Number(S.rivals), "grupo de bots", "grupos de bots")} na geração.` : "Sem bots: só os jogadores."} ${typeof dbLotCalc === "function" ? dbLotCalc(n + Number(S.rivals || 0), Number(S.size) || 5, Number(S.extra) || 3) + "." : ""}</p></section>
       <section class="panel"><div class="panel-head"><h2>Regras</h2></div>
         <div class="db-row dbn-rules">${DBN_RULES.map(([k, l, opts]) => host
@@ -352,10 +354,10 @@ document.addEventListener("submit", (ev) => {
   const c = ev.target.closest && ev.target.closest("[data-dbn-create]"), j = ev.target.closest && ev.target.closest("[data-dbn-join]");
   if (!c && !j) return;
   ev.preventDefault();
-  if (c) return dbnCreate(c.name.value.trim().slice(0, 24) || "Meu grupo");
+  if (c) return dbnCreate(c.name.value.trim().slice(0, 24) || "Meu grupo", c.pd.value.trim().slice(0, 28));
   const code = j.code.value.trim().toUpperCase();
   if (!/^[A-Z0-9]{5}$/.test(code)) { toast("O código da sala tem 5 letras ou números."); return; }
-  dbn.joinCode = ""; dbnJoin(code, j.name.value.trim().slice(0, 24) || "Grupo");
+  dbn.joinCode = ""; dbnJoin(code, j.name.value.trim().slice(0, 24) || "Grupo", j.pd.value.trim().slice(0, 28));
 });
 document.addEventListener("change", (ev) => {
   const s = ev.target.closest && ev.target.closest("[data-dbn-rule]"); if (!s || !dbNet.host || !dbn.lobby) return;
@@ -372,7 +374,7 @@ document.addEventListener("click", async (ev) => {
   else if (act === "ready" && !dbNet.host && dbn.lobby) { const me = dbn.lobby.players.find((p) => p.pid === dbNet.pid); const v = !(me && me.ready); if (me) me.ready = v; dbnSend("lready", { v }); dbRender(); }
   else if (act === "start" && dbNet.host && dbn.lobby && !dbn.lobby.started) {
     b.disabled = true;
-    const L = dbn.lobby, ok = await dbStart({ ...L.setup, name: "" }, L.players.map((p) => ({ pid: p.pid, name: p.name })));
+    const L = dbn.lobby, ok = await dbStart({ ...L.setup, name: "" }, L.players.map((p) => ({ pid: p.pid, name: p.name, pd: p.pd })));
     if (!ok) { b.disabled = false; return; }
     L.started = true; dbnLobby(); dbChanged();
   }

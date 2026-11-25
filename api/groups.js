@@ -2,7 +2,7 @@
 // PUT    /api/groups?id=g-nmixx  { group } -> saves one group          (password)
 // DELETE /api/groups?id=g-nmixx                                       (password)
 // POST   /api/groups  { groups, replace }  -> bulk (suggested list)   (password)
-import { redis, send, checkAuth, readBody, cleanGroup, validId, GROUP_KEY, requireDb } from "./_lib.js";
+import { redis, send, readCache, checkAuth, readBody, cleanGroup, validId, GROUP_KEY, requireDb } from "./_lib.js";
 import { captureError } from "./_sentry.js";
 import { logChange, describeGroup, withUndo, fieldOp } from "./_log.js";
 
@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     if (req.method === "GET") {
       const all = (await db.hgetall(GROUP_KEY)) || {};
       const groups = Object.entries(all).map(([k, v]) => { const g = parse(v); return g ? { ...g, id: k } : null; }).filter(Boolean);
-      return send(res, 200, { groups }, { "Cache-Control": "no-store" });
+      return send(res, 200, { groups }, readCache(req));
     }
     if (!checkAuth(req, res)) return;
     if (!requireDb(res)) return;

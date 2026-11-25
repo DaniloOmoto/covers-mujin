@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------- Visitas (Planilha, with the password)
 // Each page view is counted on the server per day and per section, and each browser counts as a visitor on its first
 // view of the day (a date kept in this browser). Nothing about who visits is sent or stored. Editors aren't counted.
-const STAT_NAMES = { agenda: "Home e Agenda", enquetes: "Enquetes e pesquisas", ranking: "Ranking", episodios: "Episódios", grupos: "Grupos", conexoes: "Conexões", planilha: "Planilha", palette: "IU's Palette", artista: "Páginas de artista", convidado: "Páginas de convidado", conteudo: "Páginas de conteúdo", formulario: "Formulários", enquete: "Enquetes (página própria)", debut: "Debut (jogo)" };
+const STAT_NAMES = { agenda: "Home e Agenda", enquetes: "Enquetes e pesquisas", ranking: "Ranking", episodios: "Episódios", grupos: "Grupos", conexoes: "Conexões", planilha: "Planilha", palette: "IU's Palette", artista: "Páginas de artista", convidado: "Páginas de convidado", conteudo: "Páginas de conteúdo", formulario: "Formulários", enquete: "Enquetes (página própria)", debut: "Idol Draft (jogo)" };
 let statLast = "";
 function statHit(v) {
   if (state.canEdit || !STAT_NAMES[v]) return;

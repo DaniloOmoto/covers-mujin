@@ -27,7 +27,7 @@ function dbeRender() {
   const list = all.filter((x) => (!q || normText(x.base.name + " " + x.base.group).includes(q)) && (!dbe.group || x.base.group === dbe.group) && (!dbe.only || x.adj));
   const nAdj = all.filter((x) => x.adj).length, ro = !state.canEdit;
   el.innerHTML = `<section class="panel dbe-head">
-      <p class="hint">Aqui você muda os atributos (1 a 99) e a foto de cada idol do Debut. Vale para todas as partidas novas, em qualquer navegador. Sem ajuste, o jogo usa os números dele e a foto encontrada automaticamente (ou a do grupo).</p>
+      <p class="hint">Aqui você muda os atributos (1 a 99) e a foto de cada idol do Idol Draft. Vale para todas as partidas novas, em qualquer navegador. Sem ajuste, o jogo usa os números dele e a foto encontrada automaticamente (ou a do grupo).</p>
       ${ro ? `<p class="db-secret">🔒 Entre para editar (botão “Entrar para editar”) para salvar mudanças.</p>` : ""}
       <div class="dbe-filters">
         <label class="field"><span>Buscar idol ou grupo</span><input type="search" id="dbe-q" value="${esc(dbe.q)}" placeholder="Ex.: Yuqi, IVE…"></label>
@@ -52,7 +52,7 @@ function dbeNewHtml(groups) {
       <label class="field"><span>Tipo</span><select name="k">${DBE_KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
     </div>
     <div class="dbe-stats">${DB_STATS.map(([k, l]) => `<label><span>${l}</span><input type="number" name="${k}" min="1" max="99" step="1" placeholder="auto"></label>`).join("")}</div>
-    <label class="field dbe-url"><span>Foto (endereço da imagem, https://…)</span><input type="url" name="p" placeholder="Vazio = automática"></label>
+    <div class="dbe-photo"><label class="field dbe-url"><span>Foto (endereço da imagem, https://…)</span><input type="text" inputmode="url" name="p" placeholder="Vazio = foto padrão do jogo"></label>${dbeUpHtml("")}</div>
     <p class="hint">Atributo em branco: o jogo inventa a partir do nome, como faz com os outros. “Pelo nome do grupo” usa a lista de girl e boy groups do jogo; um grupo que não está nela só entra nas partidas “Misto”.</p>
     <div class="db-acts"><button class="btn sm primary" type="submit"${dbe.busy === "new" ? " disabled" : ""}>Adicionar ao jogo</button></div>
   </form>`;
@@ -64,7 +64,7 @@ function dbeCard(x, ro) {
     <div class="dbe-top">${dbAv(n, true)}<div><b>${esc(n.name)}</b><small>${esc(n.group)} · geral ${n.ovr}${out ? ` · <span class="dbe-tag out">excluído do jogo</span>` : x.added ? ` · <span class="dbe-tag">adicionado</span>` : x.adj ? ` · <span class="dbe-tag">ajustado</span>` : ""}</small></div></div>
     <div class="dbe-stats">${DB_STATS.map(([k, l]) => `<label><span>${l}</span><input type="number" name="${k}" min="1" max="99" step="1" value="${n.s[k]}"${dis}>${x.base.s[k] !== n.s[k] ? `<small title="Número do jogo">jogo: ${x.base.s[k]}</small>` : ""}</label>`).join("")}</div>
     ${x.added ? `<label class="field dbe-url"><span>Tipo</span><select name="k"${dis}>${DBE_KINDS.map(([v, l]) => `<option value="${v}"${(x.adj.k || "") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
-    <label class="field dbe-url"><span>Foto (endereço da imagem, https://…)</span><input type="url" name="p" value="${esc((x.adj && x.adj.p) || "")}" placeholder="Vazio = automática"${dis}></label>
+    <div class="dbe-photo"><label class="field dbe-url"><span>Foto (endereço da imagem, https://…)</span><input type="text" inputmode="url" name="p" value="${esc((x.adj && x.adj.p) || "")}" placeholder="Vazio = foto padrão do jogo"${dis}></label>${ro ? "" : dbeUpHtml(x.key)}</div>
     ${pics ? `<div class="dbe-pics">${pics.length ? pics.map((o) => `<button type="button" class="pick-opt${o.wiki ? " wiki" : ""}" data-dbe="usepic" data-url="${esc(o.url)}" title="${esc(o.label || "")}"><img src="${esc(o.url)}" alt="" loading="lazy">${o.wiki ? `<i>W</i>` : ""}</button>`).join("") : `<span class="hint">Nenhuma foto encontrada. Cole o endereço de uma imagem acima.</span>`}</div>` : ""}
     <div class="db-acts">${ro ? "" : `<button class="btn sm primary" type="submit"${dbe.busy === x.key ? " disabled" : ""}>Salvar</button>`}
       <button class="btn sm ghost" type="button" data-dbe="pics"${dis}>${pics === null ? "Buscando…" : "Buscar fotos"}</button>
@@ -72,6 +72,47 @@ function dbeCard(x, ro) {
         : `${x.adj && !x.added ? `<button class="btn sm ghost" type="button" data-dbe="reset">Voltar ao padrão</button>` : ""}<button class="btn sm ghost danger" type="button" data-dbe="${x.added ? "reset" : "out"}">${dbe.delArm === x.key ? "Excluir mesmo?" : "Excluir do jogo"}</button>`}</div>
   </form>`;
 }
+// photos: an address, or one sent from the phone / computer (cut to 3:4 and shrunk to 360×480 by the browser, then kept
+// in the site's Vercel Blob and served by /api/artwork?ph=)
+const dbeOkPhoto = (p) => /^https:\/\/\S+$/i.test(p) || /^\/api\/artwork\?ph=debut\/[A-Za-z0-9._-]{1,140}$/.test(p);
+const dbeUpHtml = (key) => `<label class="btn sm ghost dbe-up${dbe.upKey === key ? " busy" : ""}"><span class="material-symbols-outlined" aria-hidden="true">upload</span>${dbe.upKey === key ? "Enviando…" : "Enviar foto"}<input type="file" accept="image/*" hidden data-dbe-up></label>`;
+function dbeShrink(file) {
+  return new Promise((ok, fail) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const W = 360, H = 480, iw = img.naturalWidth, ih = img.naturalHeight; if (!iw || !ih) return fail(new Error("img"));
+      // the largest 3:4 crop, centred sideways and kept near the top (where the face usually is)
+      const k = Math.min(iw / W, ih / H), sw = W * k, sh = H * k, sx = (iw - sw) / 2, sy = Math.min(ih - sh, (ih - sh) * 0.2);
+      const c = document.createElement("canvas"); c.width = W; c.height = H;
+      const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+      let out = c.toDataURL("image/webp", 0.82);
+      if (!out.startsWith("data:image/webp")) out = c.toDataURL("image/jpeg", 0.85); // browsers without WebP encoding
+      for (let q = 0.7; out.length > 270000 && q > 0.3; q -= 0.15) out = c.toDataURL("image/jpeg", q);
+      ok(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(new Error("img")); };
+    img.src = url;
+  });
+}
+async function dbeUpload(input) {
+  const f = input.closest("[data-dbe-form],[data-dbe-new]"), file = input.files && input.files[0]; if (!f || !file) return;
+  if (!/^image\//.test(file.type)) { toast("Escolha um arquivo de imagem."); input.value = ""; return; }
+  const key = f.dataset.dbeForm || "", keep = {}; // the card is redrawn while sending: what was typed comes back after
+  for (const el of f.elements) if (el.name) keep[el.name] = el.value;
+  dbe.upKey = key; if (key) dbeRender(); else input.closest(".dbe-up").classList.add("busy");
+  let url = "";
+  try {
+    const data = await dbeShrink(file);
+    url = (await api("/api/settings", { method: "PUT", body: JSON.stringify({ upload: { data, kind: "idol" } }) })).url || "";
+  } catch (e) { toast(e && e.status ? errMsg(e) : "Não foi possível usar essa imagem."); }
+  dbe.upKey = null; if (key) dbeRender();
+  const g = key ? document.querySelector(`[data-dbe-form="${CSS.escape(key)}"]`) : f; if (!g) return;
+  for (const el of g.elements) if (el.name && el.name in keep && el.type !== "file") el.value = keep[el.name];
+  const b = g.querySelector(".dbe-up"); if (b) b.classList.remove("busy");
+  if (url) { g.p.value = url; toast(key ? "Foto enviada. Clique em Salvar para usar." : "Foto enviada. Clique em Adicionar ao jogo."); }
+}
+document.addEventListener("change", (ev) => { if (ev.target.matches && ev.target.matches("[data-dbe-up]")) dbeUpload(ev.target); });
 async function dbeSave(key, change, label) {
   dbe.busy = key; dbeRender();
   try {
@@ -88,7 +129,7 @@ document.addEventListener("submit", (ev) => {
     const n = nf.n.value.trim(), g = nf.g.value.trim(), p = nf.p.value.trim();
     if (!n || !g) { toast("Preencha o nome e o grupo."); return; }
     if (n.includes("|") || g.includes("|")) { toast("O nome e o grupo não podem ter o caractere |."); return; }
-    if (p && !/^https:\/\/\S+$/i.test(p)) { toast("A foto precisa ser um endereço https://"); return; }
+    if (p && !dbeOkPhoto(p)) { toast("A foto precisa ser um endereço https:// ou uma foto enviada."); return; }
     const key = dbAdjKey(n, g);
     if (dbeIdols().some((i) => i.key === key)) { toast(`${n} (${g}) já está no jogo: procure na lista para editar.`); return; }
     const base = dbIdol(n, g), typed = DB_STATS.some(([k]) => nf[k].value !== ""), s = {};
@@ -101,7 +142,7 @@ document.addEventListener("submit", (ev) => {
   const key = f.dataset.dbeForm, x = dbeIdols().find((i) => i.key === key); if (!x) return;
   const s = {}; for (const [k] of DB_STATS) s[k] = Math.max(1, Math.min(99, Math.round(Number(f[k].value) || x.base.s[k])));
   const p = f.p.value.trim();
-  if (p && !/^https:\/\/\S+$/i.test(p)) { toast("A foto precisa ser um endereço https://"); return; }
+  if (p && !dbeOkPhoto(p)) { toast("A foto precisa ser um endereço https:// ou uma foto enviada."); return; }
   const same = DB_STATS.every(([k]) => s[k] === x.base.s[k]);
   if (x.added) return dbeSave(key, { add: true, n: x.adj.n, g: x.adj.g, k: f.k.value, ...(same ? {} : { s }), ...(p ? { p } : {}) }, `${x.adj.n} (${x.adj.g})`);
   if (same && !p) return dbeSave(key, { reset: true }, `${x.base.name} (${x.base.group})`);

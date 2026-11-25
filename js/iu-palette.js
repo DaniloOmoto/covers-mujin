@@ -82,7 +82,7 @@ function palEpisodes() {
 }
 const palNextNum = () => 1 + Math.max(0, ...palEpisodes().map((e) => (typeof e[0] === "number" ? e[0] : 0)));
 async function loadPalette() {
-  try { const j = await (await fetch("/api/settings", { cache: "no-store" })).json(); state.pal.data = j.palette || {}; }
+  try { const j = await (await fetch(edUrl("/api/settings"), { cache: "no-store" })).json(); state.pal.data = j.palette || {}; }
   catch (e) { state.pal.data = state.pal.data || {}; }
   renderPalette();
 }

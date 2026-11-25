@@ -18,7 +18,7 @@
 // GET  /api/settings?stats=1&days=30     -> { days: [{ date, views, visitors, votes, answers, v: { section: n } }] } (password)
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
 // PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
-import { STATS_PREFIX, STAT_VIEWS, statDay, statInc } from "./_lib.js";
+import { readCache, STATS_PREFIX, STAT_VIEWS, statDay, statInc } from "./_lib.js";
 import { redis, send, checkAuth, isEditor, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda, cleanArtistAliases } from "./_lib.js";
 import { logChange, describeAgenda, describeMarathon, withUndo, fieldOp } from "./_log.js";
 import { captureError } from "./_sentry.js";
@@ -55,6 +55,7 @@ export function cleanPalette(all) {
 }
 // Special events ("Programação especial"): banners above the agenda's week (MAMA, a game launch…)
 // an uploaded cover kept inline when the Blob store can't take it (made small by the browser first)
+const IDOL_IMG_DATA = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]{100,280000}$/;
 const SP_IMG_DATA = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]{100,900000}$/;
 export const SP_TYPES = ["award", "game", "show", "marathon", "birthday", "community", "other"];
 const SP_STAMP = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/;
@@ -183,13 +184,13 @@ export default async function handler(req, res) {
       return send(res, 200, tr, { "Cache-Control": "no-store" });
     }
     if (req.method === "GET" && (qp.get("debut") || (req.query && req.query.debut))) {
-      return send(res, 200, { debutIdols: cleanDebutIdols(parse(await db.hget(SETTINGS_KEY, "debutidols"))) }, { "Cache-Control": "no-store" });
+      return send(res, 200, { debutIdols: cleanDebutIdols(parse(await db.hget(SETTINGS_KEY, "debutidols"))) }, readCache(req));
     }
     if (req.method === "GET" && (req.query ? req.query.archive : new URL(req.url, "http://x").searchParams.get("archive"))) {
       const all = (await db.hgetall(ARCHIVE_KEY)) || {};
       const weeks = Object.entries(all).map(([, v]) => cleanAgenda({ week: parse(v), links: [], contents: [] })).filter(Boolean).map((a) => a.week)
         .sort((a, b) => b[0].date.localeCompare(a[0].date)).slice(0, ARCHIVE_MAX);
-      return send(res, 200, { weeks }, { "Cache-Control": "no-store" });
+      return send(res, 200, { weeks }, readCache(req));
     }
     if (req.method === "GET") {
       let all = (await db.hgetall(SETTINGS_KEY)) || {};
@@ -198,7 +199,7 @@ export default async function handler(req, res) {
       // scheduled banners stay hidden from visitors until their time
       const specials = cleanSpecials(parse(all.specials)).filter((e) => editor || !e.pubAt || e.pubAt <= now);
       return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)), specials, spLayout: cleanSpLayout(parse(all.splayout)), artistAliases: cleanArtistAliases(parse(all.artistaliases)), ytPromo: cleanPromo(parse(all.ytpromo)), agLayout: cleanAgLayout(parse(all.aglayout)),
-        ...(editor ? { agSched: cleanSched(parse(all.agsched)) } : {}) }, { "Cache-Control": "no-store" });
+        ...(editor ? { agSched: cleanSched(parse(all.agsched)) } : {}) }, editor ? { "Cache-Control": "no-store" } : readCache(req));
     }
     if (!checkAuth(req, res)) return;
     if (!requireDb(res)) return;
@@ -208,6 +209,21 @@ export default async function handler(req, res) {
         const favs = applyFavs(parse(await db.hget(SETTINGS_KEY, "favs")), body.favs);
         await db.hset(SETTINGS_KEY, { favs: JSON.stringify(favs) });
         return send(res, 200, { favs });
+      }
+      if (body.upload !== undefined && body.upload && body.upload.kind === "idol") { // a Debut idol's photo: Blob only
+        const data = String(body.upload.data || "");
+        if (!IDOL_IMG_DATA.test(data)) return send(res, 400, { error: "Foto inválida ou grande demais (até cerca de 200 KB depois de reduzida)." });
+        if (!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID)) return send(res, 503, { error: "O Vercel Blob não está conectado: cole o endereço de uma imagem." });
+        const [, type, b64] = data.match(/^data:image\/(\w+);base64,(.*)$/), ext = type === "jpeg" ? "jpg" : type;
+        const opts = { addRandomSuffix: true, contentType: "image/" + type, cacheControlMaxAge: 31536000 }, buf = Buffer.from(b64, "base64");
+        try { // the backups' store is private: the photo is then served by /api/artwork?ph=
+          const r = await blobPut(`debut/idol.${ext}`, buf, { ...opts, access: "private" });
+          return send(res, 200, { url: "/api/artwork?ph=" + r.pathname });
+        } catch (e) {
+          if (!/access|private|public/i.test(String(e && e.message))) { console.warn("idol upload", e && e.message); return send(res, 502, { error: "Não foi possível guardar a foto agora." }); }
+          const r = await blobPut(`debut/idol.${ext}`, buf, { ...opts, access: "public" }); // a public store
+          return send(res, 200, { url: r.url });
+        }
       }
       if (body.upload !== undefined) { // a cover for a special event: to Vercel Blob (public), or kept inline
         const data = String((body.upload && body.upload.data) || "");
@@ -231,7 +247,7 @@ export default async function handler(req, res) {
           a.add && !b && "Adicionado ao jogo" + (a.k ? ` (${{ girl: "girl group", boy: "boy group", coed: "grupo misto" }[a.k]})` : ""),
           ...(a.s ? Object.keys(L).filter((x) => !b || !b.s || b.s[x] !== a.s[x]).map((x) => `${L[x]}: ${a.s[x]}`) : b && b.s ? ["Atributos: os do jogo"] : []),
           (a.p || "") !== ((b && b.p) || "") && (a.p ? "Foto trocada" : "Foto: a automática")].filter(Boolean);
-        await logChange(req, withUndo({ area: "debut", action: "editado", title: `Idol do Debut: ${name}`, details: d.length ? d : ["Salvo sem mudanças"] }, [fieldOp(SETTINGS_KEY, "debutidols", raw, r.idols)]));
+        await logChange(req, withUndo({ area: "debut", action: "editado", title: `Idol do Idol Draft: ${name}`, details: d.length ? d : ["Salvo sem mudanças"] }, [fieldOp(SETTINGS_KEY, "debutidols", raw, r.idols)]));
         return send(res, 200, { debutIdols: r.idols });
       }
       if (body.agLayout !== undefined) {

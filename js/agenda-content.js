@@ -7,7 +7,7 @@ let agcWeeks = null, agcWeeksAt = 0; // the archive, read once in a while
 
 async function agcLoadWeeks() {
   if (agcWeeks && Date.now() - agcWeeksAt < 5 * 60000) return;
-  try { const r = await fetch("/api/settings?archive=1", { cache: "no-store" }); const j = r.ok ? await r.json() : {}; agcWeeks = j.weeks || []; agcWeeksAt = Date.now(); }
+  try { const r = await fetch(edUrl("/api/settings?archive=1"), { cache: "no-store" }); const j = r.ok ? await r.json() : {}; agcWeeks = j.weeks || []; agcWeeksAt = Date.now(); }
   catch (e) { agcWeeks = agcWeeks || []; }
   if (state.agContent && !$("#v-agenda").hidden) renderAgenda();
 }

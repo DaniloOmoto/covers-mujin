@@ -4,7 +4,7 @@ state.mara = { skip: new Map(), lastEp: 0 };
 async function loadMarathon(force = false) {
   if (!force && state.loaded && state.mara && (state.mara.skip.size > 0 || state.mara.lastEp > 0)) return;
   try {
-    const r = await fetch("/api/settings", { cache: "no-store" }); if (!r.ok) return;
+    const r = await fetch(edUrl("/api/settings"), { cache: "no-store" }); if (!r.ok) return;
     const j = await r.json(), m = (j && j.marathon) || {};
     state.mara = { skip: new Map((m.skip || []).map((s) => [s.n, s.note || ""])), lastEp: m.lastEp || 0 };
     renderMarathon();
