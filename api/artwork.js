@@ -14,6 +14,8 @@
 //                    images (html2canvas) can draw photos from sites that don't allow it from the browser
 // POST /api/artwork  body { items: [{ type, name, artist }] }   (up to 100, no password)
 //                    -> { results: [{ url, preview } | null] }  only what is already saved; null = ask with GET
+import { get as blobGet } from "@vercel/blob";
+import { IDOL_PH } from "./_debut.js";
 import { redis, send, checkAuth, readBody, normText } from "./_lib.js";
 import { captureError } from "./_sentry.js";
 
@@ -374,6 +376,19 @@ export async function proxyImage(u, fetchFn = fetch, referer = "") {
     return { status: 200, type, buf };
   } catch (e) { return { status: 504 }; } finally { clearTimeout(timer); }
 }
+export async function readIdolPhoto(ph, getFn = blobGet) {
+  if (!IDOL_PH.test(ph)) return null;
+  for (const access of ["private", "public"]) {
+    try {
+      const r = await getFn(ph, { access, useCache: true });
+      if (r && r.statusCode === 200 && r.stream) {
+        const buf = Buffer.from(await new Response(r.stream).arrayBuffer());
+        if (buf.length && buf.length <= IMG_MAX) return { type: /\.webp$/i.test(ph) ? "image/webp" : "image/jpeg", buf };
+      }
+    } catch (e) {}
+  }
+  return null;
+}
 export default async function handler(req, res) {
   const db = redis();
   try {
@@ -395,6 +410,13 @@ export default async function handler(req, res) {
       if (r.status !== 200) { res.statusCode = r.status; res.setHeader("Cache-Control", "public, max-age=300"); return res.end(); }
       res.statusCode = 200; res.setHeader("Content-Type", r.type === "image/svg+xml" ? "image/svg+xml" : r.type); res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=604800");
       res.setHeader("X-Content-Type-Options", "nosniff"); res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+      return res.end(r.buf);
+    }
+    if (q.ph) { // an idol photo uploaded in the Debut editor (private Blob store); the name never changes, so cached for good
+      const r = await readIdolPhoto(String(q.ph));
+      if (!r) { res.statusCode = 404; res.setHeader("Cache-Control", "public, max-age=60"); return res.end(); }
+      res.statusCode = 200; res.setHeader("Content-Type", r.type); res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      res.setHeader("X-Content-Type-Options", "nosniff");
       return res.end(r.buf);
     }
     if (q.tracks) {

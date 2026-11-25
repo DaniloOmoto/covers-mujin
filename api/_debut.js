@@ -37,7 +37,8 @@ export const DEBUT_KINDS = ["girl", "boy", "coed"];
 const str = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
 export const debutKey = (name, group) => norm(name) + "|" + norm(group);
 const KEY = /^[^|]{1,80}\|[^|]{1,80}$/;
-const okPhoto = (u) => typeof u === "string" && u.length <= 600 && /^https:\/\/[^\s"'<>]+$/i.test(u);
+export const IDOL_PH = /^debut\/[A-Za-z0-9._-]{1,140}$/; // an uploaded photo's Blob pathname
+const okPhoto = (u) => typeof u === "string" && u.length <= 600 && (/^https:\/\/[^\s"'<>]+$/i.test(u) || (u.startsWith("/api/artwork?ph=") && IDOL_PH.test(u.slice(16))));
 
 // one idol's adjustment -> clean, or null when nothing is left (back to the game's own numbers)
 export function cleanDebutIdol(v) {

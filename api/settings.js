@@ -55,6 +55,7 @@ export function cleanPalette(all) {
 }
 // Special events ("Programação especial"): banners above the agenda's week (MAMA, a game launch…)
 // an uploaded cover kept inline when the Blob store can't take it (made small by the browser first)
+const IDOL_IMG_DATA = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/=]{100,280000}$/;
 const SP_IMG_DATA = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]{100,900000}$/;
 export const SP_TYPES = ["award", "game", "show", "marathon", "birthday", "community", "other"];
 const SP_STAMP = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/;
@@ -208,6 +209,21 @@ export default async function handler(req, res) {
         const favs = applyFavs(parse(await db.hget(SETTINGS_KEY, "favs")), body.favs);
         await db.hset(SETTINGS_KEY, { favs: JSON.stringify(favs) });
         return send(res, 200, { favs });
+      }
+      if (body.upload !== undefined && body.upload && body.upload.kind === "idol") { // a Debut idol's photo: Blob only
+        const data = String(body.upload.data || "");
+        if (!IDOL_IMG_DATA.test(data)) return send(res, 400, { error: "Foto inválida ou grande demais (até cerca de 200 KB depois de reduzida)." });
+        if (!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID)) return send(res, 503, { error: "O Vercel Blob não está conectado: cole o endereço de uma imagem." });
+        const [, type, b64] = data.match(/^data:image\/(\w+);base64,(.*)$/), ext = type === "jpeg" ? "jpg" : type;
+        const opts = { addRandomSuffix: true, contentType: "image/" + type, cacheControlMaxAge: 31536000 }, buf = Buffer.from(b64, "base64");
+        try { // the backups' store is private: the photo is then served by /api/artwork?ph=
+          const r = await blobPut(`debut/idol.${ext}`, buf, { ...opts, access: "private" });
+          return send(res, 200, { url: "/api/artwork?ph=" + r.pathname });
+        } catch (e) {
+          if (!/access|private|public/i.test(String(e && e.message))) { console.warn("idol upload", e && e.message); return send(res, 502, { error: "Não foi possível guardar a foto agora." }); }
+          const r = await blobPut(`debut/idol.${ext}`, buf, { ...opts, access: "public" }); // a public store
+          return send(res, 200, { url: r.url });
+        }
       }
       if (body.upload !== undefined) { // a cover for a special event: to Vercel Blob (public), or kept inline
         const data = String((body.upload && body.upload.data) || "");
