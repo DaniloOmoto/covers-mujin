@@ -2335,23 +2335,6 @@
 @keyframes st-leadflash { 0% { transform: scale(1.04); filter: brightness(1.6); } 100% { transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { #v-debut .st-leadbox.flash { animation: none; } }
 @media (max-width: 640px) { #v-debut .st-leadbox { padding: 8px 10px; gap: 10px; } #v-debut .st-leadbox b { font-size: 18px; } #v-debut .st-leadbox-bid b { font-size: 24px; } #v-debut .st-leadbox-av { width: 36px; height: 36px; font-size: 18px; } }
-/* the year's headlines */
-#v-debut .st-hl { margin-bottom: 20px; padding: 18px; }
-#v-debut .st-hl-h { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 2px solid var(--c-on); }
-#v-debut .st-hl-h h3 { margin: 0; flex: 1; font-family: Georgia, "Times New Roman", serif; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
-#v-debut .st-hl-h > span:last-child { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--c-on-var); }
-#v-debut .st-hl-l { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-#v-debut .st-hl-i { display: flex; gap: 10px; padding: 12px; border-radius: 12px; background: var(--c-cont); animation: st-hlin .5s ease-out both; animation-delay: calc(var(--k) * .12s); }
-#v-debut .st-hl-i.big { grid-column: 1 / -1; background: linear-gradient(90deg, rgba(251, 191, 36, .14), var(--c-cont)); }
-#v-debut .st-hl-i h4 { margin: 0 0 4px; font-family: Georgia, "Times New Roman", serif; font-size: 16px; line-height: 1.25; }
-#v-debut .st-hl-i.big h4 { font-size: 21px; }
-#v-debut .st-hl-i p { margin: 0; font-size: 12.5px; color: var(--c-on-var); }
-#v-debut .st-hl-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--c-high); }
-#v-debut .st-hl-ic.gold { color: var(--c-gold); } #v-debut .st-hl-ic.pri { color: var(--c-pri); } #v-debut .st-hl-ic.cyan { color: var(--c-ter); } #v-debut .st-hl-ic.rose { color: #fb7185; } #v-debut .st-hl-ic.vio { color: var(--c-sec); }
-@keyframes st-hlin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { #v-debut .st-hl-i { animation: none; } }
-@media (max-width: 900px) { #v-debut .st-hl-l { grid-template-columns: 1fr; } }
-
 /* sabotage (the year's choices) */
 #v-debut .st-sab { margin-top: 18px; padding: 16px; border-radius: 16px; border: 1px dashed rgba(244, 63, 94, .5); background: rgba(244, 63, 94, .05); }
 #v-debut .st-sab .st-lab2 h3 span.rose { background: #f43f5e; }
