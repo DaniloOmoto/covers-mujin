@@ -398,6 +398,17 @@ Na aba **Planilha** (com a senha), o quadro **Modificações** lista tudo o que 
 
 Cada pessoa pode escrever **Seu nome** no quadro: ele fica salvo naquele navegador e aparece como "por Fulano" nas modificações que ela fizer. Dá para filtrar por área e buscar. Ficam as **1.000 modificações mais recentes** (lista `mujin:log` no Redis). Só quem tem a senha vê. Código: `api/_log.js` (o que mudou, com testes em `tests/log.test.mjs`), `api/log.js` e `js/changelog.js`.
 
+## Debut (o jogo)
+
+Aba **Debut** (em Live do Tohr, `#debut`): monte um grupo de K-pop e viva a carreira dele, jogando sozinho contra grupos rivais (bots). Tudo roda no navegador e fica salvo nele (dá para parar e continuar depois); nada vai para o servidor.
+
+1. **Montar:** nome do grupo, 4 a 7 integrantes, 3, 5 ou 7 grupos rivais e a duração da carreira (sorteada entre 15 e 17 anos, ou escolhida).
+2. **Leilão:** cada um começa com 100 moedas. Os idols da aba Grupos (mais a lista sugerida) entram um por um, com cronômetro; **+1**, **+3**, **+5** ou **Passar**; quem dá o maior lance leva. Sempre fica 1 moeda guardada para cada vaga que falta. **Completar meu grupo automaticamente** escolhe os melhores idols que cabem no orçamento. Os bots dão lances pelo quanto cada idol vale para eles.
+3. **Carreira:** a cada ano você escolhe o **ritmo**, o **conceito** e o **estilo de coreografia** do comeback (ou **Escolher por mim**, ou **Simular até o fim**), e os rivais também escolhem. Só **depois** que todos escolheram o jogo sorteia as tendências do ano (gênero, conceito e coreografia em alta, um gênero saturado e um acontecimento, como desafio viral, boom internacional ou ano dos OSTs); na hora de escolher, dá para ver só as tendências do ano anterior. Todos os grupos lançam uma música e o ano é simulado, e o resultado mostra as tendências sorteadas e o que você acertou: ranking do ano, pico nas paradas, vitórias em programas musicais, batalhas de palco contra os rivais, vendas, fandom, acontecimentos (fancam viral, hiato, polêmica, turnê) e a premiação de fim de ano (Revelação, Daesangs, Melhor performance, Bonsangs). Combinar o que o grupo faz melhor com o que está em alta ajuda; repetir gênero ou conceito cansa o público; o grupo cresce nos primeiros anos e perde força perto da graduação.
+4. **Graduação:** o resumo da carreira, um título (de "Um sonho que valeu" a "Lenda do K-pop"), a carreira ano a ano, o legado de toda a geração, as melhores carreiras deste navegador e **Gerar imagem** para compartilhar.
+
+Os atributos dos idols (vocal, dança, rap, visual, palco) são inventados para o jogo e sempre os mesmos para cada nome. Código em `js/debut.js`.
+
 ## Visitas (Planilha)
 
 Com a senha, o quadro **Visitas** da aba Planilha mostra, para 7, 30 ou 90 dias: visitantes hoje e em 7 dias, páginas vistas, votos em enquetes e respostas de formulário; **Visitantes por dia** (passe o mouse para ver páginas, votos e respostas do dia) e **Seções mais abertas**. Não se guarda nada sobre quem visita: cada abertura de seção soma 1 no contador do dia (`mujin:stats:AAAA-MM-DD`, guardado por 400 dias) e cada navegador conta como 1 visitante na primeira visita do dia (a data fica só no navegador). Quem está logado não entra na conta. Rota `/api/settings?hit=1` (contar, pública) e `/api/settings?stats=1` (ler, com a senha); código em `js/stats.js`. O Vercel Analytics, se estiver ligado no projeto, continua funcionando à parte.
