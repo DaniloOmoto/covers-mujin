@@ -42,6 +42,8 @@ const DB_EVENTS = [
 const DB_TITLES_A = ["Love", "Dream", "Fire", "Moon", "Butterfly", "Runaway", "Crush", "Gold", "Siren", "Bloom", "Echo", "Ice", "Paradise", "Thunder", "Candy", "Galaxy", "Rush", "Mirage", "Pulse", "Blossom", "Venom", "Halo", "Rewind", "Shine", "Wild", "Velvet", "Spark", "Eclipse", "Daydream", "Overdrive"];
 const DB_TITLES_B = ["", "", "", " Night", " Dive", " Shot", " Light", " Wave", " Rain", " Code", " Game", " Mode", " Tonight", " (Remix)", " Forever"];
 // the bots' producers (made-up names); the players type their own
+// the year's show: how long (the setup and the room rules)
+const DB_SIM_OPTS = [[0, "Sem animação (direto ao resultado)"], [10, "10 s"], [20, "20 s (padrão)"], [30, "30 s"]];
 const DB_BOT_PDS = ["PD Kang", "PD Yoon", "PD Han", "PD Seo", "PD Jang", "PD Lim", "PD Baek", "PD Moon", "PD Shin", "PD Oh", "PD Kwon", "PD Hwang", "PD Song", "PD Ryu", "PD Nam", "PD Choi"];
 // a team's producer (games from before the producers have none)
 const dbPd = (t) => (t && t.pd) || "";
@@ -373,6 +375,10 @@ const DB_BUYS = [
   ["tour", "✈️ Turnê antes do lançamento", 40, "Fandom +8% e +1 na nota"],
 ];
 const dbBuyCost = (id) => Math.round(((DB_BUYS.find((b) => b[0] === id) || [, , 0])[2]) * dbK());
+// sabotage: pay to hurt one rival's comeback this year, with a chance of it coming back on you (backfire: the hit
+// falls on your own score, and 5% of your fandom leaves). [id, name, cost, points, backfire chance]
+const DB_SAB = [["leve", "Boato nas redes", 12, 6, .25], ["forte", "Escândalo plantado", 25, 12, .4]];
+const dbSabCost = (lv) => Math.round(((DB_SAB.find((x) => x[0] === lv) || [, , 0])[2]) * dbK());
 const dbCash = (t) => (t.cash != null ? t.cash : t.budget || 0);
 const dbIncome = (sales) => Math.round((8 + Math.sqrt(Math.max(0, sales)) / 40) * dbK());
 // what's left unchosen, drawn at random (the round's time ran out, or a player never answered)
@@ -419,7 +425,12 @@ function dbBotChoice(t, tr, prev) { // tr: LAST year's trends (this year's are d
   // a bot spends some of its cash, more often when it has a lot
   let cash = dbCash(t); const buy = [];
   for (const [id] of DB_BUYS) if (cash >= dbBuyCost(id) && dbR() < .35) { buy.push(id); cash -= dbBuyCost(id); }
-  return { genre: pick(DB_GENRES, tr.genre), concept: pick(DB_CONCEPTS, tr.concept), choreo: pick(DB_CHOREOS, tr.choreo), train: dbBotTrain(t, tr.genre ? tr : null), buy };
+  let sab = null; const me = DB.teams.indexOf(t);
+  if (DB.year > 1 && dbR() < .08 + (t.style ? t.style.risk : .5) * .08) {
+    const top = DB.teams.map((x, j) => [j, (x.hist[x.hist.length - 1] || {}).rank || 99]).filter(([j]) => j !== me).sort((a, b) => a[1] - b[1])[0];
+    const lv = dbR() < .3 ? "forte" : "leve"; if (top && cash >= dbSabCost(lv)) sab = { to: top[0], lv };
+  }
+  return { genre: pick(DB_GENRES, tr.genre), concept: pick(DB_CONCEPTS, tr.concept), choreo: pick(DB_CHOREOS, tr.choreo), train: dbBotTrain(t, tr.genre ? tr : null), buy, ...(sab ? { sab } : {}) };
 }
 function dbSong() { return dbPick(DB_TITLES_A) + dbPick(DB_TITLES_B); }
 // ---------- chemistry and rivalries: idols who were in the same group work better together (+2,5 per ex-colleague,
@@ -457,6 +468,14 @@ function dbRunYear(picks) {
   // the investments: paid now, if the cash allows, in the order of the list
   const bought = DB.teams.map((t, i) => { let cash = dbCash(t); const got = []; for (const [id] of DB_BUYS) if ((choices[i].buy || []).includes(id) && cash >= dbBuyCost(id)) { cash -= dbBuyCost(id); got.push(id); } t.cash = cash; return got; });
   DB.teams.forEach((t, i) => dbFatigue(t, bought[i]));
+  // the sabotages: paid now too (if the cash still allows); success or backfire is drawn here
+  const sabs = [];
+  DB.teams.forEach((t, i) => {
+    const sb = choices[i].sab, d = sb && DB_SAB.find((x) => x[0] === sb.lv), to = sb ? Number(sb.to) : -1;
+    if (!d || !(to >= 0 && to < DB.teams.length) || to === i) return;
+    const cost = dbSabCost(d[0]); if (dbCash(t) < cost) return;
+    t.cash = dbCash(t) - cost; sabs.push({ by: i, to, lv: d[0], pts: d[3], cost, ok: dbR() >= d[4] });
+  });
   // the training happens before the comeback, so it already counts this year
   const trained = DB.teams.map((t, i) => (choices[i].train ? dbTrain(t, choices[i].train, bought[i].includes("train") ? 2 : 1) : []));
   DB.trends = dbDrawTrends();
@@ -514,6 +533,11 @@ function dbRunYear(picks) {
     if (bought[i].includes("tour")) fmul *= ev === "tours" ? 1.14 : 1.08;
     rows.push({ i, t, c, score, notes, happen, song: dbSong(), offer, fmul, buys: bought[i], fat: Math.round(fatAvg), inj });
   });
+  for (const sb of sabs) {
+    const hit = rows.find((r) => r.i === (sb.ok ? sb.to : sb.by)); if (!hit) continue;
+    hit.score -= sb.pts; hit.notes.push(sb.ok ? "alvo de sabotagem" : "sabotagem descoberta");
+    if (!sb.ok) DB.teams[sb.by].fandom = Math.round(DB.teams[sb.by].fandom * .95);
+  }
   // things that happen DURING the charts (shown live in the simulation): they move the score of who they hit
   const liveEv = dbLiveEvents(rows);
   rows.sort((a, b) => b.score - a.score);
@@ -550,7 +574,7 @@ function dbRunYear(picks) {
   rows.slice(0, rows.length <= 4 ? 2 : 3).forEach((r) => give(r, "Bonsang"));
   for (const r of rows) r.t.hist.push({ y, c: r.c, song: r.song, rank: r.rank, peak: r.peak, wins: r.wins, sales: r.sales, fandom: r.t.fandom, battle: r.battle, happen: r.happen, notes: r.notes });
   DB.lastTrends = tr;
-  DB.result = { live: liveEv, trains: Object.fromEntries(dbHumans().map((i) => [i, { k: choices[i].train, gains: trained[i] }])), trends: tr, rows: rows.map((r) => ({ i: r.i, rank: r.rank, score: Math.round(r.score), song: r.song, c: r.c, peak: r.peak, wins: r.wins, battle: r.battle, sales: r.sales, happen: r.happen, notes: r.notes, offer: r.offer, buys: r.buys, fat: r.fat, inj: r.inj, income: r.income, cash: r.t.cash, auto: !!r.c.auto })), awards: aw, duels };
+  DB.result = { live: liveEv, trains: Object.fromEntries(dbHumans().map((i) => [i, { k: choices[i].train, gains: trained[i] }])), trends: tr, rows: rows.map((r) => ({ i: r.i, rank: r.rank, score: Math.round(r.score), song: r.song, c: r.c, peak: r.peak, wins: r.wins, battle: r.battle, sales: r.sales, happen: r.happen, notes: r.notes, offer: r.offer, buys: r.buys, fat: r.fat, inj: r.inj, income: r.income, cash: r.t.cash, auto: !!r.c.auto })), awards: aw, duels, sabs };
   DB.phase = "year-result"; DB.picks = {}; DB.ready = {};
   DB.deadline = dbTurnMs() ? Date.now() + 42000 + dbTurnMs() : 0; // the roulette, the chart and the awards first
   dbChanged(); window.scrollTo && window.scrollTo(0, 0);
@@ -734,7 +758,8 @@ function dbSetupHtml() {
           ${sel("extra", "Idols extras no leilão", [2, 3, 4, 5].map((n) => [n, `+${n} por grupo`, n === 3]))}
           ${sel("coins", "Moedas iniciais", [[50, "50 moedas (hardcore)"], [100, "100 moedas (padrão)", 1], [150, "150 moedas (farto)"], [200, "200 moedas"], [300, "300 moedas (whale)"]])}
           ${sel("hide", "Atributos no leilão", [["", "Visíveis (estratégico)"], ["1", "Escondidos (blind draft, padrão)", 1]])}
-          ${sel("years", "Duração da carreira", DB_YEARS.map((n) => [n, `${n} anos${n === 10 ? " (padrão)" : n <= 8 ? " (rápida)" : ""}`, n === 10]), "wide")}
+          ${sel("years", "Duração da carreira", DB_YEARS.map((n) => [n, `${n} anos${n === 10 ? " (padrão)" : n <= 8 ? " (rápida)" : ""}`, n === 10]))}
+          ${sel("sim", "Tempo de simulação", DB_SIM_OPTS.map(([v, l]) => [v, l, v === 20]))}
         </div>
         <button class="st-go" type="submit">${msym("gavel")} Começar o leilão</button>
       </form>
@@ -769,6 +794,7 @@ function dbAuctionHtml() {
             <div><p class="st-k">Cronômetro de batida <span class="st-live sm"></span></p><p class="st-hammer-m db-call" id="db-call" aria-live="polite">O martelo bate em instantes se nenhum lance cobrir!</p></div></div>
           <span class="st-chip st-curbid">${msym("gavel")} Lance atual: <b id="db-bid2">${L.bid || "—"}</b> moedas <small id="db-lead2">${lead ? `(${esc(lead.name)})` : ""}</small></span></div>
         <span class="db-timer st-tension"><i id="db-timer"></i></span>
+        <div id="db-leadbox">${dbLeadBoxHtml(L)}</div>
         <div class="st-show">
           <div class="st-photo t-${tr[0]}">${dbAv(idol, true)}<span class="st-photo-fade"></span>
             <span class="st-badges"><span class="st-b1">${msym("star", true)} ${hide ? "Mistério" : esc(tr[1])}</span><span class="st-b2">${DB_TIER_TAG[tr[0]]}</span></span>
@@ -807,6 +833,11 @@ function dbSoldHtml(S) {
   return `<div class="db-sold${mine ? " mine" : ""}${t ? "" : " none"}">${dbAv(x, true)}<div><span class="db-stamp">${t ? "Vendido!" : "Sem lance"}</span>
     <h2>${esc(x.name)}</h2><p>${t ? `${mine ? "Para o seu grupo" : `Para ${esc(t.name)}`} por <b>${S.price}</b> ${S.price === 1 ? "moeda" : "moedas"}` : "Volta para a reserva"}</p></div></div>`;
 }
+function dbLeadBoxHtml(L) {
+  const i = L ? L.lead : -1, t = i >= 0 ? DB.teams[i] : null, me = i === dbMeI();
+  if (!t) return `<div class="st-leadbox none">${msym("gavel")}<div><small>Ninguém deu lance ainda</small><b>O lote está aberto</b></div></div>`;
+  return `<div class="st-leadbox${me ? " me" : ""}" data-lead="${i}"><span class="st-leadbox-av">${esc((t.name || "?")[0])}</span><div><small>${me ? "Você está na frente" : "Na frente agora"}</small><b>${me ? `${esc(t.name)} (você)` : esc(t.name)}</b>${dbPd(t) ? `<em>${esc(dbPd(t))}</em>` : ""}</div><span class="st-leadbox-bid"><b>${L.bid}</b><small>moedas</small></span></div>`;
+}
 function dbLotPaint() {
   const L = DB.lot; if (!L) return; const b = $("#db-bid"), b2 = $("#db-bid2"), l = $("#db-lead"), l2 = $("#db-lead2"), t = $("#db-timer");
   const lead = L.lead >= 0 ? DB.teams[L.lead] : null;
@@ -814,6 +845,8 @@ function dbLotPaint() {
   if (b2) b2.textContent = L.bid || "—";
   if (l) l.textContent = !lead ? "ninguém ainda" : L.lead === dbMeI() ? "É seu!" : lead.name + (dbPd(lead) ? ` · ${dbPd(lead)}` : "");
   if (l2) l2.textContent = lead ? `(${lead.name})` : "";
+  const lb = $("#db-leadbox"), lk = `${L.lead}:${L.bid}`;
+  if (lb && lb.dataset.k !== lk) { const flash = lb.dataset.k && lb.dataset.k.split(":")[0] !== String(L.lead); lb.dataset.k = lk; lb.innerHTML = dbLeadBoxHtml(L); if (flash) { const x = lb.firstElementChild; x.classList.add("flash"); } }
   for (const el of document.querySelectorAll("[data-tot]")) el.textContent = `(${(L.bid || 0) + Number(el.dataset.tot)} total)`;
   for (const el of document.querySelectorAll("[data-cov]")) el.textContent = (L.bid || 0) + Number(el.dataset.cov);
   for (const li of document.querySelectorAll(".st-rlist li")) {
@@ -897,7 +930,20 @@ function dbFormHtml() {
 }
 // who the game is waiting for (with friends): "Aguardando: A, B" and, for the host, a button not to wait
 // what is still missing in the year's choices: [[key, label]]
-const dbPickMissing = (P, offer) => [["genre", "ritmo"], ["concept", "conceito"], ["choreo", "coreografia"], ["train", "treino"], ...(offer ? [["offer", "a proposta do ano (no topo da página)"]] : [])].filter(([k]) => !P[k]);
+const dbPickMissing = (P, offer) => [["genre", "ritmo"], ["concept", "conceito"], ["choreo", "coreografia"], ["train", "treino"], ...(offer ? [["offer", "a proposta do ano (no topo da página)"]] : [])].filter(([k]) => !P[k])
+  .concat(P.sab && P.sab.lv && (P.sab.to == null || P.sab.to === "") ? [["sab", "o alvo da sabotagem (ou desmarque a sabotagem)"]] : []);
+document.addEventListener("change", (ev) => {
+  const t = ev.target; if (!t.matches || !t.matches("[data-db-sabto]") || !DB) return;
+  const cur = (dbLocal.pick || {}).sab || {}; dbLocal.pick = { ...(dbLocal.pick || {}), sab: { ...cur, to: t.value === "" ? null : Number(t.value) } }; dbRender();
+});
+// sabotage (optional): a rival and how hard; paid from the cash, with a chance of backfire
+function dbSabHtml(P, cash, spent) {
+  const mi = dbMeI(), sb = P.sab || {}, rivals = DB.teams.map((t, i) => [t, i]).filter(([, i]) => i !== mi);
+  return `<section class="st-sab"><div class="st-lab2"><h3>${msym("theater_comedy")}<span class="rose"></span>Sabotagem (opcional)</h3><span>Pode sair pela culatra</span></div>
+    <div class="st-sab-b"><label class="st-sab-t"><span>Alvo</span><select data-db-sabto><option value="">Ninguém</option>${rivals.map(([t, i]) => `<option value="${i}"${String(sb.to) === String(i) ? " selected" : ""}>${esc(t.name)}${dbPd(t) ? ` · ${esc(dbPd(t))}` : ""}${t.hist.length ? ` (#${t.hist[t.hist.length - 1].rank} em ${DB.startYear + DB.year - 2})` : ""}</option>`).join("")}</select></label>
+      <div class="st-sab-lv">${DB_SAB.map(([id, name, , pts, bf]) => { const cost = dbSabCost(id), on = sb.lv === id, can = on || cash - spent >= cost; return `<button type="button" role="radio" aria-checked="${on}" class="st-sab-o${on ? " on" : ""}" data-db="sab" data-v="${id}"${can ? "" : " disabled"}><b>${esc(name)}</b><em>${cost} ${msym("paid")}</em><small>−${pts} na nota do alvo · ${Math.round(bf * 100)}% de chance de voltar contra você</small></button>`; }).join("")}</div></div>
+    <p class="st-sab-n">${msym("info")} Se der errado (backfire), o golpe cai na <b>sua</b> nota e 5% do seu fandom vai embora. O dinheiro é gasto de qualquer jeito. ${sb.lv && (sb.to == null || sb.to === "") ? "<b>Escolha o alvo.</b>" : ""}</p></section>`;
+}
 function dbWaitHtml(done, label) {
   if (!dbNet.on) return "";
   const missing = dbWaiting().filter((i) => !(done || {})[i]).map((i) => DB.teams[i].name);
@@ -1044,7 +1090,7 @@ function dbYearHtml() {
   const tag = (kind, id) => (lt && lt[kind] === id ? " <small class=\"st-was\">em alta em " + (yr - 1) + "</small>" : "") + (last && kind !== "choreo" && last.c[kind] === id ? " <small class=\"st-rep\">repetido</small>" : "");
   const opt = (kind, id, inner, cls) => `<button type="button" role="radio" aria-checked="${P[kind] === id}" class="st-opt ${cls}${P[kind] === id ? " on" : ""}" data-db="pick" data-k="${kind}" data-v="${id}">${inner}</button>`;
   const lab = (ic, c, t, sel) => `<div class="st-lab"><label>${msym(ic)}<span class="${c}"></span>${t}</label>${sel ? `<span>Selecionado: <b class="${c}">${esc(sel)}</b></span>` : ""}</div>`;
-  const sel = P.buy || [], spent = sel.reduce((a, id) => a + dbBuyCost(id), 0), BC = { train: "gold", mv: "sec", tour: "cyan" };
+  const sel = P.buy || [], sabOn = P.sab && P.sab.lv && P.sab.to != null && P.sab.to !== "", spent = sel.reduce((a, id) => a + dbBuyCost(id), 0) + (sabOn ? dbSabCost(P.sab.lv) : 0), BC = { train: "gold", mv: "sec", tour: "cyan" };
   const ok = P.genre && P.concept && P.choreo && P.train && (!o || P.offer);
   const miss = dbPickMissing(P, !!o).map(([, l]) => l);
   // fatigue forecast and the expected training gain, for the header, the training and the condition box
@@ -1076,6 +1122,7 @@ function dbYearHtml() {
           <span class="st-cond-bar"><i style="width:${fNext}%"></i></span>
           <p>${sel.some((b) => b === "train" || b === "tour") ? "Treino intensivo e turnê cansam o elenco." : "Sem treino intensivo nem turnê, o elenco descansa."} A exaustão reduz a nota do single${risk ? ` e <u>${plural(risk, "integrante corre", "integrantes correm")} risco direto de lesão</u> (acima de 60%)` : "; acima de 60% há risco de lesão"}.</p>
           <div class="st-cond-f"><small>Opcional. ${spent ? `Após os investimentos sobram <b>${cash - spent} moedas</b>.` : `Caixa: <b>${cash} moedas</b>.`}</small><small class="ter">As vendas do single rendem mais moedas no fim do ano.</small></div></div></div></div>
+    ${dbSabHtml(P, cash, spent)}
     ${dbStageCfgHtml(P)}
     <div class="st-cfg-f st-cfg2-f"><p>${msym("warning")}<span><b>Atenção:</b> repetir o mesmo gênero ou conceito de ${last ? yr - 1 : "um ano para o outro"} cansa o público e a crítica. Os rivais também escolhem sem saber as tendências.</span></p>
       <div class="st-cfg2-b"><button class="st-sbtn" type="button" data-db="auto">Escolher por mim (IA)</button>${dbNet.on ? "" : `<button class="st-sbtn" type="button" data-db="skip" title="O jogo escolhe por você até a graduação">Simular até o fim</button>`}<button class="st-launch" type="button" data-db="release"${ok ? "" : ` aria-disabled="true" title="Falta escolher: ${esc(miss.join(", "))}"`}>${msym("play_arrow", 1)} Lançar o comeback e sortear</button>${ok ? "" : `<small class="st-miss">${msym("info")} Falta escolher: <b>${esc(miss.join(", "))}</b></small>`}</div></div>
@@ -1140,13 +1187,17 @@ let dbSpinGo = 0;
 // ---------- the year's chart, live: for about 20 s the songs climb and fall (▲▼) as the "weeks" go by, the noise
 // getting smaller, until they stop on the year's final ranking and the 1st place gets the crown
 let dbCountT = 0;
-const DB_LIVE_STEPS = 14, DB_LIVE_MS = 2000, DB_LIVE_ROW = 64, DB_LIVE_LEAD = 1500; // about 30 s
+const DB_LIVE_STEPS = 14, DB_LIVE_ROW = 64;
+// how long the year's show lasts: the game's "Tempo de simulação" (0 = straight to the result; older games: 30 s)
+const dbSimSecs = () => { const v = DB && DB.setup ? DB.setup.sim : undefined; return v == null || v === "" ? 30 : Math.max(0, Math.min(30, Number(v) || 0)); };
+const dbLiveLead = () => Math.min(1500, dbSimSecs() * 50);
+const dbLiveMs = () => Math.max(100, (dbSimSecs() * 1000 - dbLiveLead()) / DB_LIVE_STEPS);
 // the chart's moves are drawn once per year (dbLocal.live) and follow the clock, so drawing the page again (another
 // player got ready, for example) goes on from the same moment instead of jumping to the end
 // the show's page (the numbers are filled by dbLivePaint)
 const DB_CAM = { center: ["CENTER", "Carisma S+", "stg", "Palco"], mvoc: ["VOCAL", "High note OK", "voc", "Estabilidade"], lvoc: ["VOCAL", "Harmonia OK", "voc", "Vocal"], mdan: ["DANCE", "Point hit!", "dan", "Stamina"], vis: ["VISUAL", "Viral pose", "vis", "Presença"], mrap: ["RAP", "Flow rápido", "rap", "Ritmo"], leader: ["LÍDER", "Liderança S", "stg", "Comando"] };
 function dbOnAirHtml(R, counting) {
-  const tot = ((DB_LIVE_LEAD + DB_LIVE_STEPS * DB_LIVE_MS) / 1000).toFixed(1);
+  const tot = ((dbLiveLead() + DB_LIVE_STEPS * dbLiveMs()) / 1000).toFixed(1);
   return `<section class="panel st-simh"><span class="st-glow st-g1"></span><span class="st-glow st-g2"></span>
     <div class="st-simh-l"><div class="st-simh-c"><span class="st-oachip${counting ? "" : " off"}"><i></i>${counting ? "On air" : "Encerrado"} • Promoção do comeback</span><span class="st-simc2">Ano ${DB.year}/${DB.years} • Ciclo ${DB.startYear + DB.year - 1}</span><span class="st-simc2 ter">${msym("cell_tower")} K-charts seed #${dbHash(DB.gid + ":" + DB.year) % 9000 + 1000}</span></div>
       <div class="st-simh-t"><h1>Simulação de charts &amp; tendências</h1><span>${dbNet.on ? `SALA_${esc(dbNet.room)}` : "PARTIDA_SOLO"} · ${R.rows.length} agências</span></div></div>
@@ -1186,9 +1237,9 @@ function dbShowHtml(R, counting, spin) {
           <div class="st-tags"><span class="cyan">#${esc((row.song || "").replace(/\W+/g, ""))}_AllKill</span><span class="pink">#${esc(dbName(DB_GENRES, R.trends.genre).replace(/\W+/g, ""))}</span><span>#${esc(me.name.replace(/\W+/g, ""))}</span></div></section>
       </div>
     </div>
-    ${counting ? `<div class="panel st-ctlbar"><div class="st-ctl-l"><button class="st-cb" type="button" data-db="livepause" title="Pausar / retomar">${msym("pause")}</button><button class="st-cb st-spd" type="button" data-db="livespeed" title="Acelerar">${msym("fast_forward")}<span>1x</span></button>
+    ${counting ? `<div class="panel st-ctlbar"><div class="st-ctl-l"><button class="st-cb" type="button" data-db="livepause" title="Pausar / retomar">${msym("pause")}</button><button class="st-cb st-spd" type="button" data-db="livespeed" title="Velocidade: 1x, 2x ou 4x">${msym("fast_forward")}<span>${(dbLocal.live && dbLocal.live.speed) || 1}x</span></button>
       <div class="st-ctl-s"><small>Status do ciclo</small><b id="st-cyc">Abrindo as paradas…</b></div></div>
-      <button class="st-ctl-go" type="button" data-db="countskip">Avançar para premiações e relatório ${msym("arrow_forward")}</button></div>` : ""}</div>`;
+      <button class="st-ctl-go" type="button" data-db="countskip">Pular para o resultado ${msym("skip_next")}</button></div>` : ""}</div>`;
 }
 // ---------- the year's show, live (Stitch "Comeback Showdown"): 30 s in which the songs' streams climb, the places
 // change, the music show wins come one by one, the room's chat reacts; it stops on the year's final ranking
@@ -1264,14 +1315,15 @@ function dbLiveChat(L, t) {
 function dbCountStart() {
   const key = dbSpinKey();
   const box = $("[data-db-count]"); if (!box) return dbCountDone();
+  if (dbSimSecs() === 0 && dbLocal.counted !== key) return dbCountDone(); // no show: straight to the result
   let L = dbLocal.live;
   if (!L || L.key !== key) L = dbLocal.live = dbLiveGen(DB.result);
   if (dbLocal.counted === key) { dbLivePaint(L, DB_LIVE_STEPS, true); return dbCountDone(); }
   dbLocal.counting = key; L.last = Date.now(); L.shownT = -1;
-  const total = DB_LIVE_LEAD + DB_LIVE_STEPS * DB_LIVE_MS;
+  const total = dbLiveLead() + DB_LIVE_STEPS * dbLiveMs();
   const tick = () => {
     const now = Date.now(); if (!L.paused) L.vt += (now - L.last) * L.speed; L.last = now;
-    const t = Math.max(0, Math.min(DB_LIVE_STEPS, Math.floor((L.vt - DB_LIVE_LEAD) / DB_LIVE_MS) + 1));
+    const t = Math.max(0, Math.min(DB_LIVE_STEPS, Math.floor((L.vt - dbLiveLead()) / dbLiveMs()) + 1));
     if (t !== L.shownT) { for (let u = L.shownT + 1; u <= t; u++) if (u > 0) dbLiveChat(L, u); L.shownT = t; }
     dbLivePaint(L, t, false, Math.min(total, L.vt));
     if (L.vt >= total + 2600) { clearInterval(dbCountT); dbCountDone(); }
@@ -1282,7 +1334,7 @@ function dbCountStart() {
 // draws the show at step t (vt: the show's own clock, for the smooth parts)
 const DB_LINE_C = ["#ddb8ff", "#fbbf24", "#34d399", "#fb7185", "#818cf8", "#fb923c", "#a3e635", "#f472b6", "#94a3b8", "#67e8f9", "#c4b5fd"];
 function dbLivePaint(L, t, done, vt) {
-  const total = DB_LIVE_LEAD + DB_LIVE_STEPS * DB_LIVE_MS; if (vt == null) vt = total;
+  const total = dbLiveLead() + DB_LIVE_STEPS * dbLiveMs(); if (vt == null) vt = total;
   const R = DB.result, mi = dbMeI(), P = L.pos[t], N = R.rows.length, T = DB_LIVE_STEPS;
   const $id = (x) => document.getElementById(x);
   const left = Math.max(0, total - vt);
@@ -1294,13 +1346,14 @@ function dbLivePaint(L, t, done, vt) {
   if ($id("st-cyc")) $id("st-cyc").textContent = done || t >= T ? "Calculando premiações de final de temporada…" : t ? `Semana ${t} de ${T} nas paradas` : "Abrindo as paradas…";
   L.listen += Math.floor((Math.random() * 800 + 400) * (L.paused ? 0 : L.speed));
   if ($id("st-listen")) $id("st-listen").textContent = L.listen.toLocaleString("pt-BR");
-  const tot = (u) => Object.values(L.cum[u]).reduce((a, b) => a + b, 0), rate = t > 0 ? Math.round((tot(t) - tot(t - 1)) / (DB_LIVE_MS / 1000) * (.9 + Math.random() * .2)) : 0;
+  const tot = (u) => Object.values(L.cum[u]).reduce((a, b) => a + b, 0), rate = t > 0 ? Math.round((tot(t) - tot(t - 1)) / (dbLiveMs() / 1000) * (.9 + Math.random() * .2)) : 0;
   if ($id("st-rate")) $id("st-rate").textContent = "+" + rate.toLocaleString("pt-BR") + "/seg";
   const myP = P[mi], st = $id("st-status");
+  if (!done) { if (L.myPos != null && myP < L.myPos) dbSfx("up"); L.myPos = myP; }
   if (st) { st.textContent = done || t >= T ? (myP === 0 ? "🏆 All-kill finalizado com vitória!" : `Finalizado em #${myP + 1}`) : myP === 0 ? "Você em #1 disputando all-kill!" : `Você em #${myP + 1}`; st.className = "st-status-b" + (myP === 0 ? " win" : "") + (done || t >= T ? " end" : ""); }
   // the line chart: my song against the leader (or the 2nd, when I lead)
   const rv = Object.keys(P).map(Number).filter((i) => i !== mi).sort((a, b) => P[a] - P[b])[0];
-  const maxY = Math.max(...Object.values(L.fin)) || 1, tf = Math.max(0, Math.min(T, (vt - DB_LIVE_LEAD) / DB_LIVE_MS + 1));
+  const maxY = Math.max(...Object.values(L.fin)) || 1, tf = Math.max(0, Math.min(T, (vt - dbLiveLead()) / dbLiveMs() + 1));
   const pts = (i) => { const out = []; for (let u = 0; u <= Math.floor(tf); u++) out.push([u, L.cum[u][i]]); if (tf % 1 && tf < T) { const a = L.cum[Math.floor(tf)][i], b = L.cum[Math.ceil(tf)][i]; out.push([tf, a + (b - a) * (tf % 1)]); } return out.map(([u, v]) => [(u / T) * 500, 116 - (v / maxY) * 104]); };
   const path = (p) => p.map(([x, y], k) => (k ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
   const pm = pts(mi), pr = rv != null ? pts(rv) : [];
@@ -1337,7 +1390,7 @@ function dbLivePaint(L, t, done, vt) {
   const W = L.wins[t], byW = Object.keys(W).map(Number).sort((a, b) => W[b] - W[a] || P[a] - P[b]), myRank = byW.indexOf(mi) + 1, prevW = t > 0 ? L.wins[t - 1][mi] : 0;
   const row = R.rows.find((r) => r.i === mi) || {}, frac = t / T;
   if ($id("st-streams")) $id("st-streams").textContent = (L.cum[t][mi] * 12).toLocaleString("pt-BR");
-  if ($id("st-srate")) $id("st-srate").textContent = "+" + dbFmtSt(Math.round(((L.cum[t][mi] - (t ? L.cum[t - 1][mi] : 0)) * 12) / (DB_LIVE_MS / 1000))) + "/segundo";
+  if ($id("st-srate")) $id("st-srate").textContent = "+" + dbFmtSt(Math.round(((L.cum[t][mi] - (t ? L.cum[t - 1][mi] : 0)) * 12) / (dbLiveMs() / 1000))) + "/segundo";
   const sales = Math.round((row.sales || 0) * frac);
   if ($id("st-sales")) $id("st-sales").textContent = sales.toLocaleString("pt-BR");
   if ($id("st-cert")) $id("st-cert").textContent = sales >= 1e6 ? "Million seller" : sales >= 250000 ? "Certificação platina" : sales >= 100000 ? "Certificação ouro" : sales >= 30000 ? "Certificação prata" : "Contando as vendas…";
@@ -1351,7 +1404,11 @@ function dbLivePaint(L, t, done, vt) {
 function dbCountDone() {
   clearTimeout(dbCountT); clearInterval(dbCountT); if (!DB) return;
   const key = dbSpinKey();
-  if (dbLocal.counted !== key) { dbLocal.counted = key; dbRender(); return; } // drawn again: the final ranking, standing still
+  if (dbLocal.counted !== key) { // drawn again: the final ranking, standing still
+    dbLocal.counted = key; const mine = DB.result && DB.result.rows.find((r) => r.i === dbMeI());
+    if (mine && mine.rank === 1) dbSfx("trophy");
+    dbRender(); return;
+  }
   const rest = $(".db-yr-rest"); if (rest) rest.hidden = false;
   // the awards come right after the chart, one at a time (only the first time they are shown)
   const awp = $(".db-awp.anim"); if (awp && dbLocal.awardsShown !== key) { awp.scrollIntoView({ behavior: "smooth", block: "start" }); }
@@ -1378,7 +1435,7 @@ function dbEvoHtml(t, TR) {
     <div class="st-evos">${cards}</div></section>`;
 }
 // the comeback's analysis: a critic's grade (music, visual, stage) and what moved the score this year
-const DB_NOTE_BAD = /saturado|repetiu|fora de posição|cansado|lesão|lesões|pressão|não ajudou|dividiu|atrapalhou|plágio|rumor/i;
+const DB_NOTE_BAD = /saturado|repetiu|fora de posição|cansado|lesão|lesões|pressão|não ajudou|dividiu|atrapalhou|plágio|rumor|sabotagem/i;
 function dbAnalysisHtml(R, me, t, mi) {
   const p = dbPower(t), w = (list, id) => (list.find((x) => x[0] === id) || [, , {}])[2];
   const music = Math.round(dbFit(p, w(DB_GENRES, me.c.genre))), visual = Math.round(dbFit(p, w(DB_CONCEPTS, me.c.concept))), stage = Math.round((dbFit(p, w(DB_CHOREOS, me.c.choreo)) + dbFormFit(t)) / 2);
@@ -1409,6 +1466,28 @@ function dbVoteShare(R, ti) {
   const sum = rows.reduce((a, r) => a + w(r), 0), me = rows.find((r) => r.i === ti);
   return me ? Math.max(8, Math.min(78, (w(me) / sum) * 100)) : 0;
 }
+function dbNewsHtml(R, mi) {
+  const yr = DB.startYear + DB.year - 1, nm = (i) => (DB.teams[i] || {}).name || "?", rows = [...R.rows].sort((a, b) => a.rank - b.rank), top = rows[0], mine = R.rows.find((r) => r.i === mi);
+  const prev = (i) => { const h = (DB.teams[i] || {}).hist || []; return h.length >= 2 ? h[h.length - 2].rank : null; };
+  const out = [];
+  if (top) out.push(["trophy", "gold", `${nm(top.i)} fecha ${yr} em #1 com “${top.song}”`, `Pico #${top.peak} nas paradas e ${plural(top.wins || 0, "vitória", "vitórias")} em programas musicais.`]);
+  const dae = R.awards.filter((a) => a.name.startsWith("Daesang"));
+  if (dae.length) out.push(["workspace_premium", "pri", dae.length > 1 && dae.every((a) => a.ti === dae[0].ti) ? `${dae[0].who} faz a limpa: ${dae.length} Daesangs` : `${dae[0].who} leva o ${dae[0].name}`, dae.length > 1 && !dae.every((a) => a.ti === dae[0].ti) ? `Também premiados: ${[...new Set(dae.slice(1).map((a) => a.who))].join(", ")}.` : "A noite mais importante do K-pop teve dono."]);
+  if (mine) {
+    const p = prev(mi), d = p ? p - mine.rank : 0;
+    if (mine.rank !== 1) out.push([d > 0 ? "trending_up" : d < 0 ? "trending_down" : "equalizer", d < 0 ? "rose" : "cyan", d > 1 ? `${nm(mi)} sobe ${d} posições e termina em #${mine.rank}` : d < -1 ? `${nm(mi)} cai ${-d} posições e fecha em #${mine.rank}` : `${nm(mi)} termina o ano em #${mine.rank}`, `“${mine.song}” chegou ao pico #${mine.peak}${mine.happen ? `; ${mine.happen.toLowerCase()}` : ""}.`]);
+  }
+  const sb = (R.sabs || []).slice().sort((a, b) => (b.by === mi || b.to === mi) - (a.by === mi || a.to === mi))[0];
+  if (sb) out.push(["theater_comedy", sb.ok ? "vio" : "rose", sb.ok ? `${nm(sb.to)} vira alvo de ${sb.lv === "forte" ? "escândalo plantado" : "boatos"} e perde força` : `Sabotagem de ${nm(sb.by)} contra ${nm(sb.to)} é descoberta`, sb.ok ? "Ninguém assumiu a autoria, mas a internet tem suspeitos." : `O tiro saiu pela culatra: ${nm(sb.by)} perde nota e fãs.`]);
+  const ev = (R.live || []).map((e) => [e, DB_LIVE_EV.find((x) => x[0] === e.id)]).filter(([e, d]) => d && e.ti >= 0);
+  if (ev.length) { const [e, d] = ev[dbHash(DB.gid + yr) % ev.length]; let good = true; try { good = Number(d[3]({})) >= 0; } catch (x) {} out.push([d[1], good ? "cyan" : "rose", `${d[2]}: ${nm(e.ti)} ${good ? "rouba a cena" : "no centro da polêmica"}`, "Aconteceu ao vivo durante a promoção do comeback."]); }
+  const trend = R.trends && R.trends.genre, hit = trend ? R.rows.filter((r) => r.c && r.c.genre === trend).map((r) => nm(r.i)) : [];
+  if (trend) out.push(["local_fire_department", "gold", `${dbName(DB_GENRES, trend)} domina ${yr}`, hit.length ? `Acertaram a tendência: ${hit.join(", ")}.` : "Nenhum grupo apostou nesse som este ano."]);
+  const hurt = R.rows.filter((r) => (r.inj || []).length);
+  if (hurt.length) out.push(["healing", "rose", `Fadiga cobra o preço: ${plural(hurt.reduce((a, r) => a + r.inj.length, 0), "lesão", "lesões")} no ano`, hurt.map((r) => `${nm(r.i)} (${r.inj.map((id) => DB.idols[id].name).join(", ")})`).join(" · ")]);
+  return `<section class="panel st-hl"><div class="st-hl-h">${msym("newspaper")}<h3>Manchetes de ${yr}</h3><span>K-Media Daily</span></div>
+    <div class="st-hl-l">${out.slice(0, 4).map(([ic, c, h, sub], k) => `<article class="st-hl-i${k === 0 ? " big" : ""}" style="--k:${k}"><span class="st-hl-ic ${c}">${msym(ic)}</span><div><h4>${esc(h)}</h4><p>${esc(sub)}</p></div></article>`).join("")}</div></section>`;
+}
 function dbRecapHtml(R, me, t, TR, mi, key) {
   const yr = DB.startYear + DB.year - 1, mine = (a) => a.ti === mi || (a.me && !dbNet.on), row = (ti) => R.rows.find((r) => r.i === ti) || {};
   const myAw = R.awards.filter(mine), dae = myAw.filter((a) => a.name.startsWith("Daesang")).length;
@@ -1429,7 +1508,10 @@ function dbRecapHtml(R, me, t, TR, mi, key) {
     ...(R.duels || []).filter((d) => d.a === mi || d.b === mi).map((d) => { const o = DB.teams[d.a === mi ? d.b : d.a]; return ["swords", d.win === mi ? "good" : "bad", `Duelo de ex-colegas (${esc(d.groups.join(", "))}) contra ${esc(o.name)}: ${d.win === mi ? "<b>você venceu</b> e ganhou fãs" : "<b>você perdeu</b> alguns fãs"}`]; }),
     me.happen && ["campaign", "", esc(me.happen)],
     ...(R.live || []).filter((e) => e.ti === mi).map((e) => { const d = DB_LIVE_EV.find((x) => x[0] === e.id) || []; return [d[1] || "bolt", e.d > 0 ? "good" : "bad", `Ao vivo nas paradas: ${esc(d[2] || "")} (${e.d > 0 ? "+" : ""}${e.d} na nota)`]; }),
-    ...(me.inj || []).map((id) => ["healing", "bad", `${esc(DB.idols[id].name)} se lesionou por excesso de fadiga e ficou parte do ano fora dos palcos`])].filter(Boolean);
+    ...(me.inj || []).map((id) => ["healing", "bad", `${esc(DB.idols[id].name)} se lesionou por excesso de fadiga e ficou parte do ano fora dos palcos`]),
+    ...(R.sabs || []).filter((x) => x.by === mi).map((x) => x.ok ? ["theater_comedy", "good", `Sua sabotagem contra ${esc(DB.teams[x.to].name)} funcionou: −${x.pts} na nota deles (custou ${x.cost} moedas)`] : ["theater_comedy", "bad", `Sua sabotagem contra ${esc(DB.teams[x.to].name)} foi descoberta: −${x.pts} na sua nota e 5% do fandom foi embora`]),
+    ...(R.sabs || []).filter((x) => x.to === mi && x.ok).map((x) => ["theater_comedy", "bad", `${esc(DB.teams[x.by].name)} sabotou o seu comeback: −${x.pts} na nota`]),
+    ...(R.sabs || []).filter((x) => x.to === mi && !x.ok).map((x) => ["shield", "good", `${esc(DB.teams[x.by].name)} tentou sabotar vocês, mas foi pego no flagra`])].filter(Boolean);
   const notes = [...new Set(me.notes || [])].filter((n) => n !== me.happen && !(me.offer && me.offer.text === n));
   // the money
   const buys = (me.buys || []).map((b) => [DB_BUYS.find((x) => x[0] === b), dbBuyCost(b)]), spent = buys.reduce((s, b) => s + b[1], 0), inc = me.income || 0, net = inc - spent;
@@ -1437,7 +1519,7 @@ function dbRecapHtml(R, me, t, TR, mi, key) {
   const prevF = t.hist.length >= 2 ? t.hist[t.hist.length - 2].fandom : 1000, fg = Math.round((t.fandom / Math.max(1, prevF) - 1) * 100);
   const line = (ic, c, title, sub, val, neg) => `<div class="st-fl${neg ? " neg" : ""}"><span class="st-fl-ic ${c}">${msym(ic)}</span><div><b>${title}</b><small>${sub}</small></div><em>${val}</em></div>`;
   const nextY = DB.year >= DB.years;
-  return `<div class="st-recap">
+  return `<div class="st-recap">${dbNewsHtml(R, mi)}
     <div class="st-rc-top"><div class="st-rc-chips"><span class="st-rc-chip"><i class="st-live"></i> Ano ${DB.year} / ${DB.years} (${yr}) · Resultado anual</span><span class="st-rc-chip sec">${msym("verified")} ${esc(t.name)}</span></div>
       <div class="st-rc-hl"><div><p class="st-rc-k"><span>K-Media official recap</span> • Cerimônias de inverno &amp; acerto do Hanteo</p>
         <h1>Premiações anuais &amp; <span>relatório financeiro</span></h1>
@@ -1665,9 +1747,36 @@ function dbShare(o) {
 }
 
 
+// ---------- short sounds, made in the browser (no files): the hammer, a place gained in the chart, the year's #1.
+// On by default; the speaker button (top bar) turns them off, for this browser
+let dbAudio = null;
+const dbSoundOn = () => lsGet("mujin_db_sound", "1") !== "0";
+const dbSoundBtn = () => `<button class="btn sm ghost st-sndb" type="button" data-db="sound" aria-pressed="${dbSoundOn()}" title="${dbSoundOn() ? "Desligar os sons" : "Ligar os sons"}">${msym(dbSoundOn() ? "volume_up" : "volume_off")}</button>`;
+function dbSfx(kind) {
+  if (!dbSoundOn()) return;
+  try {
+    const A = dbAudio || (dbAudio = new (window.AudioContext || window.webkitAudioContext)()); if (A.state === "suspended") A.resume();
+    const t0 = A.currentTime;
+    const tone = (f, at, dur, type, vol, f2) => {
+      const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0 + at);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + at + dur);
+      g.gain.setValueAtTime(.0001, t0 + at); g.gain.exponentialRampToValueAtTime(vol, t0 + at + .012); g.gain.exponentialRampToValueAtTime(.0001, t0 + at + dur);
+      o.connect(g).connect(A.destination); o.start(t0 + at); o.stop(t0 + at + dur + .03);
+    };
+    if (kind === "hammer") { tone(170, 0, .22, "triangle", .3, 55); tone(1200, 0, .04, "square", .04); tone(140, .16, .18, "triangle", .18, 50); }
+    else if (kind === "up") { tone(523, 0, .1, "sine", .1, 784); tone(784, .09, .14, "sine", .09, 1046); }
+    else if (kind === "trophy") [523, 659, 784, 1047, 1319].forEach((f, k) => tone(f, k * .11, k === 4 ? .6 : .3, "triangle", .12));
+  } catch (e) {}
+}
 // solo: leave the game at any moment (two clicks, the game is lost)
-const dbQuitBarHtml = () => `<div class="st-quitbar"><span>${msym("smart_toy")} Partida solo contra bots · ${esc(dbMe().name)}${dbPd(dbMe()) ? ` · ${esc(dbPd(dbMe()))}` : ""}</span><button class="btn sm ghost${dbLocal.quitArm ? " danger" : ""}" type="button" data-db="quit">${msym("logout")} ${dbLocal.quitArm ? "Sair mesmo? A partida será perdida" : "Sair da partida"}</button></div>`;
-function renderDebut() { const el = $("#debut-body"); if (!el) return; const page = debutHtml(); el.innerHTML = (dbNet.on && DB && typeof dbNetBarHtml === "function" ? dbNetBarHtml() : !dbNet.on && DB && DB.phase !== "final" ? dbQuitBarHtml() : "") + page; if (DB && DB.phase === "auction") dbLotPaint(); if (DB && DB.phase === "final") dbHallAdd();
+const dbQuitBarHtml = () => `<div class="st-quitbar"><span>${msym("smart_toy")} Partida solo contra bots · ${esc(dbMe().name)}${dbPd(dbMe()) ? ` · ${esc(dbPd(dbMe()))}` : ""}</span><span class="st-quit-a">${dbSoundBtn()}<button class="btn sm ghost${dbLocal.quitArm ? " danger" : ""}" type="button" data-db="quit">${msym("logout")} ${dbLocal.quitArm ? "Sair mesmo? A partida será perdida" : "Sair da partida"}</button></span></div>`;
+function dbSoldSound() {
+  const k = DB && DB.sold ? `${DB.gid}:${DB.lotN}:${DB.sold.id}` : "";
+  if (dbLocal.soldSeen === undefined) { dbLocal.soldSeen = k; return; }
+  if (k && k !== dbLocal.soldSeen && DB.phase === "auction" && DB.sold.ti >= 0) dbSfx("hammer");
+  dbLocal.soldSeen = k;
+}
+function renderDebut() { const el = $("#debut-body"); if (!el) return; dbSoldSound(); const page = debutHtml(); el.innerHTML = (dbNet.on && DB && typeof dbNetBarHtml === "function" ? dbNetBarHtml() : !dbNet.on && DB && DB.phase !== "final" ? dbQuitBarHtml() : "") + page; if (DB && DB.phase === "auction") dbLotPaint(); if (DB && DB.phase === "final") dbHallAdd();
   // when the auction starts, once per game: bring it into view (on a phone, the idol card right under the site's bar,
   // so the idol, the clock and the buttons are on the same screen)
   if (DB && DB.phase === "auction" && dbLocal.auctionSeen !== (DB.gid || "solo") && $(".st-show")) {
@@ -1817,7 +1926,7 @@ document.addEventListener("submit", async (ev) => {
   const f = ev.target.closest && ev.target.closest("[data-db-setup]"); if (!f) return;
   ev.preventDefault();
   if (dbNet.on) return;
-  await dbStart({ name: f.name.value.trim().slice(0, 24) || "Meu grupo", pd: f.pd.value.trim().slice(0, 28), size: Number(f.size.value), rivals: Number(f.rivals.value), kind: f.kind.value, hide: f.hide.value === "1", extra: Number(f.extra.value) || 3, coins: Number(f.coins.value) || 100, years: f.years.value });
+  await dbStart({ name: f.name.value.trim().slice(0, 24) || "Meu grupo", pd: f.pd.value.trim().slice(0, 28), size: Number(f.size.value), rivals: Number(f.rivals.value), kind: f.kind.value, hide: f.hide.value === "1", extra: Number(f.extra.value) || 3, coins: Number(f.coins.value) || 100, years: f.years.value, sim: Number(f.sim.value) });
 });
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest && ev.target.closest("[data-db]"); if (!b || !DB) return;
@@ -1835,10 +1944,11 @@ document.addEventListener("click", (ev) => {
   else if (act === "ready" || act === "debut" || act === "next") dbDo({ a: "ready" });
   else if (act === "force") dbDo({ a: "force" });
   else if (act === "pick") { dbLocal.pick = { ...(dbLocal.pick || {}), [b.dataset.k]: b.dataset.v }; dbRender(); }
+  else if (act === "sab") { const cur = (dbLocal.pick || {}).sab || {}; dbLocal.pick = { ...(dbLocal.pick || {}), sab: cur.lv === b.dataset.v ? { to: cur.to } : { ...cur, lv: b.dataset.v } }; dbRender(); }
   else if (act === "buy") { const cur = new Set((dbLocal.pick || {}).buy || []); if (cur.has(b.dataset.v)) cur.delete(b.dataset.v); else cur.add(b.dataset.v); dbLocal.pick = { ...(dbLocal.pick || {}), buy: [...cur] }; dbRender(); }
   else if (act === "auto" || act === "skip") {
     const c = dbBotChoice({ ...dbMe(), style: { trend: .5 } }, DB.lastTrends, dbMe().hist[dbMe().hist.length - 1]);
-    if (act === "auto") { dbLocal.pick = { ...c, offer: (dbLocal.pick || {}).offer, buy: (dbLocal.pick || {}).buy || [] }; dbRender(); return; }
+    if (act === "auto") { const c2 = { ...c }; delete c2.sab; dbLocal.pick = { ...c2, offer: (dbLocal.pick || {}).offer, buy: (dbLocal.pick || {}).buy || [], ...((dbLocal.pick || {}).sab ? { sab: dbLocal.pick.sab } : {}) }; dbRender(); return; }
     if (dbNet.on) return;
     // the rest of the career, chosen by the game (solo only)
     while (true) { dbRunYear({ 0: dbBotChoice({ ...dbMe(), style: { trend: .5 } }, DB.lastTrends, dbMe().hist[dbMe().hist.length - 1]) }); if (DB.year >= DB.years) break; DB.year++; }
@@ -1849,15 +1959,16 @@ document.addEventListener("click", (ev) => {
     if (!miss.length) { dbLocal.pick = {}; dbDo({ a: "pick", c: P }); return; }
     // something is still missing (often the year's offer, at the top of the page): say what and go there
     toast("Falta escolher: " + miss.map(([, l]) => l).join(", ") + ".");
-    const el = document.querySelector(`#v-debut [data-db="pick"][data-k="${miss[0][0]}"]`), box = el && (el.closest(".db-offer, .st-blk, .st-trbox") || el);
+    const el = miss[0][0] === "sab" ? document.querySelector("#v-debut .st-sab select") : document.querySelector(`#v-debut [data-db="pick"][data-k="${miss[0][0]}"]`), box = el && (el.closest(".db-offer, .st-blk, .st-trbox, .st-sab") || el);
     if (box) { box.scrollIntoView({ behavior: "smooth", block: "center" }); box.classList.remove("st-flash"); void box.offsetWidth; box.classList.add("st-flash"); }
   }
   else if (act === "share") dbShareOpen();
   else if (act === "spinskip") dbSpinDone(true);
   else if (act === "charttab") { dbLocal.chartTab = Number(b.dataset.v) || 0; for (const x of document.querySelectorAll("[data-db=charttab]")) { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); } }
   else if (act === "countskip") dbCountDone();
-  else if (act === "livespeed" && dbLocal.live) { dbLocal.live.speed = dbLocal.live.speed === 1 ? 2 : 1; b.querySelector("span:last-child").textContent = dbLocal.live.speed + "x"; b.classList.toggle("on", dbLocal.live.speed === 2); }
+  else if (act === "livespeed" && dbLocal.live) { dbLocal.live.speed = dbLocal.live.speed >= 4 ? 1 : dbLocal.live.speed * 2; b.querySelector("span:last-child").textContent = dbLocal.live.speed + "x"; b.classList.toggle("on", dbLocal.live.speed > 1); }
   else if (act === "livepause" && dbLocal.live) { dbLocal.live.paused = !dbLocal.live.paused; b.querySelector(".msym").textContent = dbLocal.live.paused ? "play_arrow" : "pause"; b.classList.toggle("on", dbLocal.live.paused); }
+  else if (act === "sound") { lsSet("mujin_db_sound", dbSoundOn() ? "0" : "1"); if (dbSoundOn()) dbSfx("up"); dbRender(); }
   else if (act === "quit") {
     if (!dbLocal.quitArm) { dbLocal.quitArm = true; dbRender(); clearTimeout(dbLocal.quitT); dbLocal.quitT = setTimeout(() => { dbLocal.quitArm = false; if (DB) dbRender(); }, 4000); return; }
     dbLocal.quitArm = false; clearTimeout(dbTimer); clearTimeout(dbLocal.quitT); clearTimeout(dbSpinT); clearTimeout(dbSpinGo); clearInterval(dbCountT); if (dbLocal.live) dbLocal.live.paused = true; dbLocal.live = null;
