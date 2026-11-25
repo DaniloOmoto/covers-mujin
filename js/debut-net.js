@@ -9,7 +9,8 @@
 // (the whole game, gzip + base64, in parts if big) · lot {seq, lot} (a bid: only the lot) · act {a, …} (a player's
 // action, to the host) · deny {to, why} · closed (the host ended the room). Every message has from (the player id)
 // and the host's have now (its clock, for the lot's timer).
-const DBN_ABLY_SRC = "https://cdn.jsdelivr.net/npm/ably@2.29.0/build/ably.min.js";
+// Ably's client for browsers (accounts on the new per-user pricing refuse the old "ably" 2.x package, error 40168)
+const DBN_ABLY_SRC = "https://cdn.jsdelivr.net/npm/@ably/pubsub-device@3.1.0/dist/cdn/ably.min.js";
 const DBN_ROOM = "mujin_debut_room", DBN_PID = "mujin_debut_pid", DBN_MAX = 10, DBN_PART = 45000;
 const dbn = { t: null, lobby: null, here: new Set(), conn: "", err: "", seq: 0, applied: 0, parts: {}, q: Promise.resolve(), pushT: 0, paintT: 0, joinCode: "", hostSeen: 0 };
 const DBN_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -30,7 +31,7 @@ const dbnLink = () => location.origin + "/#debut/" + dbNet.room;
 
 // ---------- transports
 async function dbnAblyLoad() {
-  if (window.Ably) return;
+  if (window.AblyPubSub) return;
   await new Promise((ok, no) => { const s = document.createElement("script"); s.src = DBN_ABLY_SRC; s.onload = ok; s.onerror = () => no(new Error("Não foi possível carregar o Ably.")); document.head.appendChild(s); });
 }
 async function dbnToken(pid) {
@@ -42,7 +43,7 @@ async function dbnToken(pid) {
 async function dbnAbly(room, pid, on) {
   await dbnToken(pid); // a clear message now if the server has no key
   await dbnAblyLoad();
-  const client = new Ably.Realtime({ clientId: pid, echoMessages: false,
+  const client = AblyPubSub.createClient({ clientId: pid, echoMessages: false,
     authCallback: (params, cb) => { dbnToken(pid).then((t) => cb(null, t), (e) => cb(e.message, null)); } });
   const ch = client.channels.get("debut:" + room);
   const pres = () => ch.presence.get().then((list) => on.presence(list.map((m) => ({ pid: m.clientId, data: m.data })))).catch(() => {});
