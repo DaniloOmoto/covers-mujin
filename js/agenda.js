@@ -53,6 +53,7 @@ async function loadAgenda() {
     if (state.ytPromo && state.ytPromo.on && (!state.yt || ytWas !== JSON.stringify(state.ytPromo)) && typeof ytLoad === "function") ytLoad();
     state.specials = j.specials || [];
     state.spLayout = j.spLayout || state.spLayout;
+    if (typeof dbGameOn === "function") dbGameOn(!!j.gameOn);
   } catch (e) {}
   if (typeof spGlobal === "function") spGlobal();
   state.agLoaded = true;
