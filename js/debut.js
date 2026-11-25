@@ -828,11 +828,46 @@ function dbWaitHtml(done, label) {
 }
 const dbReadyBtn = (label) => { const done = dbNet.on && (DB.ready || {})[dbMeI()]; return done ? `<button class="btn primary" type="button" disabled>✓ Pronto</button>` : `<button class="btn primary" type="button" data-db="ready">${label}</button>`; };
 function dbRevealHtml() {
-  return `<section class="panel db-hero"><h2>Os grupos estão formados</h2><p>Agora começa a carreira: ${DB.years} anos, do debut à graduação. O seu grupo e ${plural(DB.teams.length - 1, "rival", "rivais")}${dbNet.on ? ` (${plural(dbHumans().length - 1, "de outro jogador", "de outros jogadores")})` : ""} vão disputar as paradas, os programas musicais e as premiações. Antes do debut, defina a formação. As <b>${dbCash(dbMe())}</b> moedas que sobraram do leilão viram o caixa da agência, para investir a cada ano.</p>${DB.setup.hide ? `<p class="db-secret">🎭 Os atributos estavam escondidos no leilão: agora eles foram revelados. Veja quem você levou!</p>` : ""}</section>
-    <section class="panel db-form"><div class="panel-head"><h2>Formação de ${esc(dbMe().name)}</h2></div>${dbFormHtml()}
-      ${(() => { const rv = dbRivals(dbMeI()), c = dbChem(dbMe()); return c.bonus || rv.length ? `<div class="db-chemp">${c.bonus ? `<p>🧪 <b>Química +${Math.round(c.bonus)}</b>: ${c.list.map(([g, n]) => `${n} ex-integrantes de ${esc(g)}`).join(", ")} no seu grupo.</p>` : ""}${rv.length ? `<p>⚔️ <b>Rivais</b>: ${rv.map((x) => `${esc(DB.teams[x.j].name)} (${esc(x.groups.join(", "))})`).join(" · ")}. Todo ano o melhor do duelo ganha fãs do outro.</p>` : ""}</div>` : ""; })()}
-      <div class="db-acts">${dbReadyBtn("Fazer o debut")}</div>${dbWaitHtml(DB.ready, "Esperando a formação de")}</section>
-    <div class="db-teams">${DB.teams.map(dbTeamCard).join("")}</div>`;
+  const me = dbMe(), mi = dbMeI(), yr = DB.startYear, P = dbPower(me), n = DB.teams.length;
+  const powers = DB.teams.map((t) => dbPower(t)), rankOf = (k) => powers.filter((p) => p[k] > P[k]).length + 1;
+  const best = DB_STATS.map(([k]) => k).sort((a, b) => P[b] - P[a]), f = dbForm(me);
+  const star = me.members.map((id) => DB.idols[id]).sort((a, b) => b.s[best[0]] - a.s[best[0]])[0];
+  const genre = DB_GENRES.map((g) => [g, dbFit(P, g[2])]).sort((a, b) => b[1] - a[1])[0][0];
+  const rivals = new Set(dbRivals(mi).map((x) => x.j));
+  const order = [mi, ...DB.teams.map((t, i) => i).filter((i) => i !== mi).sort((a, b) => dbFormFit(DB.teams[b]) - dbFormFit(DB.teams[a]))];
+  const synLbl = (v) => (v >= 82 ? "Excelente sinergia" : v >= 76 ? "Alta sinergia" : v >= 68 ? "Sinergia moderada" : "Sinergia baixa");
+  const card = (i, k) => {
+    const t = DB.teams[i], p = powers[i], fit = Math.round(dbFormFit(t)), c = dbChem(t), fm = dbForm(t), top = DB_STATS.map(([s]) => s).sort((a, b) => p[b] - p[a])[0], isMe = i === mi, isRv = rivals.has(i);
+    return `<div class="st-gc${isMe ? " me" : ""}${isRv ? " rv" : ""}">${isMe ? `<span class="st-gc-flag">Seu grupo</span>` : isRv ? `<span class="st-gc-flag rv">${msym("swords")} Rival histórico</span>` : ""}
+      <div class="st-gc-h"><div><b>${dbHuman(t) && dbNet.on && !isMe ? "👤 " : ""}${esc(t.name)}</b><small>${isMe ? `${dbNet.on ? "Sua agência" : "Agência do Tohr"} · Rookie` : isRv ? `Duelo de geração (${esc(dbRivals(mi).find((x) => x.j === i).groups.join(" / "))})` : dbHuman(t) && dbNet.on ? "Agência de outro jogador" : `Agência rival #${k}`}</small></div>
+        <div class="st-gc-fit"><b>${fit}<small>/100</small></b><em>${synLbl(fit)}</em></div></div>
+      <div class="st-gc-radar">${dbRadar(Object.fromEntries(DB_STATS.map(([s]) => [s, Math.round(p[s])])), 190, "Poder de " + t.name)}</div>
+      <div class="st-gc-chem">${msym(c.bonus ? "hub" : "sentiment_neutral")}<span>${c.bonus ? `Química +${Math.round(c.bonus)}: ${c.list.map(([g, m]) => `${m}× ${esc(g)}`).join(", ")}` : "Sem química de ex-colegas"}</span></div>
+      <ul class="st-gc-m">${dbSlots().map((pos) => { const x = DB.idols[fm[pos[0]]]; return x ? `<li><span>${esc(x.name)}</span><em data-p="${pos[0]}">${esc(pos[1])}</em></li>` : ""; }).join("")}</ul>
+      <p class="st-gc-f">${isMe ? `${msym("stars")} Escalação pronta para a estreia` : `Poder de fogo: ${esc(DB_STAT_LONG[top] || top)} (${Math.round(p[top])})`}</p></div>`;
+  };
+  const ready = dbNet.on && (DB.ready || {})[mi];
+  return `<section class="st-rvhero"><span class="st-hh-g1"></span><span class="st-hh-g2"></span>
+      <div class="st-rvhero-top"><div class="st-rv-chips"><span class="pri"><i></i>Draft concluído</span><span class="ter">Temporada ${yr} · Ano 01</span><span>${plural(n, "grupo inscrito", "grupos inscritos")}</span></div>
+        <div class="st-ycash"><span>${msym("account_balance_wallet")}</span><div><small>Caixa inicial de carreira</small><b>${fmtN(dbCash(me), 0)} <em>moedas</em></b></div></div></div>
+      <h1>Os grupos estão formados! A era do Debut começou</h1>
+      <p>Agora começa a trajetória oficial: <strong>${DB.years} anos</strong> de carreira, do showcase de estreia até a graduação. Seu grupo e ${plural(n - 1, "rival", "rivais")}${dbNet.on ? ` (${plural(dbHumans().length - 1, "de outro jogador", "de outros jogadores")})` : ""} vão disputar as paradas (<span class="pri">MelOn</span>, <span class="ter">Circle Chart</span>), os troféus dos programas musicais e as premiações de fim de ano. As moedas que sobraram do leilão viram o caixa da agência, para investir a cada ano.</p>
+      ${DB.setup.hide ? `<p class="db-secret">🎭 Os atributos estavam escondidos no leilão: agora eles foram revelados. Veja quem você levou!</p>` : ""}
+      <div class="st-rvhero-f"><div><span>${msym("verified")} ${DB.setup.size} vagas preenchidas por agência</span><span>${msym("sync_alt")} Posições flexíveis até o debut</span></div>
+        <div class="st-rv-go">${dbReadyBtn("Fazer o debut oficial →")}</div></div></section>
+    ${dbTacticalHtml(true)}
+    <section class="st-rvsplit">
+      <div class="st-rvreg"><div class="st-rvreg-h"><small>Pentágono do grupo</small><span>Draft #${yr}-${(DB.gid || "S").slice(-2).toUpperCase()}</span></div>
+        ${dbRadar(Object.fromEntries(DB_STATS.map(([k]) => [k, Math.round(P[k])])), 230, "Poder do grupo " + me.name)}
+        <p>${plural(me.members.length, "contratação", "contratações")} no leilão · ${fmtN(dbCash(me), 0)} moedas em caixa. Todos os ${n} grupos completaram ${plural(DB.setup.size, "vaga", "vagas")}.</p></div>
+      <div class="st-rvmet"><div class="st-rvmet-h"><div><small>Análise de balanço da geração</small><h3>Métricas comparativas do seu grupo (${esc(me.name)})</h3></div><span>Foco: ${esc(dbName(DB_STATS, best[0]))} &amp; ${esc(dbName(DB_STATS, best[1]))}</span></div>
+        <div class="st-rvmet-g">${DB_STATS.map(([k, l]) => { const r = rankOf(k); return `<div class="${r === 1 ? "top" : r >= n - 1 ? "low" : ""}"><small>${esc(l)} (${k === "stg" ? "PAL" : k.toUpperCase()})</small><b>${Math.round(P[k])}</b><em>${r}º na temporada</em></div>`; }).join("")}</div>
+        <div class="st-rvtip">${msym("lightbulb")}<p><strong>Dica do manager:</strong> seu ponto mais forte é ${esc(dbName(DB_STATS, best[0]).toLowerCase())}, puxado por ${esc(star.name)} (${star.s[best[0]]}). Um comeback de <b>${esc(genre[1])}</b> aproveita melhor o seu elenco nos primeiros anos; o ponto fraco é ${esc(dbName(DB_STATS, best[4]).toLowerCase())} (${rankOf(best[4])}º na temporada), bom alvo para o treino.</p></div></div>
+    </section>
+    <section class="st-rvall"><div class="st-rvall-h"><div><p class="st-rv-k">${msym("groups")} Panorama de grupos da temporada</p><h2>Os ${n} grupos formados · encaixe &amp; pentágonos rivais</h2><p>Compare a química, os atributos médios e a escalação de cada agência antes da estreia nas paradas.</p></div><span>Ordenação: <b>maior encaixe</b></span></div>
+      <div class="st-gcs">${order.map((i, k) => card(i, k)).join("")}</div></section>
+    <div class="st-dock"><div class="st-dock-l"><span>${msym("rocket_launch")}</span><div><b>Tudo pronto para o debut oficial?</b><small>${ready ? "Você já confirmou: esperando os outros jogadores." : "Ao confirmar, a escalação inicial entra nos registros e o primeiro ano começa."}</small></div></div>
+      <div class="st-dock-r">${dbReadyBtn(`Estrear o grupo (ano 1) →`)}</div>${dbWaitHtml(DB.ready, "Esperando a formação de")}</div>`;
 }
 const dbName = (list, id) => (list.find((x) => x[0] === id) || [, id])[1];
 function dbChoices(kind, list, hot, cold) {
@@ -849,7 +884,7 @@ const DB_GENRE_MSYM = { pop: ["auto_awesome", "pri"], ballad: ["cloud", "ter"], 
 // the year's stage card: colour, the attribute it shows, per position
 const DB_TAC = { mrap: ["sec", "Química de palco"], leader: ["indigo", "Moral de grupo"], mdan: ["green", "Sincronia rítmica"], vis: ["pink", "Fator estrela"], mvoc: ["cyan", "Alcance vocal"], center: ["gold", "Presença central"], lvoc: ["ter", "Harmonia"] };
 // the stage seen from above: the back (rap), the middle three, the front (vocals and the Center)
-function dbTacticalHtml() {
+function dbTacticalHtml(reveal) {
   const me = dbMe(), f = dbForm(me), have = new Set(dbSlots().map((p) => p[0])), hid = dbHidden();
   const rows = [["mrap", "lvoc"], ["leader", "mdan", "vis"], ["mvoc", "center"]].map((r) => r.filter((k) => have.has(k))).filter((r) => r.length);
   const core = rows.length > 1 ? rows[1][Math.floor((rows[1].length - 1) / 2)] : "";
@@ -861,11 +896,17 @@ function dbTacticalHtml() {
         <div><span class="st-tac-pos">${esc(pos[1] === "Visual" ? "Visual / Face" : pos[1])}${k === core ? " <em>CORE</em>" : ""}</span><h3>${esc(x.name)}</h3><p>${esc(pos[3])}</p>${(() => { const fv = dbFat(id), fl = dbFatLabel(fv); return DB.year > 1 || fv ? `<span class="st-fat ${fl[0]}" title="Fadiga: treino intensivo e turnê cansam; um ano sem eles é descanso">${msym("monitor_heart")} ${fl[1]} · ${fv}%</span>` : ""; })()}</div></div>
       ${hid ? "" : `<div class="st-tac-m"><span>${lab}</span><b>${fit}%</b></div><span class="st-tac-bar"><i style="width:${fit}%"></i></span>`}${stats}</div>`;
   };
-  return `<section class="panel st-tactical"><div class="st-tac-h"><div class="st-cfg-t"><span class="st-cfg-ic sec">${msym("groups")}</span><div><h2>Formação tática de palco ${hid ? "" : `<span class="st-fitchip">Encaixe tático: ${Math.round(dbFormFit(me))} / 100</span>`}</h2>
+  const fitAll = Math.round(dbFormFit(me)), rv = reveal ? dbRivals(dbMeI()) : [];
+  const head = reveal ? `<div class="st-tac-h st-rvh"><div><p class="st-rv-k"><i class="st-live"></i> Live stage blueprint</p><h2>Formação tática do seu grupo: <span>${esc(me.name)}</span></h2><p>Como numa escalação esportiva: cada posição no palco aciona os atributos certos do idol. Arraste as cartas para trocar as posições.</p></div>
+      <div class="st-rv-syn"><div class="st-rv-syn-t"><small>Sinergia tática geral</small><b>${fitAll}/100 · ${fitAll >= 82 ? "Excelente encaixe" : fitAll >= 72 ? "Bom encaixe" : fitAll >= 64 ? "Encaixe moderado" : "Fora de posição"}</b></div>
+        <span class="st-rv-ring" style="--p:${fitAll}"><b>${fitAll}%</b></span>
+        <button class="st-sbtn pri" type="button" data-db="autoform">${msym("auto_fix_high")} Otimizar com IA tática</button><button class="st-sbtn" type="button" data-db="tacstats" aria-pressed="${!!dbLocal.tacStats}">${dbLocal.tacStats ? "Esconder atributos" : "Ver atributos"}</button></div></div>` : "";
+  return `<section class="panel st-tactical${reveal ? " st-rvtac" : ""}">${reveal ? head : `<div class="st-tac-h"><div class="st-cfg-t"><span class="st-cfg-ic sec">${msym("groups")}</span><div><h2>Formação tática de palco ${hid ? "" : `<span class="st-fitchip">Encaixe tático: ${Math.round(dbFormFit(me))} / 100</span>`}</h2>
       <p>Como na escalação de um time: posicione cada integrante para maximizar o atributo-chave do palco. Arraste uma carta para outra posição e as duas trocam de lugar.</p>
-      <div class="st-tac-btns"><button class="st-sbtn pri" type="button" data-db="autoform">${msym("magic_button")} Montar automaticamente</button>${hid ? "" : `<button class="st-sbtn" type="button" data-db="tacstats" aria-pressed="${!!dbLocal.tacStats}">${dbLocal.tacStats ? "Esconder atributos" : "Ver atributos"}</button>`}</div></div></div>${hid ? "" : (() => { const p = dbPower(me), c = dbChem(me); return `<div class="st-tac-radar">${dbRadar(Object.fromEntries(DB_STATS.map(([k]) => [k, Math.round(p[k])])), 170, "Poder do grupo " + me.name)}<span>Poder do grupo</span>${c.bonus ? `<em>🧪 Química +${Math.round(c.bonus)}</em>` : ""}</div>`; })()}</div>
+      <div class="st-tac-btns"><button class="st-sbtn pri" type="button" data-db="autoform">${msym("magic_button")} Montar automaticamente</button>${hid ? "" : `<button class="st-sbtn" type="button" data-db="tacstats" aria-pressed="${!!dbLocal.tacStats}">${dbLocal.tacStats ? "Esconder atributos" : "Ver atributos"}</button>`}</div></div></div>${hid ? "" : (() => { const p = dbPower(me), c = dbChem(me); return `<div class="st-tac-radar">${dbRadar(Object.fromEntries(DB_STATS.map(([k]) => [k, Math.round(p[k])])), 170, "Poder do grupo " + me.name)}<span>Poder do grupo</span>${c.bonus ? `<em>🧪 Química +${Math.round(c.bonus)}</em>` : ""}</div>`; })()}</div>`}
     <div class="st-arena">${rows.map((r) => `<div class="st-arow n${r.length}">${r.map(card).join("")}</div>`).join("")}
-      <div class="st-front">${msym("expand_more")}<span>Frente do palco / câmera central</span>${msym("expand_more")}</div></div></section>`;
+      <div class="st-front">${msym("expand_more")}<span>Frente do palco / câmera central</span>${msym("expand_more")}</div></div>
+    ${reveal && rv.length ? `<div class="st-rv-clash"><span>${msym("swords")}</span><div><b>Clássico da geração declarado!</b><p>Rivalidades ativas: ${rv.map((x) => `<strong>${esc(DB.teams[x.j].name)}</strong> (${esc(x.groups.join(" / "))})`).join(" e ")}. Ex-colegas em grupos diferentes duelam todo ano: o melhor do duelo ganha fãs do outro.</p></div></div>` : ""}</section>`;
 }
 function dbYearHtml() {
   const me = dbMe(), last = me.hist[me.hist.length - 1], prev = me.hist[me.hist.length - 2], P = dbLocal.pick || {}, lt = DB.lastTrends, sent = dbNet.on && (DB.picks || {})[dbMeI()];
