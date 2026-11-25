@@ -12,7 +12,9 @@
 
 const DB_SAVE = "mujin_debut_save", DB_HALL = "mujin_debut_hall";
 // the career lengths to choose from
-const DB_YEARS = [5, 8, 10, 13, 15, 20];
+const DB_YEARS = [5, 8, 10, 13, 15]; // the career: 8 years by default, 15 at most (a slider, any year in between)
+const DB_YEARS_MIN = 5, DB_YEARS_MAX = 15;
+const dbYearsSlider = (name, v, attrs = "") => `<span class="dbn-slider"><input type="range" name="${name}" min="${DB_YEARS_MIN}" max="${DB_YEARS_MAX}" step="1" value="${v}" ${attrs} aria-label="Duração da carreira em anos"><output>${v}</output></span>`;
 const DB_STATS = [["voc", "Vocal"], ["dan", "Dança"], ["rap", "Rap"], ["vis", "Visual"], ["stg", "Palco"]];
 // what each choice asks of the group: weights over the five attributes
 const DB_GENRES = [
@@ -253,7 +255,7 @@ async function dbStart(setup, humans) {
   // the lots: each group's line-up plus a few extra idols per group (2 to 5), so nobody is left without a choice
   const lots = Math.min(pool.length, setup.lots != null && setup.extra == null ? Math.max(need + 4, setup.lots === "all" ? pool.length : Number(setup.lots) || 160) : nTeams * (setup.size + extra));
   DB = {
-    phase: "auction", setup, years: setup.years === "rand" ? 15 + Math.floor(dbR() * 3) : Math.max(3, Math.min(20, Number(setup.years) || 15)), year: 0, startYear: new Date().getFullYear(),
+    phase: "auction", setup, years: setup.years === "rand" ? 13 + Math.floor(dbR() * 3) : Math.max(3, Math.min(15, Number(setup.years) || 8)), year: 0, startYear: new Date().getFullYear(),
     gid: Date.now().toString(36) + Math.floor(dbR() * 1e6).toString(36), picks: {}, ready: {},
     teams: [...(people ? people.map((h) => ({ name: h.name, pd: h.pd || "", human: true, pid: h.pid, budget: coins, members: [], fandom: 1000, hist: [], awards: [] }))
       : [{ name: setup.name || "Meu grupo", pd: setup.pd || "", me: true, budget: coins, members: [], fandom: 1000, hist: [], awards: [] }]),
@@ -742,9 +744,9 @@ function dbSetupHtml() {
   const sel = (name, label, opts, cls) => `<label class="st-fld${cls ? " " + cls : ""}"><span>${label}</span><select name="${name}">${opts.map(([v, l, on]) => `<option value="${v}"${on ? " selected" : ""}>${l}</option>`).join("")}</select></label>`;
   return `<section class="st-home-hero"><span class="st-hh-g1"></span><span class="st-hh-g2"></span>
       <div class="st-hh-top"><div class="st-hh-k"><span>${msym("stars", 1)}</span>K-pop fantasy manager</div>
-        <div class="st-hh-chips"><span class="sec"><i></i>5 a 20 anos de carreira</span><span class="ter"><i class="pulse"></i>Leilão em tempo real</span><span>2 a ${typeof DBN_MAX === "number" ? DBN_MAX : 10} jogadores ou solo</span></div></div>
+        <div class="st-hh-chips"><span class="sec"><i></i>5 a 15 anos de carreira</span><span class="ter"><i class="pulse"></i>Leilão em tempo real</span><span>2 a ${typeof DBN_MAX === "number" ? DBN_MAX : 10} jogadores ou solo</span></div></div>
       <h1>Monte um grupo de K-pop e viva a carreira dele</h1>
-      <p>Você começa com as moedas escolhidas (100, por padrão). Os idols entram em leilão um por um contra agências rivais: quem der o maior lance leva. Com o grupo fechado, defina a formação tática (Líder, Main Vocal, Main Dancer, Visual, Center). Depois, atravesse de 5 a 20 anos de comebacks, tendências sorteadas e premiações em busca do Daesang.</p>
+      <p>Você começa com as moedas escolhidas (100, por padrão). Os idols entram em leilão um por um contra agências rivais: quem der o maior lance leva. Com o grupo fechado, defina a formação tática (Líder, Main Vocal, Main Dancer, Visual, Center). Depois, atravesse de 5 a 15 anos de comebacks, tendências sorteadas e premiações em busca do Daesang.</p>
       <div class="st-hh-info">${msym("info")}<span>Os atributos dos idols são inventados para o jogo (sempre os mesmos para cada nome) e os idols vêm da aba Grupos.</span></div></section>
     <div class="st-home-modes">
       ${typeof dbNetSetupHtml === "function" ? dbNetSetupHtml() : ""}
@@ -758,7 +760,7 @@ function dbSetupHtml() {
           ${sel("extra", "Idols extras no leilão", [2, 3, 4, 5].map((n) => [n, `+${n} por grupo`, n === 3]))}
           ${sel("coins", "Moedas iniciais", [[50, "50 moedas (hardcore)"], [100, "100 moedas (padrão)", 1], [150, "150 moedas (farto)"], [200, "200 moedas"], [300, "300 moedas (whale)"]])}
           ${sel("hide", "Atributos no leilão", [["", "Visíveis (estratégico)"], ["1", "Escondidos (blind draft, padrão)", 1]])}
-          ${sel("years", "Duração da carreira", DB_YEARS.map((n) => [n, `${n} anos${n === 10 ? " (padrão)" : n <= 8 ? " (rápida)" : ""}`, n === 10]))}
+          <label class="st-fld"><span>Duração da carreira (anos)</span>${dbYearsSlider("years", 8)}</label>
           ${sel("sim", "Tempo de simulação", DB_SIM_OPTS.map(([v, l]) => [v, l, v === 20]))}
         </div>
         <button class="st-go" type="submit">${msym("gavel")} Começar o leilão</button>
