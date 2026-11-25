@@ -2542,3 +2542,5 @@
 #v-debut .st-mschips span i { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--c-on-var); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #v-debut .st-mschips span strong { flex: none; font-size: 12px; font-weight: 800; color: var(--c-pri); }
 #v-debut .st-mschips span.off strong { color: var(--c-outline); font-weight: 600; }
+#v-debut .st-odds2-g h4.st-odds2-pak { margin-top: 12px; }
+#v-debut .st-odds2-g li b.up { white-space: nowrap; }

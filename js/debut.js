@@ -611,12 +611,18 @@ function dbRunYear(picks) {
   // things that happen DURING the charts (shown live in the simulation): they move the score of who they hit
   const liveEv = dbLiveEvents(rows);
   rows.sort((a, b) => b.score - a.score);
+  // the year's #1 by a wide margin: a Perfect All-Kill (#1 on every chart, realtime and daily, at the same time) for some
+  // weeks, or, by a smaller one, an All-Kill; more fans and more sales
+  const lead = rows.length > 1 ? rows[0].score - rows[1].score : 0;
+  const pak = lead >= DB_PAK_GAP ? { i: rows[0].i, kind: "pak", weeks: Math.max(1, Math.min(6, 1 + Math.floor((lead - DB_PAK_GAP) / 2))) }
+    : lead >= DB_AK_GAP ? { i: rows[0].i, kind: "ak", weeks: 0 } : null;
+  if (pak) { rows[0].fmul *= pak.kind === "pak" ? 1.06 : 1.03; rows[0].pak = pak.kind; rows[0].notes.push(pak.kind === "pak" ? `Perfect All-Kill por ${plural(pak.weeks, "semana", "semanas")}` : "All-Kill nas paradas"); }
   const crowd = ev === "crowded" ? 1.25 : 1;
   rows.forEach((r, k) => {
     r.rank = k + 1;
     r.peak = Math.max(1, Math.min(100, Math.round((1 + k * 6 + (95 - r.score) * 1.4 * crowd) * (.7 + dbR() * .5))));
     r.wins = Math.max(0, Math.round((r.score - 62) / 3.2 - k * 1.3 + dbR() * 2));
-    r.sales = Math.round((r.t.fandom * (1.4 + dbR()) + Math.max(0, r.score - 50) * 900) / 100) * 100;
+    r.sales = Math.round((r.t.fandom * (1.4 + dbR()) + Math.max(0, r.score - 50) * 900) * (r.pak === "pak" ? 1.1 : 1) / 100) * 100;
     r.income = dbIncome(r.sales); r.t.cash = dbCash(r.t) + r.income;
     // the fandom grows with a good year and slows down as it gets huge; in the last years it shrinks a little
     const rate = (.1 + Math.max(0, r.score - 58) / 130) * (ev === "global" ? 1.3 : 1) * (k === 0 ? 1.15 : 1) * Math.max(.05, 1 - r.t.fandom / 3e7);
@@ -642,9 +648,9 @@ function dbRunYear(picks) {
   const perf = (r) => r.score + dbFit(dbPower(r.t), DB_CHOREOS.find((x) => x[0] === r.c.choreo)[2]) * .25 + dbR() * 12;
   give(rows.map((r) => [r, perf(r)]).sort((a, b) => b[1] - a[1])[0][0], "Melhor performance");
   rows.slice(0, rows.length <= 4 ? 2 : 3).forEach((r) => give(r, "Bonsang"));
-  for (const r of rows) r.t.hist.push({ y, c: r.c, song: r.song, rank: r.rank, peak: r.peak, wins: r.wins, sales: r.sales, fandom: r.t.fandom, battle: r.battle, happen: r.happen, notes: r.notes });
+  for (const r of rows) r.t.hist.push({ y, pak: r.pak || "", c: r.c, song: r.song, rank: r.rank, peak: r.peak, wins: r.wins, sales: r.sales, fandom: r.t.fandom, battle: r.battle, happen: r.happen, notes: r.notes });
   DB.lastTrends = tr;
-  DB.result = { live: liveEv, trains: Object.fromEntries(dbHumans().map((i) => [i, { k: choices[i].train, gains: trained[i] }])), trends: tr, rows: rows.map((r) => ({ i: r.i, rank: r.rank, score: Math.round(r.score), song: r.song, c: r.c, peak: r.peak, wins: r.wins, battle: r.battle, sales: r.sales, happen: r.happen, notes: r.notes, offer: r.offer, buys: r.buys, fat: r.fat, inj: r.inj, income: r.income, cash: r.t.cash, auto: !!r.c.auto })), awards: aw, duels, sabs };
+  DB.result = { live: liveEv, trains: Object.fromEntries(dbHumans().map((i) => [i, { k: choices[i].train, gains: trained[i] }])), trends: tr, rows: rows.map((r) => ({ i: r.i, pak: r.pak || "", rank: r.rank, score: Math.round(r.score), song: r.song, c: r.c, peak: r.peak, wins: r.wins, battle: r.battle, sales: r.sales, happen: r.happen, notes: r.notes, offer: r.offer, buys: r.buys, fat: r.fat, inj: r.inj, income: r.income, cash: r.t.cash, auto: !!r.c.auto })), awards: aw, duels, sabs, pak };
   DB.phase = "year-result"; DB.picks = {}; DB.ready = {};
   DB.deadline = dbTurnMs() ? Date.now() + 42000 + dbTurnMs() : 0; // the roulette, the chart and the awards first
   dbChanged(); window.scrollTo && window.scrollTo(0, 0);
@@ -1137,6 +1143,9 @@ function dbOddsHtml(P) {
         <li><span>Conceito em alta</span><b class="up">+6</b><em>${pct(100 / DB_CONCEPTS.length)}</em></li>
         <li><span>Coreografia em alta</span><b class="up">+5</b><em>${pct(100 / DB_CHOREOS.length)}</em></li>
         <li><span>Gênero saturado</span><b class="down">−7</b><em>${pct(100 / DB_GENRES.length)}</em></li></ul>
+        <h4 class="st-odds2-pak">${msym("workspace_premium")} Perfect All-Kill (PAK)</h4><ul>
+        <li><span>PAK: fechar o ano em #1 com ${DB_PAK_GAP}+ pontos de folga sobre o 2º<small>#1 em todas as paradas ao mesmo tempo, por 1 a 6 semanas</small></span><b class="up">fandom +6%</b><em>vendas +10%</em></li>
+        <li><span>All-Kill: #1 com ${DB_AK_GAP} a ${DB_PAK_GAP - 1} pontos de folga<small>#1 em todas as paradas diárias</small></span><b class="up">fandom +3%</b><em></em></li></ul>
         <p>Chance de cada uma bater com o que você escolher.</p></section>
       <section><h4>${msym("campaign")} Evento do ano (um por ano)</h4><ul>${DB_EVENTS.map((e) => `<li><span>${esc(e[1])}<small>${esc(e[2])}</small></span><em>${pct(yc)}</em></li>`).join("")}</ul></section>
       <section><h4>${msym("bolt")} Eventos ao vivo (3 a 7 por ano, em grupos sorteados)</h4><ul>${live.map(([e, d]) => `<li><span>${esc(e[2])}</span><b class="${d > 0 ? "up" : d < 0 ? "down" : ""}">${d > 0 ? "+" : d < 0 ? "−" : ""}${Math.abs(d)}</b><em>${pct(lc)}</em></li>`).join("")}<li><span>Servidor do MelOn cai (congela as paradas)</span><b>0</b><em>${pct(lc)}</em></li></ul>
@@ -1485,6 +1494,8 @@ const DB_LIVE_EV = [
   ["lyrics", "edit_off", "Polêmica com um verso da letra", () => -4, (n) => `Um verso da música de ${n} está dando o que falar…`],
   ["manip", "manage_search", "Suspeita de manipulação de ranking", () => -6, (n) => `Estão investigando os números de ${n} nas paradas 👀`],
 ];
+// the Perfect All-Kill: how far ahead of the 2nd place (score points) the year's #1 has to finish
+const DB_PAK_GAP = 14, DB_AK_GAP = 9; // about 12% and 18% of the years
 // how likely things are, in percent (for the "what can happen" panel): the year's event is one of the list; a live
 // event appears at least once in a year (3 to 7 draws, each one of the list)
 const dbYearEvChance = () => 100 / DB_EVENTS.length;
@@ -1505,6 +1516,7 @@ function dbLiveEvents(rows) {
 }
 function dbLiveGen(R) {
   const rows = R.rows.slice().sort((a, b) => a.rank - b.rank), N = rows.length, T = DB_LIVE_STEPS;
+  const pakFrom = R.pak && R.pak.kind === "pak" ? Math.max(1, T - R.pak.weeks + 1) : 0; // the last weeks of the show
   // the final streams follow the ranking; each song has its own shape (some start strong, some grow late)
   const base = Math.max(250000, (rows[0].sales || 0) * 3);
   let prev = Infinity; const fin = {};
@@ -1515,7 +1527,8 @@ function dbLiveGen(R) {
   const C = {}; rows.forEach((r) => { let c = 0; C[r.i] = [0]; for (let u = 1; u <= T; u++) { const sh = shape[r.i]; c += ((1 - sh.front) * u + sh.front * (T - u + 1) + sh.noise[u] * T * .6) * mul(r.i, u); C[r.i].push(c); } });
   for (let t = 0; t <= T; t++) {
     const st = {}; rows.forEach((r) => (st[r.i] = Math.round(fin[r.i] * C[r.i][t] / C[r.i][T]))); cum.push(st);
-    const order = t === 0 ? dbShuffle(rows.map((r) => r.i)) : t === T ? rows.map((r) => r.i) : rows.map((r) => r.i).sort((a, b) => st[b] - st[a]);
+    let order = t === 0 ? dbShuffle(rows.map((r) => r.i)) : t === T ? rows.map((r) => r.i) : rows.map((r) => r.i).sort((a, b) => st[b] - st[a]);
+    if (pakFrom && t >= pakFrom) order = [rows[0].i, ...order.filter((i) => i !== rows[0].i)]; // the Perfect All-Kill weeks
     const p = {}; order.forEach((i, k) => (p[i] = k)); pos.push(p);
   }
   const got = {}; rows.forEach((r) => (got[r.i] = 0));
@@ -1524,7 +1537,7 @@ function dbLiveGen(R) {
     wins.push({ ...got });
   }
   const fans = DB.teams.reduce((n, t) => n + t.fandom, 0);
-  return { key: dbSpinKey(), vt: 0, last: Date.now(), speed: 1, paused: false, cum, pos, wins, fin, win: rows[0].i, listen: Math.round(200000 + fans * .05), chat: [], shownT: -1 };
+  return { key: dbSpinKey(), vt: 0, last: Date.now(), speed: 1, paused: false, cum, pos, wins, fin, win: rows[0].i, pakFrom, listen: Math.round(200000 + fans * .05), chat: [], shownT: -1 };
 }
 const dbFmtSt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(2).replace(".", ",") + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n));
 const DB_FANS = ["@KpopLover_SP", "@SeoulChartDaily", "@MelOnTracker", "@DaebakNews", "@TikViralTrends", "@GlobalFandomKR", "@KPopRookieWatcher", "@StanBR", "@MusicShowAlerts", "@AllKillWatch"];
@@ -1537,6 +1550,7 @@ function dbLiveChat(L, t) {
   if (t === 3) msgs.push(`${dbName(DB_GENRES, tr.genre)} está dominando as paradas este ano 🔥`);
   if (t === 6 && me.members.length) { const f = dbForm(me), v = DB.idols[f.mvoc || me.members[0]]; if (v) msgs.push(`O high note da ${v.name} no palco de ${me.name} foi absurdo!! 💀`); }
   if (t === 9) msgs.push(`A ${dbName(DB_CHOREOS, tr.choreo).toLowerCase()} virou desafio com +200k vídeos!`);
+  if (L.pakFrom && t === L.pakFrom) msgs.unshift(`PERFECT ALL-KILL!!! ${nm(L.win)} é #1 no MelOn, Genie, Bugs e Spotify KR ao mesmo tempo 👑👑👑`);
   if (t === DB_LIVE_STEPS) msgs.push(P[mi] === 0 ? `ALL-KILL CONFIRMADO! ${me.name} é o #1 do ano 👑` : `${nm(L.win)} fecha o ano em #1 👑`);
   for (const e of (R.live || []).filter((x) => x.t === t)) { const d = DB_LIVE_EV.find((x) => x[0] === e.id); if (!d) continue; msgs.unshift(d[4](e.ti >= 0 ? nm(e.ti) : "")); L.evShow = { e, at: L.vt }; }
   for (const m of msgs.slice(0, 3)) L.chat.unshift({ u: DB_FANS[Math.floor(Math.random() * DB_FANS.length)], m, c: ["pink", "cyan", "vio"][Math.floor(Math.random() * 3)] });
@@ -1580,7 +1594,8 @@ function dbLivePaint(L, t, done, vt) {
   if ($id("st-rate")) $id("st-rate").textContent = "+" + rate.toLocaleString("pt-BR") + "/seg";
   const myP = P[mi], st = $id("st-status");
   if (!done) { if (L.myPos != null && myP < L.myPos) dbSfx("up"); L.myPos = myP; }
-  if (st) { st.textContent = done || t >= T ? (myP === 0 ? "🏆 All-kill finalizado com vitória!" : `Finalizado em #${myP + 1}`) : myP === 0 ? "Você em #1 disputando all-kill!" : `Você em #${myP + 1}`; st.className = "st-status-b" + (myP === 0 ? " win" : "") + (done || t >= T ? " end" : ""); }
+  const pakNow = L.pakFrom && t >= L.pakFrom, R0 = DB.result.pak;
+  if (st) { st.textContent = pakNow && P[mi] === 0 ? "👑 PERFECT ALL-KILL!" : pakNow ? `👑 PAK de ${DB.teams[L.win].name} · você em #${myP + 1}` : done || t >= T ? (myP === 0 ? (R0 && R0.i === mi ? (R0.kind === "pak" ? "👑 Perfect All-Kill!" : "🏆 All-Kill nas paradas!") : "🏆 #1 do ano!") : `Finalizado em #${myP + 1}`) : myP === 0 ? "Você em #1 disputando all-kill!" : `Você em #${myP + 1}`; st.className = "st-status-b" + (myP === 0 ? " win" : "") + (done || t >= T ? " end" : ""); }
   // the line chart: my song against the leader (or the 2nd, when I lead)
   const rv = Object.keys(P).map(Number).filter((i) => i !== mi).sort((a, b) => P[a] - P[b])[0];
   const maxY = Math.max(...Object.values(L.fin)) || 1, tf = Math.max(0, Math.min(T, (vt - dbLiveLead()) / dbLiveMs() + 1));
@@ -1713,7 +1728,9 @@ function dbRecapHtml(R, me, t, TR, mi, key) {
   // the trends, in words
   const tr = R.trends, hits = tr ? [me.c.genre === tr.genre && "acertou o gênero", me.c.concept === tr.concept && "acertou o conceito", me.c.choreo === tr.choreo && "acertou a coreografia", dbNear(DB_GENRES, tr.genre).includes(me.c.genre) && me.c.genre !== tr.cold && "gênero vizinho na roleta", dbNear(DB_CONCEPTS, tr.concept).includes(me.c.concept) && "conceito vizinho na roleta", dbNear(DB_CHOREOS, tr.choreo).includes(me.c.choreo) && "coreografia vizinha na roleta", me.c.genre === tr.cold && "caiu no gênero saturado"].filter(Boolean) : [];
   const top = R.rows.find((r) => r.rank === 1), others = (R.sabs || []).filter((x) => x.by !== mi && x.to !== mi);
-  const ev = [top && top.i !== mi && ["trophy", "", `${esc(DB.teams[top.i].name)} fecha ${yr} em #1 com “${esc(top.song)}” (pico #${top.peak}, ${plural(top.wins || 0, "vitória", "vitórias")} em programas musicais)`],
+  const pk = R.pak, pkTxt = pk ? (pk.kind === "pak" ? `Perfect All-Kill: “${esc((R.rows.find((r) => r.i === pk.i) || {}).song || "")}” ficou ${plural(pk.weeks, "semana", "semanas")} em #1 em todas as paradas ao mesmo tempo (fandom +6%, vendas +10%)` : `All-Kill: #1 em todas as paradas diárias (fandom +3%)`) : "";
+  const ev = [pk && ["workspace_premium", pk.i === mi ? "good" : "", pk.i === mi ? `👑 ${pkTxt}` : `${esc(DB.teams[pk.i].name)} faz ${pkTxt.replace(/^Perfect All-Kill: /, "Perfect All-Kill — ").replace(/^All-Kill: /, "All-Kill — ")}`],
+    top && top.i !== mi && ["trophy", "", `${esc(DB.teams[top.i].name)} fecha ${yr} em #1 com “${esc(top.song)}” (pico #${top.peak}, ${plural(top.wins || 0, "vitória", "vitórias")} em programas musicais)`],
     ...others.map((x) => ["theater_comedy", "", x.ok ? `${esc(DB.teams[x.to].name)} foi alvo de ${x.lv === "forte" ? "um escândalo plantado" : "boatos"} e perdeu força` : `Sabotagem de ${esc(DB.teams[x.by].name)} contra ${esc(DB.teams[x.to].name)} foi descoberta`]),
     me.auto && ["timer", "bad", "O tempo acabou: parte das escolhas foi sorteada."],
     me.offer && (() => { const o = DB_OFFERS.find((x) => x[0] === me.offer.id); return ["handshake", me.offer.yes ? (me.offer.good ? "good" : "bad") : "", `${o ? esc(o[1]) : "Proposta"}: ${me.offer.yes ? `aceitou · <b>${esc(me.offer.text || "")}</b>` : "recusou"}`]; })(),
