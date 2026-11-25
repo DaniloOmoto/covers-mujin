@@ -1318,6 +1318,9 @@ a.ag-ctitle:hover { color: var(--accent); text-decoration: underline; text-under
 .db-fit i { display: block; height: 100%; background: var(--db); }
 .db-formd summary { cursor: pointer; }
 @media (max-width: 640px) { .db-slot { width: calc(50% - 8px); } .db-formhead { flex-direction: column; } }
+/* the Idol Draft tab: only in the UAENA mode (data-iu) */
+#t-debut { display: none; }
+:root[data-iu] #t-debut { display: flex; }
 .dbn-pd { color: var(--muted); font-weight: 500; white-space: nowrap; }
 /* Debut: idol photos and the year's training */
 .db-pic { display: inline-flex; flex: none; }

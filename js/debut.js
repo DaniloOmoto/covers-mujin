@@ -1824,7 +1824,7 @@ document.addEventListener("click", (ev) => {
 // a game left in the middle of the auction goes on from the same lot (only where the game runs)
 function dbResume() { if (typeof dbNetBoot === "function" && dbNetBoot()) return; if (!dbAuth()) return; if (DB && DB.phase === "auction") { if (DB.lot) { DB.lot.ends = Math.max(DB.lot.ends, Date.now() + DB_LOT_MS); dbTick(); } else dbNextLot(); } }
 
-// the game is public: the tab is always in the menu (dbUnlock is kept for the invitation links)
+// the game is in the menu only in the UAENA mode (js/easter-iu.js); an invitation link opens it anyway
 function dbUnlock() {}
 
 // ...and "omoto" opens the hidden tab where the editors adjust each idol (js/debut-edit.js)
