@@ -33,6 +33,11 @@ const DB_EVENTS = [
   ["viral", "Desafio viral nas redes", "Point dance vale mais este ano."], ["global", "Boom internacional", "Os fandoms crescem mais rápido."],
   ["crowded", "Ano lotado de comebacks", "A disputa nas paradas fica mais difícil."], ["survival", "Febre de reality de sobrevivência", "Grupos com muito carisma de palco se destacam."],
   ["ost", "Ano dos OSTs de dorama", "Vocais fortes ganham espaço."], ["festival", "Temporada de festivais", "Performances ao vivo contam mais."], ["calm", "Ano tranquilo", "Nada fora do normal."],
+  ["y2k", "Febre da nostalgia Y2K", "Conceito retrô, jazz retrô e city pop ganham +5."], ["girlcrush", "Era do girl crush", "Conceitos crush, dark e street ganham +4."],
+  ["variety", "Boom dos programas de variedades", "Visual e carisma de palco pesam mais."], ["dance", "Ano da dança de performance", "Grupos com muita dança se destacam."],
+  ["rapshow", "Programa de rap em alta", "Hip-hop e trap ganham +4; rap forte pesa mais."], ["mvwar", "Guerra de MVs no YouTube", "Clipe de alto orçamento vale +4 a mais."],
+  ["tours", "Ano das turnês mundiais", "Turnê antes do lançamento vale +4 a mais e o fandom cresce mais."], ["friends", "Ano das amizades no palco", "A química de ex-colegas vale o dobro."],
+  ["pressure", "Pressão das agências", "Elencos cansados (fadiga acima de 40%) perdem 3 pontos."],
 ];
 const DB_TITLES_A = ["Love", "Dream", "Fire", "Moon", "Butterfly", "Runaway", "Crush", "Gold", "Siren", "Bloom", "Echo", "Ice", "Paradise", "Thunder", "Candy", "Galaxy", "Rush", "Mirage", "Pulse", "Blossom", "Venom", "Halo", "Rewind", "Shine", "Wild", "Velvet", "Spark", "Eclipse", "Daydream", "Overdrive"];
 const DB_TITLES_B = ["", "", "", " Night", " Dive", " Shot", " Light", " Wave", " Rain", " Code", " Game", " Mode", " Tonight", " (Remix)", " Forever"];
@@ -420,6 +425,14 @@ function dbRunYear(picks) {
     if (ev === "ost" && (c.genre === "ballad" || c.genre === "rnb")) score += 5;
     if (ev === "survival") score += (p.stg - 70) * .15;
     if (ev === "festival") score += (dbFit(p, { voc: 1, stg: 1 }) - 70) * .15;
+    if (ev === "y2k" && (c.concept === "retro" || c.genre === "retro" || c.genre === "citypop")) { score += 5; notes.push("nostalgia Y2K"); }
+    if (ev === "girlcrush" && ["crush", "dark", "street"].includes(c.concept)) { score += 4; notes.push("era do girl crush"); }
+    if (ev === "variety") score += (dbFit(p, { vis: 1, stg: .5 }) - 70) * .15;
+    if (ev === "dance") score += (p.dan - 70) * .15;
+    if (ev === "rapshow") { if (c.genre === "hiphop" || c.genre === "trap") { score += 4; notes.push("programa de rap em alta"); } score += (p.rap - 70) * .1; }
+    if (ev === "mvwar" && bought[i].includes("mv")) { score += 4; notes.push("guerra de MVs"); }
+    if (ev === "tours" && bought[i].includes("tour")) { score += 4; notes.push("ano das turnês"); }
+    if (ev === "pressure" && dbFatAvg(t) > 40) { score -= 3; notes.push("pressão com elenco cansado"); }
     const ff = dbFormFit(t), lead = dbPosFit(dbForm(t).leader, DB_POSITIONS[0]);
     score += (ff - 72) * .2 + (lead - 70) * .06;
     if (ff >= 82) notes.push("formação encaixada"); else if (ff < 66) notes.push("formação fora de posição");
@@ -430,7 +443,7 @@ function dbRunYear(picks) {
     const fatAvg = dbFatAvg(t), inj = t.members.filter((id) => dbFat(id) > 60 && dbR() < (dbFat(id) - 55) / 100);
     if (fatAvg > 25) { score -= (fatAvg - 25) * .15; if (fatAvg >= 45) notes.push("elenco cansado"); }
     if (inj.length) { score -= 5 * inj.length; for (const id of inj) { DB.idols[id].fat = Math.max(30, DB.idols[id].fat - 25); DB.idols[id].inj = y; } notes.push(`${plural(inj.length, "lesão", "lesões")} no elenco`); }
-    const chem = dbChem(t); if (chem.bonus) { score += chem.bonus; notes.push(`química de ex-colegas (${chem.list.map(([g, n]) => `${n}× ${g}`).join(", ")})`); }
+    const chem = dbChem(t); if (chem.bonus) { score += chem.bonus * (ev === "friends" ? 2 : 1); notes.push(`química de ex-colegas (${chem.list.map(([g, n]) => `${n}× ${g}`).join(", ")})`); }
     score = score * dbPhase(y, DB.years) + Math.log10(t.fandom) * 2.2 + (dbR() - .5) * 14;
     // something that happened to the group this year
     let happen = "", r = dbR();
@@ -445,7 +458,7 @@ function dbRunYear(picks) {
       offer = { id: off, yes };
       if (o && yes) { const e = o[3](t, p); score += e.score; fmul = e.fandom || 1; offer.text = e.text; offer.good = e.good; notes.push(e.text); }
     }
-    if (bought[i].includes("tour")) fmul *= 1.08;
+    if (bought[i].includes("tour")) fmul *= ev === "tours" ? 1.14 : 1.08;
     rows.push({ i, t, c, score, notes, happen, song: dbSong(), offer, fmul, buys: bought[i], fat: Math.round(fatAvg), inj });
   });
   // things that happen DURING the charts (shown live in the simulation): they move the score of who they hit
@@ -939,7 +952,7 @@ function dbStageCfgHtml(P) {
     const stats = dbLocal.tacStats ? `<div class="st-tac-st">${DB_STATS.map(([s2, l]) => `<span><em>${l.slice(0, 3)}</em><b>${x.s[s2]}</b></span>`).join("")}</div>` : "";
     return `<div class="st-sc2 ${c}${k === core ? " core" : ""}${k === front ? " front" : ""}" data-db-drag="${k}" data-db-idol="${esc(id)}" tabindex="0" role="button" aria-label="${esc(pos[1])}: ${esc(x.name)}, encaixe ${v}. Ver atributos">${flag}
       <span class="st-sc2-av db-grip" title="Arraste para outra posição">${dbAv(x)}<i>${DB_STAT_SHORT[st]} ${x.s[st]}</i></span>
-      <b>${esc(x.name)} <small>(${esc(pos[1])})</small></b><p>${esc(pos[3])}</p>${DB.year > 1 || fv ? `<span class="st-fat ${fl[0]}">${msym("monitor_heart")} ${fl[1]} · ${fv}%</span>` : ""}${stats}
+      <b>${esc(x.name)} <small>${esc(pos[1])}</small></b><p>${esc(pos[3])}</p>${DB.year > 1 || fv ? `<span class="st-fat ${fl[0]}">${msym("monitor_heart")} ${fl[1]} · ${fv}%</span>` : ""}${stats}
       <div class="st-sc2-f"><span>Encaixe${k === front && P.genre ? " " + esc(dbName(DB_GENRES, P.genre)) : ""}</span><em class="${v >= 90 ? "top" : v < 62 ? "low" : ""}">${v}% ${fitLbl(v)}</em></div></div>`;
   };
   // the stage bonus: who holds the main position of what the chosen genre asks most
@@ -1139,16 +1152,23 @@ const DB_LIVE_EV = [
   ["plagio", "gavel", "Acusação de plágio no refrão", () => -6, (n) => `Estão dizendo que o refrão de ${n} é plágio 😬`],
   ["mic", "mic_off", "Microfone falha no programa ao vivo", () => -3, (n) => `O microfone de ${n} falhou no palco ao vivo…`],
   ["server", "cloud_off", "Servidor do MelOn cai por alguns minutos", () => 0, () => `MelOn fora do ar!! As paradas congelaram 🥶`],
+  ["pak", "workspace_premium", "Perfect All-Kill por uma hora", () => 5, (n) => `PAK!!! ${n} no topo de todas as paradas ao mesmo tempo 👑`],
+  ["variety", "live_tv", "Participação em programa de variedades viraliza", () => 4, (n) => `O episódio de ${n} no programa de variedades está em todo lugar 😂`],
+  ["concert", "stadium", "Show surpresa esgota em minutos", () => 3, (n) => `Ingressos do show surpresa de ${n} acabaram em 2 minutos`],
+  ["leak", "lock_open", "O MV vazou antes da hora", () => -4, (n) => `Vazaram o MV de ${n}?? A agência mandou derrubar tudo…`],
+  ["boycott", "block", "Fãs organizam boicote por causa de um contrato", () => -4, (n) => `Parte do fandom de ${n} está boicotando o comeback 😢`],
 ];
 function dbLiveEvents(rows) {
-  const n = 2 + (dbR() < .55 ? 1 : 0) + (rows.length >= 7 && dbR() < .5 ? 1 : 0), out = [], used = new Set();
-  for (let k = 0; k < n; k++) {
+  // 3 to 7 per year, each at its own moment; a group can be hit more than once, never by the same thing twice
+  const n = 3 + Math.floor(dbR() * 5), out = [], used = new Set(), steps = new Set();
+  for (let tries = 0; out.length < n && tries < 60; tries++) {
     const e = DB_LIVE_EV[Math.floor(dbR() * DB_LIVE_EV.length)];
     if (e[0] === "server" && out.some((x) => x.id === "server")) continue;
     const r = e[0] === "server" ? null : rows[Math.floor(dbR() * rows.length)];
-    if (r && used.has(r.i)) continue;
-    const d = r ? e[3](r) : 0; if (r) { r.score += d; used.add(r.i); }
-    out.push({ id: e[0], ti: r ? r.i : -1, d, t: 2 + Math.floor(dbR() * (DB_LIVE_STEPS - 4)) });
+    if (r && (used.has(r.i + ":" + e[0]) || out.filter((x) => x.ti === r.i).length >= 2)) continue;
+    let t = 2 + Math.floor(dbR() * (DB_LIVE_STEPS - 4)); for (let k = 0; k < DB_LIVE_STEPS && steps.has(t); k++) t = 2 + ((t - 1) % (DB_LIVE_STEPS - 4));
+    const d = r ? e[3](r) : 0; if (r) { r.score += d; used.add(r.i + ":" + e[0]); }
+    steps.add(t); out.push({ id: e[0], ti: r ? r.i : -1, d, t });
   }
   return out.sort((a, b) => a.t - b.t);
 }
@@ -1307,6 +1327,27 @@ function dbEvoHtml(t, TR) {
       ${young && DB.year <= dbEarlyN() ? `<span class="st-rc-pill">${msym("rocket_launch")} Bônus de debut ativo: +60% XP das promessas</span>` : k ? `<span class="st-rc-pill">${msym("fitness_center")} Treino de ${dbName(DB_STATS, k)}</span>` : ""}</div>
     <div class="st-evos">${cards}</div></section>`;
 }
+// the comeback's analysis: a critic's grade (music, visual, stage) and what moved the score this year
+const DB_NOTE_BAD = /saturado|repetiu|fora de posição|cansado|lesão|lesões|pressão|não ajudou|dividiu|atrapalhou|plágio|rumor/i;
+function dbAnalysisHtml(R, me, t, mi) {
+  const p = dbPower(t), w = (list, id) => (list.find((x) => x[0] === id) || [, , {}])[2];
+  const music = Math.round(dbFit(p, w(DB_GENRES, me.c.genre))), visual = Math.round(dbFit(p, w(DB_CONCEPTS, me.c.concept))), stage = Math.round((dbFit(p, w(DB_CHOREOS, me.c.choreo)) + dbFormFit(t)) / 2);
+  const pts = Math.round(me.score), rank = pts >= 95 ? "S+" : pts >= 85 ? "S" : pts >= 75 ? "A" : pts >= 65 ? "B" : pts >= 55 ? "C" : "D", pct = Math.max(0, Math.min(100, pts));
+  const bar = (l, v, c) => `<div class="st-an-b ${c}"><div><span>${l}</span><b>${v} / 100</b></div><span class="st-an-t"><i style="width:${Math.max(3, Math.min(100, v))}%"></i></span></div>`;
+  const ev = R.trends && DB_EVENTS.find((e) => e[0] === R.trends.event);
+  const notes = [...new Set(me.notes || [])].filter((n) => n !== me.happen);
+  const live = (R.live || []).filter((e) => e.ti === mi);
+  return `<section class="st-rc-sec"><div class="st-rc-h"><div><i class="ter"></i><div><h2>Análise do comeback</h2><small>“${esc(me.song)}” · ${dbName(DB_GENRES, me.c.genre)}, ${dbName(DB_CONCEPTS, me.c.concept)}, ${dbName(DB_CHOREOS, me.c.choreo)}</small></div></div></div>
+    <div class="st-an">
+      <div class="st-an-crit"><div class="st-an-h"><div><small>Desempenho crítico</small><p><b class="r${rank.replace("+", "p")}">Rank ${rank}</b> · ${pts} pts</p></div><span class="st-an-ring" style="--p:${pct}"><b>${pct}%</b></span></div>
+        ${bar("Qualidade musical", music, "pri")}${bar("Impacto visual", visual, "sec")}${bar("Sincronia de palco", stage, "mix")}
+        <p class="st-an-foot">Qualidade musical: o elenco no que o gênero pede · Impacto visual: no que o conceito pede · Sincronia: coreografia e encaixe da formação.</p></div>
+      <div class="st-an-mods"><small>Modificadores do ano</small>
+        ${ev ? `<div class="st-an-ev">${msym("public")}<div><b>Evento da indústria: ${esc(ev[1])}</b><span>${esc(ev[2])}</span></div></div>` : ""}
+        ${notes.length ? `<div class="st-an-chips">${notes.map((n) => `<span class="${DB_NOTE_BAD.test(n) ? "bad" : "good"}">${DB_NOTE_BAD.test(n) ? "▼" : "▲"} ${esc(n)}</span>`).join("")}</div>` : (live.length ? "" : `<p class="st-an-none">Nada fora do normal mexeu na nota deste ano.</p>`)}
+        ${live.length ? `<div class="st-an-live">${live.map((e) => { const d = DB_LIVE_EV.find((x) => x[0] === e.id) || []; return `<span class="${e.d > 0 ? "good" : "bad"}">${msym(d[1] || "bolt")} Ao vivo: ${esc(d[2] || "")} (${e.d > 0 ? "+" : ""}${e.d})</span>`; }).join("")}</div>` : ""}
+      </div></div></section>`;
+}
 // ---------- after the show: the year's awards and the agency's report (Stitch "Premiações anuais & relatório financeiro")
 const DB_AW_SHOW = { "Daesang: Artista do ano": ["MAMA", "Artista do ano", "emoji_events", "pri"], "Daesang: Música do ano": ["Melon Music Awards", "Música do ano", "trophy", "pri"],
   "Revelação do ano": ["Golden Disc", "Revelação do ano", "award_star", "sec"], "Melhor performance": ["Seoul Music Awards", "Melhor performance", "star", "ter"], Bonsang: ["Circle Chart", "Bonsang anual", "military_tech", "gold"] };
@@ -1345,6 +1386,7 @@ function dbRecapHtml(R, me, t, TR, mi, key) {
         <h1>Premiações anuais &amp; <span>relatório financeiro</span></h1>
         <p>A apuração oficial de ${yr} foi concluída. “${esc(me.song)}” fechou o ano em <b>${me.rank}º lugar</b>. Confira os troféus das premiações e o balanço da sua agência.</p></div>
         <div class="st-rc-sum"><span>${msym("military_tech", 1)}</span><div><small>Conquistas no ano</small><b>${plural(myAw.length, "troféu", "troféus")}${dae ? ` <em>(${plural(dae, "Daesang", "Daesangs")})</em>` : ""}</b></div></div></div></div>
+    ${dbAnalysisHtml(R, me, t, mi)}
     <section class="st-rc-sec db-awp${dbLocal.awardsShown === key ? "" : " anim"}"><div class="st-rc-h"><div><i class="pri"></i><div><h2>Cerimônia de premiações</h2><small>MAMA, Melon Music Awards, Golden Disc, Seoul Music Awards &amp; Circle Chart</small></div></div><span class="st-rc-pill">${msym("celebration")} Gala ${yr} concluída</span></div>
       <div class="st-bento">
         <div class="st-awf${mine(feat) ? " me" : ""}" style="--k:0"><div class="st-awf-h"><span class="st-awf-tag">${msym("stars", 1)} Vencedor oficial · ${esc(feat.name.replace("Daesang: ", "Daesang "))} ${yr}</span><span class="st-awf-sub">${mine(feat) ? "Sua agência!" : esc(fs[0])}</span></div>
@@ -1364,7 +1406,7 @@ function dbRecapHtml(R, me, t, TR, mi, key) {
             <p>Você escolheu ${dbName(DB_GENRES, me.c.genre)}, ${dbName(DB_CONCEPTS, me.c.concept)} e ${dbName(DB_CHOREOS, me.c.choreo)}: ${hits.join(", ") || "nenhuma tendência acertada"}.</p>
             <footer><span>${msym("forum")} ${fmtN(Math.round(t.fandom / 9), 0)} comentários</span><span>${msym("trending_up")} ${Math.max(12, Math.min(99, 100 - me.rank * 7 + (hits.length - 1) * 6))}% de aprovação</span></footer></article></div>
         ${ev.length ? `<ul class="st-evs">${ev.map(([ic, c, txt]) => `<li class="${c}">${msym(ic)}<span>${txt}</span></li>`).join("")}</ul>` : ""}
-        ${notes.length ? `<div class="st-notes"><span>${msym("tag")} Na nota do comeback:</span>${notes.map((n) => `<em>${esc(n)}</em>`).join("")}</div>` : ""}</div></section>
+</div></section>
     <section class="st-rc-sec"><div class="st-rc-h"><div><i class="ter"></i><div><h2>Relatório financeiro da agência</h2><small>Balanço consolidado do ano ${DB.year} (${esc(t.name)})</small></div></div><span class="st-rc-pill">${msym("currency_exchange")} Moeda: moedas</span></div>
       <div class="st-fin"><div class="st-fin-l"><div class="st-fin-h"><b>Demonstrativo de receitas e despesas</b><small>Ano fiscal ${yr}</small></div>
           ${line("album", "sec", "Vendas do álbum (Hanteo / Circle Chart)", `${fmtN(me.sales, 0)} cópias de “${esc(me.song)}”`, `+${inc} moedas`)}
@@ -1567,6 +1609,14 @@ function dbShare(o) {
 
 
 function renderDebut() { const el = $("#debut-body"); if (!el) return; const page = debutHtml(); el.innerHTML = (dbNet.on && DB && typeof dbNetBarHtml === "function" ? dbNetBarHtml() : "") + page; if (DB && DB.phase === "auction") dbLotPaint(); if (DB && DB.phase === "final") dbHallAdd();
+  // when the auction starts, once per game: bring it into view (on a phone, the idol card right under the site's bar,
+  // so the idol, the clock and the buttons are on the same screen)
+  if (DB && DB.phase === "auction" && dbLocal.auctionSeen !== (DB.gid || "solo") && $(".st-show")) {
+    dbLocal.auctionSeen = DB.gid || "solo";
+    const phone = matchMedia("(max-width: 640px)").matches, el = $(phone ? ".st-show" : ".st-bar");
+    const bar = [...document.querySelectorAll("header, .topbar, .m-top")].filter((e) => /sticky|fixed/.test(getComputedStyle(e).position)).reduce((a, e) => Math.max(a, e.getBoundingClientRect().height), 0);
+    if (el) requestAnimationFrame(() => window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - bar - 8) }));
+  }
   if (DB && DB.phase === "year-result") { const box = $("[data-db-roulette]"); if (box && (dbLocal.spun === dbSpinKey() || dbLocal.spinning === dbSpinKey())) { box.dataset.go = "1"; dbSpinDone(true); } else if (box) dbSpin(); else if ($("[data-db-count]")) dbCountStart(); }
   if (typeof hydrateArt === "function") hydrateArt(); }
 function dbRender() { if (!$("#v-debut") || $("#v-debut").hidden) return; renderDebut(); }
@@ -1591,11 +1641,17 @@ document.addEventListener("dragstart", (ev) => { if (ev.target.closest && ev.tar
 document.addEventListener("pointerdown", (ev) => {
   const slot = ev.target.closest && ev.target.closest("[data-db-drag]");
   if (!slot || !slot.dataset.dbIdol || ev.button > 0 || ev.target.closest("select, label, button")) return;
-  if (ev.pointerType !== "mouse" && !ev.target.closest(".db-grip")) return; // on a phone, only the photo drags (the rest scrolls)
-  dbDrag = { from: slot.dataset.dbDrag, slot, x: ev.clientX, y: ev.clientY, ghost: null, over: null, id: ev.pointerId };
+  // with a finger: from the photo the drag starts at once; anywhere else on the card, after holding it a moment (a
+  // quick swipe still scrolls the page)
+  const touch = ev.pointerType !== "mouse", grip = !!ev.target.closest(".db-grip");
+  dbDrag = { from: slot.dataset.dbDrag, slot, x: ev.clientX, y: ev.clientY, ghost: null, over: null, id: ev.pointerId, active: !touch || grip, timer: 0 };
+  if (touch && !grip) { const d = dbDrag; d.timer = setTimeout(() => { if (dbDrag !== d) return; d.active = true; slot.classList.add("db-hold"); if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {} }, 300); }
 });
+// while dragging with a finger, the page must not scroll (touch-action isn't enough on iPhones)
+document.addEventListener("touchmove", (ev) => { if (dbDrag && dbDrag.active) ev.preventDefault(); }, { passive: false });
 document.addEventListener("pointermove", (ev) => {
   const d = dbDrag; if (!d || ev.pointerId !== d.id) return;
+  if (!d.active) { if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 8) { clearTimeout(d.timer); dbDrag = null; } return; } // a swipe: let it scroll
   if (!d.ghost) {
     if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 6) return;
     const pic = d.slot.querySelector(".db-grip"); d.ghost = (pic || d.slot).cloneNode(true); d.ghost.className = "db-ghost"; document.body.appendChild(d.ghost);
@@ -1609,6 +1665,7 @@ document.addEventListener("pointermove", (ev) => {
 }, { passive: false });
 function dbDragEnd(ev, cancel) {
   const d = dbDrag; if (!d || (ev && ev.pointerId !== d.id)) return;
+  clearTimeout(d.timer); d.slot.classList.remove("db-hold");
   dbDrag = null; document.body.classList.remove("db-dragging");
   if (d.ghost) d.ghost.remove(); d.slot.classList.remove("dragging"); if (d.over) d.over.classList.remove("drop");
   if (d.ghost) dbDragAt = Date.now(); // the click that ends a drag doesn't open the card
@@ -1674,6 +1731,17 @@ document.addEventListener("click", (ev) => {
   const pb = ev.target.closest && ev.target.closest("[data-dbp]");
   if (pb) { if (pb.dataset.dbp === "move" && pb.dataset.from) dbSwapPos(pb.dataset.from, pb.dataset.k); dbIdolPopClose(); return; }
   if (ev.target.id === "db-pop") return dbIdolPopClose();
+  // on a phone, the formation by taps: tap a card, then another position, and the two swap places (tapping the chosen
+  // card again shows its attributes)
+  const slot = ev.target.closest && ev.target.closest("[data-db-drag]");
+  if (slot && matchMedia("(max-width: 640px)").matches && Date.now() - dbDragAt >= 300 && !ev.target.closest("button, select, a")) {
+    const k = slot.dataset.dbDrag, ph = DB && DB.phase + ":" + DB.year, cur = dbLocal.pickSlot && dbLocal.pickSlot.ph === ph ? dbLocal.pickSlot.k : null;
+    for (const el of document.querySelectorAll(".db-pick")) el.classList.remove("db-pick");
+    if (cur && cur !== k) { dbLocal.pickSlot = null; dbSwapPos(cur, k); return; }
+    if (cur === k) { dbLocal.pickSlot = null; if (slot.dataset.dbIdol) dbIdolPop(slot.dataset.dbIdol); return; }
+    if (!slot.dataset.dbIdol) return;
+    dbLocal.pickSlot = { k, ph }; slot.classList.add("db-pick"); toast("Toque em outra posição para trocar (ou de novo para ver os atributos)."); return;
+  }
   const c = ev.target.closest && ev.target.closest("[data-db-idol]");
   if (!c || Date.now() - dbDragAt < 300 || ev.target.closest("button, select, a")) return;
   dbIdolPop(c.dataset.dbIdol);
