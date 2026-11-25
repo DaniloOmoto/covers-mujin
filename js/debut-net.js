@@ -293,7 +293,7 @@ function dbNetSetupHtml() {
           <label class="st-fld"><span>Nome do grupo</span><input type="text" name="name" maxlength="24" required placeholder="Ex.: LUNAVERSE" value="${esc((saved && saved.name) || "")}"></label>
           <label class="st-fld"><span>Jogadores na sala</span>${dbnSlider("max", 4, 2)}</label>
           <p class="st-netbox-n">As regras (integrantes, bots, idols extras, moedas, duração) são escolhidas na sala, antes de começar.</p>
-          <button class="st-go sm" type="submit">${msym("cell_tower")} Criar sala &amp; gerar código</button></form>
+          <button class="st-go sm" type="submit">${msym("cell_tower")} Criar sala</button></form>
         <form class="st-netbox" data-dbn-join><div class="st-netbox-t sec">${msym("login")} Entrar na sala</div>
           <label class="st-fld"><span>Código de acesso</span><input class="st-code" type="text" name="code" maxlength="5" required placeholder="EX.: K7M2Q" value="${esc(dbn.joinCode)}" autocapitalize="characters"></label>
 <label class="st-fld"><span>Seu nome (produtor)</span><input type="text" name="pd" maxlength="28" required placeholder="Ex.: PD Luna" value="${esc((saved && saved.pd) || "")}"></label>
