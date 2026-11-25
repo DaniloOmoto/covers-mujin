@@ -623,31 +623,63 @@ function dbSetupHtml() {
     </form>
     ${hall.length ? `<section class="panel db-hall"><div class="panel-head"><h2>Melhores carreiras neste navegador</h2></div><ol>${hall.map((h) => `<li><b>${esc(h.name)}</b><span>${esc(h.title)} · ${h.legacy} pontos de legado · ${h.years} anos${h.daesang ? ` · ${plural(h.daesang, "Daesang", "Daesangs")}` : ""}</span><small>${esc(h.members.join(", "))} · ${fmtDate(h.at)}</small></li>`).join("")}</ol></section>` : ""}`;
 }
+// ---------- the auction, laid out like the Stitch "Leilão ao vivo" screen
+const DB_POS_ICON = { leader: "psychology", mvoc: "music_note", mdan: "sports_kabaddi", mrap: "mic", vis: "auto_awesome", center: "star", lvoc: "graphic_eq" };
+const DB_POS_NOTE = { leader: "Requer Palco alto", mvoc: "Harmonia principal de palco", mdan: "Centro da coreografia", mrap: "Flow e versos de rap", vis: "Engajamento de câmera", center: "O meio da formação", lvoc: "Divide os vocais" };
+const DB_STAT_LONG = { voc: "Vocal / Afinação", dan: "Dança / Coreografia", rap: "Flow & Dicção Rap", vis: "Visual / Câmera", stg: "Carisma / Presença de Palco" };
+const DB_TIER_TAG = { lenda: "Lenda · SSR", estrela: "Estrela · SR+", destaque: "Destaque · SR", promessa: "Promessa · R", oculto: "Atributos ocultos" };
+const msym = (n, fill) => `<span class="msym${fill ? " fill" : ""}" aria-hidden="true">${n}</span>`;
+const dbCover = () => (dbK() >= 2 ? 20 : 10); // "Cobrir": a big jump that puts pressure on the others
 function dbAuctionHtml() {
-  const me = dbMe(), L = DB.lot, idol = L && DB.idols[L.id];
-  return `<div class="db-auction">
-    <section class="panel db-lot">${idol ? `
-      <p class="db-kicker">Lote ${L.n}${DB.lots ? ` de ${DB.lots}` : ""} · ${DB.pool.length} idols ainda na fila</p>
-      ${(() => { const tr = dbHidden() ? ["oculto", "Atributos escondidos"] : dbTier(idol.ovr); return `<div class="db-card t-${tr[0]}">
-        <div class="db-card-l">${dbAv(idol, true)}<span class="db-ovr"><b>${dbHidden() ? "?" : idol.ovr}</b><small>geral</small></span></div>
-        <div class="db-card-m"><span class="db-tierl">${dbHidden() ? "🙈" : "★"} ${tr[1]}</span><h2>${esc(idol.name)}</h2><p class="hint">${esc(idol.group)}${dbHidden() ? "" : ` · ponto forte: ${dbIco("train", idol.main)} ${dbPos(idol)}`}</p>
-          ${dbHidden() ? `<p class="db-secret">Escolha pelo nome, pelo grupo e pelo que você sabe dele(a). Os lances dos rivais dão pistas.</p>` : ""}</div>
-        ${dbHidden() ? "" : dbRadar(idol.s, 190, idol.name)}</div>`; })()}
-      <div class="db-bid"><div><small>Lance atual</small><b id="db-bid">${L.bid || "—"}</b><span id="db-lead">${L.lead < 0 ? "ninguém ainda" : L.lead === dbMeI() ? "é seu" : esc(DB.teams[L.lead].name)}</span></div>
-        <div class="db-clockrow"><span class="db-clock" id="db-clock"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="db-ck-bg" cx="22" cy="22" r="19"/><circle class="db-ck-fg" id="db-ring" cx="22" cy="22" r="19" pathLength="100"/></svg><b id="db-secs">9</b></span>
-          <span class="db-timer"><i id="db-timer"></i></span><span class="db-call" id="db-call" aria-live="polite"></span></div></div>
-      ${dbNeed(me) > 0 && !dbIPassed() ? `<div class="db-acts">${dbSteps().map((v) => `<button class="btn" type="button" data-db="bid" data-v="${v}">+${v}</button>`).join("")}<button class="btn ghost" type="button" data-db="pass">Passar</button></div>
-        <p class="hint">Você pode dar até <b>${dbMax(me)}</b> neste lote (guarda 1 moeda para cada vaga que falta). <button class="btn sm ghost" type="button" data-db="autofill" title="O jogo escolhe os melhores idols que cabem no seu orçamento">Completar meu grupo automaticamente</button></p>`
-        : `<p class="hint">${dbNeed(me) <= 0 ? "Seu grupo está completo. Os rivais terminam o leilão." : "Você passou este lote."}</p>`}${dbNet.on ? `<p class="hint db-net-l">${dbHumans().filter((i) => i !== dbMeI()).map((i) => { const t = DB.teams[i]; return `👤 ${esc(t.name)}: ${dbNeed(t) <= 0 ? "completo" : (L.pass || {})[i] ? "passou" : L.lead === i ? "na frente" : "no lote"}`; }).join(" · ")}</p>` : ""}` : DB.sold && DB.idols[DB.sold.id] ? dbSoldHtml(DB.sold) : `<p class="hint">Preparando o próximo lote…</p>`}
-    </section>
-    <aside class="panel db-side">
-      <h3>${esc(me.name)} <small>${me.budget} moedas · ${me.members.length}/${DB.setup.size}</small></h3>
-      <ul class="db-mems">${me.members.map((id) => dbIdolChip(id)).join("") || `<li class="hint">Ninguém ainda.</li>`}</ul>
-      <h3>Rivais</h3>
-      <ul class="db-rivals">${DB.teams.filter((t) => !dbIsMe(t)).map((t) => `<li><b>${dbHuman(t) ? "👤 " : ""}${esc(t.name)}</b><span>${t.budget} moedas · ${t.members.length}/${DB.setup.size}</span></li>`).join("")}</ul>
-    </aside></div>
+  const me = dbMe(), L = DB.lot, idol = L && DB.idols[L.id], hide = dbHidden(), mi = dbMeI();
+  const lead = L && L.lead >= 0 ? DB.teams[L.lead] : null, canBid = L && dbNeed(me) > 0 && !dbIPassed();
+  const status = !L ? "Aguardando o próximo lote" : dbNeed(me) <= 0 ? "Elenco completo" : dbIPassed() ? "Passou este lote" : L.lead === mi ? "Na frente do lote" : "Disputando lote";
+  const rivals = DB.teams.map((t, i) => ({ t, i })).filter((x) => x.i !== mi);
+  const top = idol && !hide ? DB_STATS.map(([k]) => k).sort((a, b) => idol.s[b] - idol.s[a]).slice(0, 2) : [];
+  const tr = idol ? (hide ? ["oculto", "Atributos escondidos"] : dbTier(idol.ovr)) : null;
+  return `<section class="panel st-bar"><span class="st-glow st-g1"></span><span class="st-glow st-g2"></span>
+      <div class="st-bar-l"><span class="st-chip st-chip-live"><span class="st-live"></span>Leilão ao vivo</span>
+        <div><p class="st-bar-t">${L ? `Lote ${L.n}${DB.lots ? ` de ${DB.lots}` : ""}` : "Leilão"} <span class="st-dot">·</span> <span class="st-bar-s">${DB.pool.length} idols ainda na fila de leilão</span></p>
+          <p class="st-bar-sub">${dbNet.on ? `Sala ${esc(dbNet.room)} · ${dbHumans().length} agências` : "Partida solo"} · ${DB.setup.hide ? "Atributos escondidos" : "Draft sincronizado"}</p></div></div>
+      <div class="st-bar-r"><span class="st-wallet"><span class="st-wico">${msym("account_balance_wallet")}</span><span><small>${esc(me.name)} (sua agência)</small><b>${me.budget} <i>moedas</i> · <em>${me.members.length}/${DB.setup.size} vagas</em></b></span></span>
+        ${dbNeed(me) > 0 ? `<button class="btn st-auto" type="button" data-db="autofill" title="O jogo escolhe os melhores idols que cabem no seu orçamento">${msym("smart_toy")} Completar grupo auto</button>` : ""}</div></section>
+    <div class="st-auction">
+      <section class="panel st-lot">${idol ? `
+        <div class="st-hammer"><div class="st-hammer-l"><span class="db-clock st-ring" id="db-clock"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="db-ck-bg" cx="24" cy="24" r="20"/><circle class="db-ck-fg" id="db-ring" cx="24" cy="24" r="20" pathLength="100"/></svg><span><b id="db-secs">9</b><small>seg</small></span></span>
+            <div><p class="st-k">Cronômetro de batida <span class="st-live sm"></span></p><p class="st-hammer-m db-call" id="db-call" aria-live="polite">O martelo bate em instantes se nenhum lance cobrir!</p></div></div>
+          <span class="st-chip st-curbid">${msym("gavel")} Lance atual: <b id="db-bid2">${L.bid || "—"}</b> moedas <small id="db-lead2">${lead ? `(${esc(lead.name)})` : ""}</small></span></div>
+        <span class="db-timer st-tension"><i id="db-timer"></i></span>
+        <div class="st-show">
+          <div class="st-photo t-${tr[0]}">${dbAv(idol, true)}<span class="st-photo-fade"></span>
+            <span class="st-badges"><span class="st-b1">${msym("star", true)} ${hide ? "Mistério" : esc(tr[1])}</span><span class="st-b2">${DB_TIER_TAG[tr[0]]}</span></span>
+            <span class="st-score"><small>Geral</small><b>${hide ? "?" : idol.ovr}</b></span>
+            <span class="st-name"><b>${esc(idol.name)}</b><small>${esc(idol.group)}${hide ? "" : ` · <em>${msym(DB_POS_ICON[DB_POS_MAIN[idol.main]] || "star")} ${dbPos(idol)}</em>`}</small></span></div>
+          <div class="st-anal"><div class="st-anal-h"><span class="st-k">Análise pentagonal de atributos</span>${hide ? "" : `<span class="st-chip st-strong">Ponto forte: ${top.map((k) => `${dbName(DB_STATS, k)} (${idol.s[k]})`).join(" & ")}</span>`}</div>
+            <div class="st-radar">${hide ? `<p class="db-secret">🙈 Atributos escondidos até o fim do leilão. Escolha pelo nome e pelo grupo; os lances dos rivais dão pistas.</p>` : dbRadar(idol.s, 230, idol.name, 40)}</div>
+            ${hide ? "" : `<div class="st-minis">${top.map((k, n) => `<div class="st-mini"><span>${DB_STAT_LONG[k]}:</span><b class="${n ? "pink" : "cyan"}">${idol.s[k]}/100</b></div>`).join("")}</div>`}</div></div>
+        <div class="st-cockpit"><div class="st-cock-h"><div><p class="st-k">Lance atual de martelo</p><p class="st-bigbid"><b id="db-bid">${L.bid || "—"}</b> <span>moedas</span> <span class="st-chip st-by" id="db-lead">${lead ? `Pela agência ${esc(lead.name)}` : "ninguém ainda"}</span></p></div>
+            <div class="st-cap"><p class="st-k">Teto máximo permitido</p><b>${dbMax(me)} moedas</b><small>(reserva obrigatória de 1 moeda por vaga restante)</small></div></div>
+          ${canBid ? `<div class="st-bids">${dbSteps().map((v) => `<button class="st-bidb" type="button" data-db="bid" data-v="${v}"><b>+${v} ${v === 1 ? "Moeda" : "Moedas"}</b><small data-tot="${v}">(${(L.bid || 0) + v} total)</small></button>`).join("")}
+              <button class="st-bidb st-press" type="button" data-db="bid" data-v="${dbCover()}"><b>Cobrir c/ <span data-cov="${dbCover()}">${(L.bid || 0) + dbCover()}</span></b><small>Pressão</small></button>
+              <button class="st-bidb st-pass" type="button" data-db="pass"><b>${msym("close")} Passar</b><small>Desistir do lote</small></button></div>`
+            : `<p class="st-note">${dbNeed(me) <= 0 ? "Seu grupo está completo. Os rivais terminam o leilão." : "Você passou este lote. Espere o próximo."}</p>`}</div>`
+        : DB.sold && DB.idols[DB.sold.id] ? dbSoldHtml(DB.sold) : `<p class="hint">Preparando o próximo lote…</p>`}
+      </section>
+      <aside class="st-side">
+        <section class="panel st-me"><div class="st-me-h"><span class="st-k"><span class="st-live cyan"></span> Sua agência</span><span class="st-you">Você</span></div>
+          <div class="st-me-m"><div><b class="st-me-n">${esc(me.name)}</b><small>Encaixe da formação: ${(() => { if (hide) return "?"; const df = dbDraftForm(me), on = dbSlots().filter(([k]) => df[k]); return on.length ? Math.round(on.reduce((n, p) => n + dbPosFit(df[p[0]], p), 0) / on.length) : "—"; })()}</small></div><div class="st-me-c"><b>${me.budget}</b><small>Moedas em caixa</small></div></div>
+          <div class="st-me-f"><span>Elenco: <strong>${me.members.length} / ${DB.setup.size} vagas</strong></span><span class="st-status">Status: ${status}</span></div>
+          ${me.members.length ? `<ul class="db-mems st-mems">${me.members.map((id) => dbIdolChip(id)).join("")}</ul>` : ""}</section>
+        <section class="panel st-rivals"><div class="st-me-h"><span class="st-k">Rivais na sala (${rivals.length} concorrentes)</span><span class="st-room">${dbNet.on ? "Sala " + esc(dbNet.room) : "Solo"}</span></div>
+          <ul class="st-rlist">${rivals.map(({ t, i }) => { const full = dbNeed(t) <= 0, leading = L && L.lead === i, passed = L && (L.pass || {})[i];
+            return `<li class="${leading ? "lead" : ""}${full ? " full" : ""}" data-ti="${i}"><span class="st-ava">${esc((t.name || "?")[0])}</span><span class="st-rn"><b>${dbHuman(t) ? "👤 " : ""}${esc(t.name)}${leading ? ` ${msym("local_fire_department")}` : full ? ` ${msym("lock")}` : ""}</b><small>${full ? "Elenco completo" : leading ? `Dando lance atual (${L.bid} m)` : passed ? "Passou este lote" : "Aguardando contra-lance"}</small></span><span class="st-rc"><b>${t.budget}</b><small>${t.members.length}/${DB.setup.size} idols</small></span></li>`; }).join("")}</ul>
+          <p class="st-k st-logh">Histórico do martelo</p>
+          <ul class="st-log">${(DB.log || []).slice(0, 6).map((x, n) => { const m = String(x).match(/^(.*?) (levou|deu) (.*)$/); return `<li><span>${m ? `<strong>${esc(m[1])}</strong> ${m[2] === "deu" ? "deu lance de" : "levou"} <strong>${esc(m[3])}</strong>${m[2] === "deu" ? " moedas" : ""}` : esc(x)}</span><em>${n ? `#${n + 1}` : "agora"}</em></li>`; }).join("") || `<li><span>Nenhum lance ainda.</span></li>`}</ul></section>
+      </aside>
+    </div>
     ${dbDraftStageHtml()}`;
 }
+
 let dbClockLast = { n: -1, ends: 0, left: 1e9 };
 // the lot just closed: a "sold" stamp for a moment before the next one
 function dbSoldHtml(S) {
@@ -656,30 +688,40 @@ function dbSoldHtml(S) {
     <h2>${esc(x.name)}</h2><p>${t ? `${mine ? "Para o seu grupo" : `Para ${esc(t.name)}`} por <b>${S.price}</b> ${S.price === 1 ? "moeda" : "moedas"}` : "Volta para a reserva"}</p></div></div>`;
 }
 function dbLotPaint() {
-  const L = DB.lot; if (!L) return; const b = $("#db-bid"), l = $("#db-lead"), t = $("#db-timer");
+  const L = DB.lot; if (!L) return; const b = $("#db-bid"), b2 = $("#db-bid2"), l = $("#db-lead"), l2 = $("#db-lead2"), t = $("#db-timer");
+  const lead = L.lead >= 0 ? DB.teams[L.lead] : null;
   if (b && b.textContent !== String(L.bid || "—")) { b.textContent = L.bid || "—"; b.classList.remove("pulse"); void b.offsetWidth; b.classList.add("pulse"); }
-  if (l) l.textContent = L.lead < 0 ? "ninguém ainda" : L.lead === dbMeI() ? "é seu" : DB.teams[L.lead].name;
+  if (b2) b2.textContent = L.bid || "—";
+  if (l) l.textContent = !lead ? "ninguém ainda" : L.lead === dbMeI() ? "É seu!" : `Pela agência ${lead.name}`;
+  if (l2) l2.textContent = lead ? `(${lead.name})` : "";
+  for (const el of document.querySelectorAll("[data-tot]")) el.textContent = `(${(L.bid || 0) + Number(el.dataset.tot)} total)`;
+  for (const el of document.querySelectorAll("[data-cov]")) el.textContent = (L.bid || 0) + Number(el.dataset.cov);
+  for (const li of document.querySelectorAll(".st-rlist li")) {
+    const i = Number(li.dataset.ti), t = DB.teams[i], on = i === L.lead, sm = li.querySelector(".st-rn small"); li.classList.toggle("lead", on);
+    if (sm && t && dbNeed(t) > 0) sm.textContent = on ? `Dando lance atual (${L.bid} m)` : (L.pass || {})[i] ? "Passou este lote" : "Aguardando contra-lance";
+  }
   const now = Date.now() + (dbNet.on && !dbNet.host ? dbNet.skew : 0); // the host's clock
   const left = Math.max(0, L.ends - now), f = Math.min(1, left / DB_LOT_MS), secs = Math.ceil(left / 1000), lvl = left <= 3000 ? " crit" : left <= 5000 ? " warn" : "";
-  if (t) { t.style.width = f * 100 + "%"; t.parentElement.className = "db-timer" + lvl; }
+  if (t) { t.style.width = Math.max(4, f * 100) + "%"; t.parentElement.className = "db-timer st-tension" + lvl; }
   const ring = $("#db-ring"), sx = $("#db-secs"), clock = $("#db-clock"), call = $("#db-call");
   if (ring) ring.style.strokeDashoffset = String(100 - f * 100);
   if (sx) sx.textContent = secs;
   if (clock) {
-    clock.className = "db-clock" + lvl;
+    clock.className = "db-clock st-ring" + lvl;
     // the clock went back up (a bid in the last seconds): show it
     if (dbClockLast.n === L.n && L.ends > dbClockLast.ends + 400 && dbClockLast.left < 3000) { clock.classList.remove("bump"); void clock.offsetWidth; clock.classList.add("bump"); if (call) call.dataset.bump = "1"; }
   }
   if (call) {
-    const txt = !L.bid ? (left <= 3000 ? "Ninguém? Último aviso…" : "") : left <= 1000 ? "Dou-lhe três…" : left <= 2000 ? "Dou-lhe duas…" : left <= 3000 ? "Dou-lhe uma…" : "";
+    const txt = !L.bid ? (left <= 3000 ? "Ninguém? Último aviso antes de o lote ficar sem lance…" : "Dê o primeiro lance!") : left <= 1000 ? "Dou-lhe três…" : left <= 2000 ? "Dou-lhe duas…" : left <= 3000 ? "Dou-lhe uma…" : "O martelo bate em instantes se nenhum lance cobrir!";
     const bump = call.dataset.bump === "1" && left > 2500; if (!bump) delete call.dataset.bump;
-    call.textContent = bump ? "+ lance no fim: volta para 3 s!" : txt; call.className = "db-call" + (bump ? " bump" : txt ? " on" : "");
+    call.textContent = bump ? "Lance no fim: o relógio volta para 3 s!" : txt; call.className = "st-hammer-m db-call" + (bump ? " bump" : left <= 3000 ? " on" : "");
   }
   dbClockLast = { n: L.n, ends: L.ends, left };
 }
+
 function dbTeamCard(t) {
   const p = dbPower(t), f = dbForm(t), sl = dbSlots();
-  return `<section class="panel db-team${dbIsMe(t) ? " is-me" : ""}"><h3>${esc(t.name)}${dbIsMe(t) ? " <small>seu grupo</small>" : dbHuman(t) ? " <small>👤 jogador</small>" : ""}<span class="db-ff" title="Encaixe da formação">encaixe ${Math.round(dbFormFit(t))}</span></h3>${(() => { const c = dbChem(t); return `<p class="db-chem${c.bonus ? "" : " none"}" title="Ex-colegas de grupo têm química no palco">${c.bonus ? `🧪 Química +${Math.round(c.bonus)} · ${c.list.map(([g, n]) => `${n}× ${esc(g)}`).join(", ")}` : "Sem química de ex-colegas"}</p>`; })()}<div class="db-team-b"><ul class="db-mems">${sl.map((pos) => dbIdolChip(f[pos[0]], `<span class="db-postag">${pos[1]}</span>`)).join("")}</ul>${dbRadar(Object.fromEntries(DB_STATS.map(([k]) => [k, Math.round(p[k])])), 170, "Poder do grupo " + t.name)}</div></section>`;
+  return `<section class="panel db-team${dbIsMe(t) ? " is-me" : ""}"><h3>${esc(t.name)}${dbIsMe(t) ? " <small>seu grupo</small>" : dbHuman(t) ? " <small>👤 jogador</small>" : ""}<span class="db-ff" title="Encaixe da formação">encaixe ${Math.round(dbFormFit(t))}</span></h3>${(() => { const c = dbChem(t); return `<p class="db-chem${c.bonus ? "" : " none"}" title="Ex-colegas de grupo têm química no palco">${c.bonus ? `🧪 Química +${Math.round(c.bonus)} · ${c.list.map(([g, n]) => `${n}× ${esc(g)}`).join(", ")}` : "Sem química de ex-colegas"}</p>`; })()}<div class="db-team-b"><ul class="db-mems">${sl.map((pos) => dbIdolChip(f[pos[0]], `<span class="db-postag" data-p="${pos[0]}">${pos[1]}</span>`)).join("")}</ul>${dbRadar(Object.fromEntries(DB_STATS.map(([k]) => [k, Math.round(p[k])])), 170, "Poder do grupo " + t.name)}</div></section>`;
 }
 // the line-up editor: the positions laid out like a stage (the Center in front), each with who holds it and how well
 // that person fits
@@ -704,16 +746,23 @@ function dbDraftForm(t) {
   return f;
 }
 function dbDraftStageHtml() {
-  const me = dbMe(), f = dbDraftForm(me);
+  const me = dbMe(), f = dbDraftForm(me), L = DB.lot, idol = L && DB.idols[L.id];
   const slot = (k) => {
     const pos = DB_POSITIONS.find((p) => p[0] === k), id = f[k], x = id && DB.idols[id];
-    if (!x) return `<div class="db-slot empty" data-db-drag="${k}"><small>${pos[1]}</small><span class="db-pic"><span class="av db-open">?</span></span><b>Vaga aberta</b><p>${pos[3]}</p></div>`;
+    if (!x) return `<div class="db-slot empty st-slot" data-db-drag="${k}" data-p="${k}"><small>${pos[1]}</small><span class="st-sico">${msym(DB_POS_ICON[k])}</span><b>?</b><span class="st-open">Vaga aberta</span><p>${esc(DB_POS_NOTE[k] || pos[3])}</p></div>`;
     const fit = Math.round(dbPosFit(id, pos));
-    return `<div class="db-slot${dbHidden() ? "" : fit >= 82 ? " good" : fit < 66 ? " bad" : ""}" data-db-drag="${k}" data-db-idol="${esc(id)}"><small>${pos[1]}</small><span class="db-grip">${dbAv(x)}</span><b>${esc(x.name)}</b>${dbHidden() ? `<p>${esc(x.group)}</p>` : `<span class="db-fit"><i style="width:${fit}%"></i></span><em>${fit}</em>`}</div>`;
+    return `<div class="db-slot st-slot${dbHidden() ? "" : fit >= 82 ? " good" : fit < 66 ? " bad" : ""}" data-db-drag="${k}" data-db-idol="${esc(id)}" data-p="${k}"><small>${pos[1]}</small><span class="db-grip">${dbAv(x)}</span><b>${esc(x.name)}</b>${dbHidden() ? `<p>${esc(x.group)}</p>` : `<span class="db-fit"><i style="width:${fit}%"></i></span><em>${fit}</em>`}</div>`;
   };
-  return `<section class="panel db-form db-draftform"><div class="panel-head"><h2>Formação de ${esc(me.name)} <small class="hint">${me.members.length}/${DB.setup.size}</small></h2></div>
-    <p class="hint">${DB.setup.hide ? "Quem você leva entra nas posições na ordem do leilão." : "A formação provisória: o jogo põe cada idol que você leva na posição em que encaixa melhor."} Arraste para mudar de posição; toque numa carta para ver os atributos.</p>${dbStageHtml(slot)}</section>`;
+  // the synergy preview: where the idol on sale would go in this line-up
+  let syn = "";
+  if (idol && !dbHidden() && dbNeed(me) > 0) {
+    const free = dbSlots().filter(([k]) => !f[k]), best = free.map((p) => [p, Math.round(dbPosFit(idol.id, p))]).sort((a, b) => b[1] - a[1])[0];
+    if (best) syn = `<div class="st-syn">${msym("bolt")}<div><span class="st-k pink">Sinergia em análise</span><p>${esc(idol.name)} preencheria <strong class="cyan">${esc(best[0][1])}</strong> com <strong class="pink">${best[1]}%</strong> de encaixe!</p></div></div>`;
+  }
+  return `<section class="panel db-form db-draftform st-formation"><div class="st-form-h"><div><h2>Formação tática de ${esc(me.name)} <span class="st-chip st-vagas">${me.members.length} / ${DB.setup.size} vagas</span></h2>
+      <p class="hint">${DB.setup.hide ? "Quem você leva entra nas posições na ordem do leilão." : "A formação provisória calcula em tempo real o melhor lugar para cada idol arrematado."} Arraste as cartas para reposicionar o elenco; toque numa carta para ver os atributos.</p></div>${syn}</div>${dbStageHtml(slot)}</section>`;
 }
+
 function dbFormHtml() {
   const me = dbMe(), f = dbForm(me);
   const slot = (k) => {
@@ -1004,7 +1053,7 @@ function dbIdolPop(id) {
   const f = mine ? (DB.phase === "auction" ? dbDraftForm(me) : dbForm(me)) : {}, at = Object.keys(f).find((k) => f[k] === id);
   const canMove = mine && ["auction", "reveal", "year"].includes(DB.phase);
   const m = document.createElement("div"); m.className = "db-pop-bg"; m.id = "db-pop";
-  m.innerHTML = `<div class="db-pop" role="dialog" aria-modal="true" aria-label="${esc(x.name)}">
+  m.innerHTML = `<div class="db-pop db-theme" role="dialog" aria-modal="true" aria-label="${esc(x.name)}">
     <button class="icon-btn db-pop-x" type="button" data-dbp="close" aria-label="Fechar">×</button>
     <div class="db-card t-${tr[0]}"><div class="db-card-l">${dbAv(x, true)}<span class="db-ovr"><b>${hide ? "?" : x.ovr}</b><small>geral</small></span></div>
       <div class="db-card-m"><span class="db-tierl">★ ${tr[1]}</span><h2>${esc(x.name)}</h2><p class="hint">${esc(x.group)}${hide ? "" : ` · ponto forte: ${dbIco("train", x.main)} ${dbPos(x)}`}${at ? ` · hoje: <b>${esc(DB_POSITIONS.find((p) => p[0] === at)[1])}</b>` : ""}</p></div>
