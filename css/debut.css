@@ -1937,3 +1937,34 @@
 /* a card held to be dragged with a finger */
 #v-debut .db-hold { transform: scale(1.05) !important; box-shadow: 0 0 0 2px var(--c-pri), 0 0 20px rgba(225, 78, 246, .45) !important; transition: transform .15s, box-shadow .15s; }
 #v-debut [data-db-drag] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* ---------- the comeback's analysis */
+#v-debut .st-an { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; }
+#v-debut .st-an-crit, #v-debut .st-an-mods { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 12px; background: var(--c-low); box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
+#v-debut .st-an-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#v-debut .st-an-h small, #v-debut .st-an-mods > small { font-size: 12px; font-weight: 700; color: var(--c-on-var); }
+#v-debut .st-an-h p { margin: 2px 0 0; font: 500 22px var(--st-head); color: var(--c-on); }
+#v-debut .st-an-h p b { font-size: 30px; font-weight: 800; background: linear-gradient(90deg, #fbabff, #e14ef6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#v-debut .st-an-h p b.rA { background-image: linear-gradient(90deg, #a2eeff, #2fd9f4); } #v-debut .st-an-h p b.rB { background-image: linear-gradient(90deg, #ddb8ff, #a855f7); }
+#v-debut .st-an-h p b.rC, #v-debut .st-an-h p b.rD { background-image: linear-gradient(90deg, #fca5a5, #fb7185); } #v-debut .st-an-h p b.rSp { background-image: linear-gradient(90deg, #fde68a, #fbbf24, #fbabff); }
+#v-debut .st-an-ring { --p: 0; position: relative; width: 64px; height: 64px; flex: none; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--c-ter) calc(var(--p) * 1%), var(--c-high) 0); }
+#v-debut .st-an-ring::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--c-low); }
+#v-debut .st-an-ring b { position: relative; font: 700 14px var(--st-head); color: var(--c-ter); }
+#v-debut .st-an-b > div { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--c-on); margin-bottom: 4px; }
+#v-debut .st-an-b > div b { font: 700 13px "Geist Mono", ui-monospace, monospace; }
+#v-debut .st-an-b.pri > div b { color: var(--c-ter); } #v-debut .st-an-b.sec > div b { color: var(--c-pri); } #v-debut .st-an-b.mix > div b { color: var(--c-sec); }
+#v-debut .st-an-t { display: block; height: 8px; border-radius: 999px; background: var(--c-lowest); overflow: hidden; }
+#v-debut .st-an-t i { display: block; height: 100%; border-radius: inherit; }
+#v-debut .st-an-b.pri i { background: linear-gradient(90deg, #e14ef6, #2fd9f4); } #v-debut .st-an-b.sec i { background: linear-gradient(90deg, #62259b, #fbabff); } #v-debut .st-an-b.mix i { background: linear-gradient(90deg, #e14ef6, #fbabff); }
+#v-debut .st-an-foot { margin: 0; font-size: 11px; line-height: 1.5; color: var(--c-on-var); }
+#v-debut .st-an-ev { display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--c-cont); }
+#v-debut .st-an-ev > .msym { color: var(--c-gold); }
+#v-debut .st-an-ev b { display: block; font-size: 13px; color: var(--c-on); } #v-debut .st-an-ev span { font-size: 12px; color: var(--c-on-var); }
+#v-debut .st-an-chips, #v-debut .st-an-live { display: flex; flex-wrap: wrap; gap: 6px; }
+#v-debut .st-an-chips span, #v-debut .st-an-live span { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+#v-debut .st-an-live span { border-radius: 8px; } #v-debut .st-an-live .msym { font-size: 15px; }
+#v-debut .st-an-chips .good, #v-debut .st-an-live .good { background: rgba(52, 211, 153, .13); color: var(--x-green); }
+#v-debut .st-an-chips .bad, #v-debut .st-an-live .bad { background: rgba(251, 113, 133, .13); color: var(--x-rose); }
+#v-debut .st-an-none { margin: 0; font-size: 12px; color: var(--c-on-var); }
+@media (max-width: 900px) { #v-debut .st-an { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { #v-debut .st-an-crit, #v-debut .st-an-mods { padding: 14px; } #v-debut .st-an-h p b { font-size: 26px; } }
