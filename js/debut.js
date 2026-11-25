@@ -1318,7 +1318,7 @@ function dbEvoHtml(t, TR) {
     const note = hurt ? ["healing", "Lesionada: fadiga alta"] : g && g.young ? ["rocket_launch", "Promessa: XP acelerado"] : d >= 5 ? ["trending_up", "Salto no treino do ano"] : d > 0 ? ["fitness_center", `Treino de ${dbName(DB_STATS, st)} rendeu`] : DB.year > DB.years - dbLateN() ? ["hourglass_bottom", "Fase de veterana"] : ["check_circle", "Atributo no limite do treino"];
     return `<div class="st-evo ${DB_EVO_C[pos[0]] || "pri"}" style="--k:${n}"><div class="st-evo-ph">${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : dbAv(x, true)}<span class="st-evo-tag">${esc(pos[1])}</span>
         <div class="st-evo-n"><b>${esc(x.name)}</b><small>${esc(c[1] || pos[3])}</small></div></div>
-      <div class="st-evo-s"><span>${esc(dbName(DB_STATS, st))}</span><b>${from}${d ? ` → <em>${to}</em>` : ""}${d ? ` <i>(+${d} XP)</i>` : ""}</b></div>
+      <div class="st-evo-s"><span data-n="${esc(x.name)} (${esc(pos[1])})">${esc(dbName(DB_STATS, st))}</span><b>${from}${d ? ` → <em>${to}</em>` : ""}${d ? ` <i>(+${d} XP)</i>` : ""}</b></div>
       <span class="st-evo-bar"><i class="was" style="width:${from}%"></i><i class="now" style="width:${to}%"></i></span>
       <div class="st-evo-f ${fl[0]}"><span>Fadiga</span><span class="st-fatbar sm"><i style="width:${fv}%"></i></span><b>${fv}%</b></div>
       <p class="${hurt ? "hurt" : ""}">${msym(note[0])} ${esc(note[1])}</p></div>`;
