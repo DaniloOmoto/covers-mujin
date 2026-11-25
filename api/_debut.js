@@ -16,6 +16,18 @@ export function ablyTokenRequest(key, clientId, now = Date.now(), nonce = random
   const text = [tr.keyName, tr.ttl, tr.capability, tr.clientId, tr.timestamp, tr.nonce, ""].join("\n");
   return { ...tr, mac: createHmac("sha256", secret).update(text).digest("base64") };
 }
+// the key as pasted in the Vercel settings, without spaces, line breaks or quotes around it
+export const cleanAblyKey = (k) => String(k || "").trim().replace(/^["']|["']$/g, "").trim();
+// asks Ably itself whether the key works: a token for a test player (what the browsers do, but from the server)
+export async function ablyCheck(key, fetchFn = fetch) {
+  const tr = ablyTokenRequest(key, "check0000"); if (!tr) return { ok: false, error: "A chave do Ably está num formato inválido (o certo é parecido com xxxx.yyyy:zzzz)." };
+  try {
+    const r = await fetchFn(`https://rest.ably.io/keys/${encodeURIComponent(tr.keyName)}/requestToken`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(tr) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.token) return { ok: true };
+    const e = j.error || {}; return { ok: false, code: e.code, error: `O Ably recusou a chave: ${e.message || r.status}` };
+  } catch (e) { return { ok: false, error: "Não foi possível falar com o Ably agora." }; }
+}
 export const okPid = (s) => /^[a-z0-9]{6,32}$/.test(String(s || ""));
 
 export const DEBUT_STATS = ["voc", "dan", "rap", "vis", "stg"];

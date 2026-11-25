@@ -43,3 +43,13 @@ test("ably token request is signed with the secret", () => {
   assert.equal(ablyTokenRequest("nokey", "abc123"), null);
   assert.equal(okPid("abc123"), true); assert.equal(okPid("x"), false); assert.equal(okPid("abc 12345"), false);
 });
+import { cleanAblyKey, ablyCheck } from "../api/_debut.js";
+test("ably key cleaned and checked", async () => {
+  assert.equal(cleanAblyKey(' "app.k:sec"\n'), "app.k:sec");
+  let sent = null;
+  const ok = await ablyCheck("app.k:sec", async (url, o) => { sent = [url, JSON.parse(o.body)]; return { ok: true, json: async () => ({ token: "t" }) }; });
+  assert.deepEqual(ok, { ok: true }); assert.equal(sent[0], "https://rest.ably.io/keys/app.k/requestToken"); assert.equal(sent[1].clientId, "check0000");
+  const bad = await ablyCheck("app.k:sec", async () => ({ ok: false, status: 401, json: async () => ({ error: { code: 40101, message: "Invalid credentials" } }) }));
+  assert.equal(bad.ok, false); assert.equal(bad.code, 40101); assert.match(bad.error, /Invalid credentials/);
+  assert.equal((await ablyCheck("nokey")).ok, false);
+});
