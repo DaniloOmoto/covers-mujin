@@ -533,7 +533,7 @@ function dbAct(ti, a) {
   const L = DB.lot;
   if (a.a === "bid" && DB.phase === "auction" && L && L.n === a.n) { if (dbBid(ti, L.bid + Math.max(1, Number(a.v) || 1))) { DB.log.unshift(`${t.name} deu ${L.bid}`); DB.log = DB.log.slice(0, 8); dbSave(); dbLotPaint(); } return; }
   if (a.a === "pass" && DB.phase === "auction" && L && L.n === a.n) { L.pass = { ...(L.pass || {}), [ti]: true }; dbUpdPassed(); dbChanged(); dbTick(); return; }
-  if (a.a === "autofill" && DB.phase === "auction") { dbAutofill(ti); dbChanged(); if (!DB.teams.some((x) => dbNeed(x) > 0)) { clearTimeout(dbTimer); if (DB.lot) DB.pool.unshift(DB.lot.id); DB.lot = null; dbEndAuction(); } else dbTick(); return; }
+  if (a.a === "autofill" && DB.phase === "auction" && !dbNet.on) { /* solo only: with friends everyone bids */ dbAutofill(ti); dbChanged(); if (!DB.teams.some((x) => dbNeed(x) > 0)) { clearTimeout(dbTimer); if (DB.lot) DB.pool.unshift(DB.lot.id); DB.lot = null; dbEndAuction(); } else dbTick(); return; }
   if (a.a === "form" && a.form && typeof a.form === "object") {
     const f = {}, used = new Set(); for (const [k] of dbSlots()) { const id = a.form[k]; if (id && t.members.includes(id) && !used.has(id)) { f[k] = id; used.add(id); } }
     t.form = DB.phase === "auction" ? f : dbForm({ ...t, form: f }); dbChanged(); return;
@@ -725,7 +725,7 @@ function dbAuctionHtml() {
         <div><p class="st-bar-t">${L ? `Lote ${L.n}${DB.lots ? ` de ${DB.lots}` : ""}` : "Leilão"} <span class="st-dot">·</span> <span class="st-bar-s">${DB.pool.length} idols ainda na fila de leilão</span></p>
           <p class="st-bar-sub">${dbNet.on ? `Sala ${esc(dbNet.room)} · ${dbHumans().length} produtores` : "Partida solo"} · ${DB.setup.hide ? "Atributos escondidos" : "Draft sincronizado"}</p></div></div>
       <div class="st-bar-r"><span class="st-wallet"><span class="st-wico">${msym("account_balance_wallet")}</span><span><small>${dbPd(me) ? `${esc(dbPd(me))} · ` : ""}${esc(me.name)}</small><b>${me.budget} <i>moedas</i> · <em>${me.members.length}/${DB.setup.size} vagas</em></b></span></span>
-        ${dbNeed(me) > 0 ? `<button class="btn st-auto" type="button" data-db="autofill" title="O jogo escolhe os melhores idols que cabem no seu orçamento">${msym("smart_toy")} Completar grupo auto</button>` : ""}</div></section>
+        ${dbNeed(me) > 0 && !dbNet.on ? `<button class="btn st-auto" type="button" data-db="autofill" title="O jogo escolhe os melhores idols que cabem no seu orçamento">${msym("smart_toy")} Completar grupo auto</button>` : ""}</div></section>
     <div class="st-auction">
       <section class="panel st-lot">${idol ? `
         <div class="st-hammer"><div class="st-hammer-l"><span class="db-clock st-ring" id="db-clock"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="db-ck-bg" cx="24" cy="24" r="20"/><circle class="db-ck-fg" id="db-ring" cx="24" cy="24" r="20" pathLength="100"/></svg><span><b id="db-secs">9</b><small>seg</small></span></span>
