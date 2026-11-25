@@ -7,7 +7,7 @@ const DBE_KINDS = [["", "Pelo nome do grupo"], ["girl", "Girl group"], ["boy", "
 
 async function dbeOpen() {
   const el = $("#dbe-body"); if (!el) return;
-  if (!dbSeedGroups || !dbAdj) { el.innerHTML = `<div class="empty"><p>Carregando os idols…</p></div>`; await dbPool(); }
+  if (!dbSeedGroups || !dbAdj || !dbStatsSeed) { el.innerHTML = `<div class="empty"><p>Carregando os idols…</p></div>`; await dbPool(); }
   dbeRender();
 }
 // every idol of the game, with the game's own numbers (base) and the editors' version (now)

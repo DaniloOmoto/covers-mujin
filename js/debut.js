@@ -76,8 +76,15 @@ function dbAdjusted(x) {
   if (o.p) y.photo = o.p;
   return y;
 }
+// the attributes researched for the idols of the site's groups (data/debut-stats.json: the positions in each
+// group's profile on kprofiles.com, how big the group is, and what fans agree about the best-known names)
+let dbStatsSeed = null;
+async function dbStatsLoad() {
+  if (dbStatsSeed) return;
+  try { const r = await fetch("/data/debut-stats.json"); dbStatsSeed = r.ok ? (await r.json()).stats || {} : {}; } catch (e) { dbStatsSeed = {}; }
+}
 async function dbPool() {
-  await dbAdjLoad();
+  await Promise.all([dbAdjLoad(), dbStatsLoad()]);
   if (!dbSeedGroups) { try { const r = await fetch("/data/seed-groups.json"); dbSeedGroups = r.ok ? await r.json() : []; } catch (e) { dbSeedGroups = []; } }
   const seen = new Map();
   for (const g of [...state.groups.values(), ...dbSeedGroups]) for (const m of g.members || []) {
@@ -89,7 +96,13 @@ async function dbPool() {
   return [...seen.values()];
 }
 const dbOvr = (s) => Math.round((s.voc + s.dan + s.rap + s.vis + s.stg) / 5 + Math.max(s.voc, s.dan, s.rap, s.vis, s.stg) / 10);
+// an idol: the researched attributes when there are some, otherwise made up from the name (always the same)
 function dbIdol(name, group) {
+  const real = dbStatsSeed && dbStatsSeed[dbAdjKey(name, group)];
+  if (real) {
+    const s = { ...real }, main = DB_STATS.map(([k]) => k).sort((a, b) => s[b] - s[a])[0];
+    return { id: dbHash(name + "|" + group).toString(36), name, group, s, ovr: dbOvr(s), main };
+  }
   const r = dbRng(dbHash(name + "|" + group)), base = 48 + r() * 22, s = {};
   // one or two strong points, like a group's main vocal or main dancer
   const main = DB_STATS[Math.floor(r() * 5)][0], second = DB_STATS[Math.floor(r() * 5)][0];
