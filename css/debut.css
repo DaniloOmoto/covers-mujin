@@ -2114,3 +2114,13 @@
 #v-debut .st-mpwait .btn { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 #v-debut .st-mpwait .btn .msym { font-size: 16px; }
 @media (max-width: 640px) { #v-debut .st-mp-prog { margin-left: 0; width: 100%; } #v-debut .st-mpwait { flex-wrap: wrap; } #v-debut .st-mpwait .btn { width: 100%; justify-content: center; } }
+
+/* auction, side by side: the side column is as tall as the lot card (it doesn't push the row taller); with many
+   rivals, their list scrolls inside it */
+@media (min-width: 1101px) {
+  #v-debut .st-auction > .st-side { contain: size; align-self: stretch; }
+  #v-debut .st-side > .st-me { flex: none; }
+  #v-debut .st-side > .st-rivals { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  #v-debut .st-rivals .st-rlist { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 2px; }
+  #v-debut .st-rivals .st-logh, #v-debut .st-rivals .st-log { flex: none; }
+}
