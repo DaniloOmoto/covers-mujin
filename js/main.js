@@ -225,6 +225,7 @@ function routeFromHash() {
   }
   if (h.startsWith("convidado/")) { try { state.guestKey = decodeURIComponent(h.slice(10)); } catch (e) { state.guestKey = h.slice(10); } switchView("convidado"); return; }
   if (h.startsWith("artista/")) { try { state.artistName = decodeURIComponent(h.slice(8)); } catch (e) { state.artistName = h.slice(8); } state.picker = null; switchView("artista"); return; }
+  if (/^debut\/[A-Za-z0-9]{5}$/.test(h)) { if (typeof dbUnlock === "function") dbUnlock(); switchView("debut"); return; } // an invitation to a Debut room
   if (h === "agenda" && state.agContent) { state.agContent = null; if (!$("#v-agenda").hidden) renderAgenda(); }
   if (["ranking", "episodios", "grupos", "conexoes", "agenda", "planilha", "palette", "debut", "dbedit"].includes(h) && (h !== "debut" || document.documentElement.hasAttribute("data-game")) && (h !== "dbedit" || document.documentElement.hasAttribute("data-omoto"))) switchView(h);
   else if (!h) switchView("agenda"); // the site opens on the live calendar
