@@ -2547,7 +2547,9 @@
 
 /* the year's show: the chart across the whole width; under it the numbers (stacked) and the stage cam side by side */
 #v-debut .st-simg.st-simg2 { display: flex; flex-direction: column; align-items: stretch; gap: 24px; }
-#v-debut .st-simrow { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 24px; align-items: start; }
+#v-debut .st-simrow { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 24px; align-items: stretch; }
+#v-debut .st-simrow > .st-col > .st-chatp { flex: 1; display: flex; flex-direction: column; }
+#v-debut .st-simrow > .st-col > .st-chatp .st-chat { flex: 1 1 0; height: auto; min-height: 150px; }
 #v-debut .st-simrow > .st-stats3 { margin: 0; }
 #v-debut .st-simrow > .st-scam { margin: 0; }
 @media (max-width: 1100px) { #v-debut .st-simrow { grid-template-columns: 1fr; } }
