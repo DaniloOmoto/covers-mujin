@@ -1588,3 +1588,11 @@ body.db-dragging, body.db-dragging * { cursor: grabbing !important; user-select:
 .db-awp.anim .db-awards li { opacity: 0; animation: dbAw .55s ease-out forwards; animation-delay: calc(var(--k) * .7s + .3s); }
 .db-awp.anim .db-aw-i { display: inline-block; animation: dbTick .6s ease-in-out 2; animation-delay: calc(var(--k) * .7s + .5s); }
 @media (prefers-reduced-motion: reduce) { .db-awp.anim .db-awards li { animation: none; opacity: 1; } .db-wfly { display: none; } }
+/* the roulette: the slice that came out and its two neighbours (smaller bonus), lit when the wheel stops */
+.db-ws { transition: filter .4s, stroke .4s; }
+.db-roulette.done .db-ws.win, .db-roulette.go .db-ws.win { transition-delay: var(--d); }
+.db-roulette.done .db-ws.win { filter: brightness(1.45); stroke: #f5b301; stroke-width: 3; }
+.db-roulette.done .db-ws.near { filter: brightness(1.2); stroke: color-mix(in srgb, #f5b301 60%, transparent); stroke-width: 2; }
+.db-wn { font-size: 11.5px; color: var(--muted); text-align: center; opacity: 0; transition: opacity .4s; }
+.db-roulette.go .db-wn { transition-delay: var(--d); opacity: 1; }
+.db-roulette.done .db-wn { transition-delay: 0s; opacity: 1; }

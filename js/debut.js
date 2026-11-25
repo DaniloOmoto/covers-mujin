@@ -278,6 +278,8 @@ function dbPower(t) {
   return p;
 }
 const dbFit = (p, w) => { let s = 0, n = 0; for (const [k, x] of Object.entries(w)) { s += p[k] * x; n += x; } return s / n; };
+// the two options next to one on its roulette wheel (the wheel goes around: the last one is next to the first)
+const dbNear = (list, id) => { const k = list.findIndex((x) => x[0] === id), n = list.length; return k < 0 ? [] : [list[(k + n - 1) % n][0], list[(k + 1) % n][0]]; };
 function dbDrawTrends() {
   const g = dbShuffle(DB_GENRES);
   return { genre: g[0][0], cold: g[g.length - 1][0], concept: dbPick(DB_CONCEPTS)[0], choreo: dbPick(DB_CHOREOS)[0], event: dbPick(DB_EVENTS)[0] };
@@ -356,6 +358,10 @@ function dbRunYear(picks) {
     if (c.genre === tr.cold) { score -= 7; notes.push("gênero saturado"); }
     if (c.concept === tr.concept) { score += 6; notes.push("conceito em alta"); }
     if (c.choreo === tr.choreo) { score += 5; notes.push("coreografia em alta"); }
+    // the two slices next to the one the roulette stopped on get a smaller bonus
+    if (dbNear(DB_GENRES, tr.genre).includes(c.genre) && c.genre !== tr.cold) { score += 3; notes.push("gênero vizinho da tendência"); }
+    if (dbNear(DB_CONCEPTS, tr.concept).includes(c.concept)) { score += 2; notes.push("conceito vizinho da tendência"); }
+    if (dbNear(DB_CHOREOS, tr.choreo).includes(c.choreo)) { score += 2; notes.push("coreografia vizinha da tendência"); }
     if (ev === "viral" && c.choreo === "point") score += 6;
     if (ev === "ost" && (c.genre === "ballad" || c.genre === "rnb")) score += 5;
     if (ev === "survival") score += (p.stg - 70) * .15;
@@ -708,12 +714,13 @@ function dbWheel(kind, list, id, i) {
   const arc = (a) => [c + R * Math.sin((a * Math.PI) / 180), c - R * Math.cos((a * Math.PI) / 180)];
   const segs = list.map(([sid, label], j) => {
     const [x1, y1] = arc(j * A), [x2, y2] = arc((j + 1) * A), [tx, ty] = [c + R * .66 * Math.sin(((j + .5) * A * Math.PI) / 180), c - R * .66 * Math.cos(((j + .5) * A * Math.PI) / 180)];
-    return `<path class="db-ws s${j % 3}" d="M${c},${c} L${x1.toFixed(1)},${y1.toFixed(1)} A${R},${R} 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)} Z"><title>${esc(label)}</title></path><text class="db-wi" x="${tx.toFixed(1)}" y="${(ty + 7).toFixed(1)}" text-anchor="middle">${dbIco(kind, sid) || "•"}</text>`;
+    const near = j === (k + n - 1) % n || j === (k + 1) % n;
+    return `<path class="db-ws s${j % 3}${j === k ? " win" : near ? " near" : ""}" d="M${c},${c} L${x1.toFixed(1)},${y1.toFixed(1)} A${R},${R} 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)} Z"><title>${esc(label)}</title></path><text class="db-wi" x="${tx.toFixed(1)}" y="${(ty + 7).toFixed(1)}" text-anchor="middle">${dbIco(kind, sid) || "•"}</text>`;
   }).join("");
   const final = 360 * (5 + i) - (k + .5) * A; // whole turns, then the drawn slice under the pointer at the top
   return `<div class="db-wheel" style="--d:${(2.6 + i * .7).toFixed(1)}s"><span class="db-wptr" aria-hidden="true">▼</span>
     <svg viewBox="0 0 200 200" aria-hidden="true"><g class="db-wg" data-rot="${final.toFixed(1)}">${segs}</g><circle cx="100" cy="100" r="16" class="db-whub"/></svg>
-    <span class="db-wl">${esc(kind === "genre" ? "Gênero em alta" : kind === "concept" ? "Conceito em alta" : "Coreografia em alta")}</span><b class="db-wv">${dbIco(kind, id)} ${esc(dbName(list, id))}</b></div>`;
+    <span class="db-wl">${esc(kind === "genre" ? "Gênero em alta" : kind === "concept" ? "Conceito em alta" : "Coreografia em alta")}</span><b class="db-wv">${dbIco(kind, id)} ${esc(dbName(list, id))}</b><small class="db-wn">bônus menor: ${dbNear(list, id).map((x) => `${dbIco(kind, x)} ${esc(dbName(list, x))}`).join(" · ")}</small></div>`;
 }
 function dbRouletteHtml(tr) {
   return `<section class="panel db-roulette" data-db-roulette><p class="db-kicker">Ano ${DB.year} de ${DB.years} · ${DB.startYear + DB.year - 1}</p><h2>🎲 Sorteando as tendências do ano…</h2>
@@ -752,7 +759,7 @@ function dbCountStart() {
     // the music show wins come one by one along the weeks, up to each group's total for the year
     const total = lis.map((li) => Number(li.dataset.wins) || 0), got = total.map(() => 0);
     for (let t = 0; t <= DB_LIVE_STEPS; t++) {
-      lis.forEach((li, i) => { const left = total[i] - got[i], steps = DB_LIVE_STEPS - t + 1; if (left > 0 && (t === DB_LIVE_STEPS || Math.random() < left / steps * 1.1)) got[i] += t === DB_LIVE_STEPS ? left : Math.min(left, 1 + (Math.random() < .25 ? 1 : 0)); });
+      lis.forEach((li, i) => { const left = total[i] - got[i], steps = DB_LIVE_STEPS - t + 1; if (t > 0 && left > 0 && (t === DB_LIVE_STEPS || Math.random() < left / steps * 1.1)) got[i] += t === DB_LIVE_STEPS ? left : Math.min(left, 1 + (Math.random() < .25 ? 1 : 0)); });
       wins.push(Object.fromEntries(lis.map((li, i) => [ti[i], got[i]])));
     }
     for (let t = 0; t <= DB_LIVE_STEPS; t++) {
@@ -819,7 +826,7 @@ function dbYearResultHtml() {
       ${me.offer ? (() => { const o = DB_OFFERS.find((x) => x[0] === me.offer.id); return `<p class="db-line ${me.offer.yes ? (me.offer.good ? "good" : "bad") : ""}">${o ? esc(o[1]) : "Proposta"}: ${me.offer.yes ? `aceitou · <b>${esc(me.offer.text || "")}</b>` : "recusou"}</p>`; })() : ""}
       ${(R.duels || []).filter((d) => d.a === mi || d.b === mi).map((d) => { const o = DB.teams[d.a === mi ? d.b : d.a]; return `<p class="db-line ${d.win === mi ? "good" : "bad"}">⚔️ Duelo de ex-colegas (${esc(d.groups.join(", "))}) contra ${esc(o.name)}: ${d.win === mi ? "<b>você venceu</b> e ganhou fãs" : "<b>você perdeu</b> alguns fãs"}</p>`; }).join("")}</section>
     ${R.trends ? `<section class="panel db-reveal"><div class="panel-head"><h2>🎲 As tendências sorteadas de ${DB.startYear + DB.year - 1}</h2></div>${dbTrendsHtml(R.trends)}
-      <p class="hint">Você escolheu ${dbName(DB_GENRES, me.c.genre)}, ${dbName(DB_CONCEPTS, me.c.concept)} e ${dbName(DB_CHOREOS, me.c.choreo)}: ${[me.c.genre === R.trends.genre && "acertou o gênero", me.c.concept === R.trends.concept && "acertou o conceito", me.c.choreo === R.trends.choreo && "acertou a coreografia", me.c.genre === R.trends.cold && "caiu no gênero saturado"].filter(Boolean).join(", ") || "nenhuma tendência acertada"}.</p></section>` : ""}
+      <p class="hint">Você escolheu ${dbName(DB_GENRES, me.c.genre)}, ${dbName(DB_CONCEPTS, me.c.concept)} e ${dbName(DB_CHOREOS, me.c.choreo)}: ${[me.c.genre === R.trends.genre && "acertou o gênero", me.c.concept === R.trends.concept && "acertou o conceito", me.c.choreo === R.trends.choreo && "acertou a coreografia", dbNear(DB_GENRES, R.trends.genre).includes(me.c.genre) && me.c.genre !== R.trends.cold && "gênero vizinho na roleta", dbNear(DB_CONCEPTS, R.trends.concept).includes(me.c.concept) && "conceito vizinho na roleta", dbNear(DB_CHOREOS, R.trends.choreo).includes(me.c.choreo) && "coreografia vizinha na roleta", me.c.genre === R.trends.cold && "caiu no gênero saturado"].filter(Boolean).join(", ") || "nenhuma tendência acertada"}.</p></section>` : ""}
     <section class="panel db-podium-p"><div class="panel-head"><h2>🎤 Pódio de ${DB.startYear + DB.year - 1}</h2></div>
       <div class="db-podium">${[1, 0, 2].map((k) => R.rows[k]).filter(Boolean).map((r) => { const tm = DB.teams[r.i]; return `<div class="db-pod p${r.rank}${r.i === mi ? " is-me" : ""}"><span class="db-medal">${["🥇", "🥈", "🥉"][r.rank - 1]}</span><b>${esc(tm.name)}</b><small>“${esc(r.song)}”</small><span class="db-pod-bar"><em>${r.rank}º</em><small>pico #${r.peak} · ${r.wins} vitórias</small></span></div>`; }).join("")}</div>
       ${me.rank > 3 ? `<p class="hint db-pod-me">Seu grupo: <b>${me.rank}º</b> no ano.</p>` : ""}</section>
