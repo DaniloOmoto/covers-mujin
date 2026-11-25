@@ -39,7 +39,7 @@ const GS_PAGES = [
 // what changes all the time (agenda, polls, videos…): read fresh on every search
 function gsLive() {
   const items = [], add = (it) => items.push({ n: 0, ...it, text: normText(it.text || it.label) });
-  for (const [id, label, sub, words] of GS_PAGES) if (id !== "historico" || state.agenda) add({ kind: "page", id, label, sub, text: label + " " + words });
+  for (const [id, label, sub, words] of GS_PAGES) if ((id !== "historico" || state.agenda) && (id !== "debut" || document.documentElement.hasAttribute("data-game"))) add({ kind: "page", id, label, sub, text: label + " " + words });
   if (document.documentElement.hasAttribute("data-iu") || document.documentElement.hasAttribute("data-pal")) add({ kind: "page", id: "palette", label: "IU's Palette", sub: "O talk show da IU e o Color Switch", text: "iu palette color switch" });
   if (typeof agData === "function" && state.agLoaded) {
     const a = agData();

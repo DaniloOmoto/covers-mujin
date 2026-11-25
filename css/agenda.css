@@ -1234,11 +1234,11 @@ a.ag-ctitle:hover { color: var(--accent); text-decoration: underline; text-under
 .db-acts .btn { min-width: 64px; }
 .db-side h3 { margin: 6px 0 6px; font-size: 14px; }
 .db-side h3 small { font-weight: 400; color: var(--muted); }
-.db-mems, .db-rivals, .db-log { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.db-mems, .db-rivals { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .db-mem { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
 .db-mem small { display: block; color: var(--muted); font-size: 12px; }
 .db-rivals li { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
-.db-rivals span, .db-log li { color: var(--muted); font-size: 12.5px; }
+.db-rivals span { color: var(--muted); font-size: 12.5px; }
 .db-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
 .db-team h3 { margin: 0 0 8px; font-size: 16px; }
 .db-team h3 small { color: var(--db); font-size: 12px; }
@@ -1296,3 +1296,28 @@ a.ag-ctitle:hover { color: var(--accent); text-decoration: underline; text-under
 .db-secret { margin: 0 0 10px; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--db) 10%, transparent); font-size: 14px; line-height: 1.5; }
 .db-tr-l { align-self: center; font-size: 12.5px; color: var(--muted); }
 .db-reveal { margin-bottom: 14px; border-color: color-mix(in srgb, var(--db) 45%, var(--line)); }
+/* Debut: the formation */
+.db-team h3 { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.db-ff { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted); }
+.db-postag { margin-left: auto; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--db) 14%, transparent); color: var(--db); white-space: nowrap; }
+.db-formhead { display: flex; gap: 12px; align-items: flex-start; }
+.db-formhead .hint { margin: 0; flex: 1; }
+.db-ffbig { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.db-stage { position: relative; display: flex; flex-direction: column-reverse; gap: 12px; margin: 14px 0 6px; padding: 16px 12px 30px; border-radius: 14px;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--db) 16%, transparent), color-mix(in srgb, var(--db) 4%, transparent)); border: 1px solid color-mix(in srgb, var(--db) 30%, var(--line)); }
+.db-srow { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.db-front { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.db-slot { width: 190px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; border-radius: 12px; background: var(--panel, var(--bg)); border: 1px solid var(--line); text-align: center; }
+.db-slot > small { font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--db); }
+.db-slot.good { border-color: color-mix(in srgb, #22c55e 60%, var(--line)); }
+.db-slot.bad { border-color: color-mix(in srgb, #ef4444 60%, var(--line)); }
+.db-slot select { width: 100%; max-width: 170px; }
+.db-slot p { margin: 0; font-size: 11.5px; color: var(--muted); }
+.db-slot em { font-style: normal; font-weight: 700; font-size: 13px; }
+.db-fit { display: block; width: 100%; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.db-fit i { display: block; height: 100%; background: var(--db); }
+.db-formd summary { cursor: pointer; }
+@media (max-width: 640px) { .db-slot { width: calc(50% - 8px); } .db-formhead { flex-direction: column; } }
+/* the Debut tab stays hidden until "jogo" is typed (data-game, kept in this browser) */
+#t-debut { display: none; }
+:root[data-game] #t-debut { display: flex; }

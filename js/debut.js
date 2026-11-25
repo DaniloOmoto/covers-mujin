@@ -45,12 +45,27 @@ const dbShuffle = (list) => { const a = list.slice(); for (let i = a.length - 1;
 
 // ---------- the idols: from the site's groups and the suggested list
 let dbSeedGroups = null;
+// girl group, boy group or co-ed, by the group's name (the Grupos tab doesn't say). A group missing from these lists
+// only enters a "Misto" game.
+const DB_GIRL = ["i-dle", "(g)i-dle", "gidle", "ive", "sistar", "le sserafim", "fromis_9", "viviz", "itzy", "stayc", "purple kiss", "nmixx", "babymonster", "meovv",
+  "baby don't cry", "kiiikiii", "kiss of life", "triples", "atheart", "young posse", "wjsn", "rescene", "snsd", "girls' generation", "izna", "illit", "twice", "blackpink",
+  "aespa", "newjeans", "njz", "red velvet", "mamamoo", "apink", "gfriend", "kep1er", "loona", "artms", "dreamcatcher", "everglow", "weeekly", "billlie", "h1-key", "hearts2hearts",
+  "qwer", "unis", "fifty fifty", "vcha", "2ne1", "wonder girls", "f(x)", "t-ara", "aoa", "exid", "oh my girl", "lovelyz", "clc", "brave girls", "secret", "miss a", "4minute",
+  "rainbow", "kara", "after school", "girl's day", "nature", "cignature", "lightsum", "xg", "badvillain", "say my name", "ifeye", "izone", "iz*one", "everglow", "woo!ah!", "tri.be"];
+const DB_BOY = ["stray kids", "txt", "tomorrow x together", "exo", "monsta x", "seventeen", "wayv", "enhypen", "highlight", "beast", "ateez", "btob", "boynextdoor", "nexz",
+  "day6", "cortis", "p1harmony", "kickflip", "tws", "alpha drive one", "got7", "riize", "idntt", "xdinary heroes", "nct 127", "nct dream", "nct", "nct wish", "tunexx",
+  "xikers", "bts", "shinee", "big bang", "bigbang", "super junior", "zerobaseone", "zb1", "the boyz", "treasure", "ikon", "winner", "astro", "vixx", "infinite", "2pm",
+  "b.a.p", "sf9", "pentagon", "cravity", "oneus", "verivery", "tempest", "evnne", "&team", "8turn", "the wind", "ampers&one", "younite", "n.flying", "the rose", "lucy",
+  "cnblue", "ftisland", "teen top", "b1a4", "u-kiss", "shownu x hyungwon", "wanna one", "x1", "ab6ix", "golden child", "dkz", "onewe", "bdc", "drippin", "just b", "mcnd", "trendz"];
+const DB_COED = ["kard", "jaurim", "akmu", "akdong musician", "cool", "koyote", "roo'ra", "all day project", "allday project"];
+function dbGroupKind(name) { const n = normText(name); const has = (l) => l.some((x) => normText(x) === n); return has(DB_GIRL) ? "girl" : has(DB_BOY) ? "boy" : has(DB_COED) ? "coed" : ""; }
+const DB_KINDS = [["mixed", "Misto (todos os idols)"], ["girl", "Girl group"], ["boy", "Boy group"]];
 async function dbPool() {
   if (!dbSeedGroups) { try { const r = await fetch("/data/seed-groups.json"); dbSeedGroups = r.ok ? await r.json() : []; } catch (e) { dbSeedGroups = []; } }
   const seen = new Map();
   for (const g of [...state.groups.values(), ...dbSeedGroups]) for (const m of g.members || []) {
     const name = String(m.name || "").trim(), k = normText(name) + "|" + normText(g.name); if (!name || seen.has(k)) continue;
-    seen.set(k, dbIdol(name, g.name));
+    seen.set(k, { ...dbIdol(name, g.name), kind: dbGroupKind(g.name) });
   }
   return [...seen.values()];
 }
@@ -62,6 +77,39 @@ function dbIdol(name, group) {
   const ovr = Math.round((s.voc + s.dan + s.rap + s.vis + s.stg) / 5 + Math.max(s.voc, s.dan, s.rap, s.vis, s.stg) / 10);
   return { id: dbHash(name + "|" + group).toString(36), name, group, s, ovr, main };
 }
+// the formation: like a football line-up, each member takes a position in the group, and a position asks for some
+// attributes. The main positions (Main Vocal, Main Dancer…) lead their attribute in the group's power, so the right
+// person in the right place counts; a group of n members fills the first n positions.
+const DB_POSITIONS = [
+  ["leader", "Líder", { stg: .6, vis: .2, voc: .2 }, "Segura o grupo: no palco e nas crises"],
+  ["mvoc", "Main Vocal", { voc: 1 }, "As notas altas e os refrões"],
+  ["mdan", "Main Dancer", { dan: 1 }, "Puxa a coreografia"],
+  ["mrap", "Main Rapper", { rap: 1 }, "Os versos de rap"],
+  ["vis", "Visual", { vis: 1 }, "O rosto do grupo nas fotos e capas"],
+  ["center", "Center", { vis: .5, stg: .5 }, "O meio da formação no palco"],
+  ["lvoc", "Lead Vocal", { voc: .7, stg: .3 }, "Divide os vocais com a Main Vocal"],
+];
+const DB_POS_MAIN = { voc: "mvoc", dan: "mdan", rap: "mrap", vis: "vis", stg: "center" };
+const dbSlots = () => DB_POSITIONS.slice(0, Math.min(DB_POSITIONS.length, DB.setup.size));
+const dbPosFit = (id, pos) => dbFit(DB.idols[id].s, pos[2]);
+// the best line-up the game finds: the strongest fits first (bots, "Montar automaticamente" and old saves)
+function dbAutoForm(t) {
+  const pairs = [];
+  for (const pos of dbSlots()) for (const id of t.members) pairs.push([dbPosFit(id, pos), pos[0], id]);
+  pairs.sort((a, b) => b[0] - a[0]);
+  const form = {}, used = new Set();
+  for (const [, k, id] of pairs) if (!form[k] && !used.has(id)) { form[k] = id; used.add(id); }
+  return form;
+}
+// the formation, always valid: each slot a member of the group, nobody twice
+function dbForm(t) {
+  const f = t.form || {}, used = new Set(), out = {};
+  for (const [k] of dbSlots()) if (t.members.includes(f[k]) && !used.has(f[k])) { out[k] = f[k]; used.add(f[k]); }
+  if (Object.keys(out).length < dbSlots().length) { const auto = dbAutoForm(t); for (const [k] of dbSlots()) if (!out[k]) { const id = auto[k] && !used.has(auto[k]) ? auto[k] : t.members.find((m) => !used.has(m)); out[k] = id; used.add(id); } }
+  return out;
+}
+// how well the line-up fits, 0–100 (the average of each member's fit in their position)
+function dbFormFit(t) { const f = dbForm(t), sl = dbSlots(); return sl.reduce((s, pos) => s + dbPosFit(f[pos[0]], pos), 0) / sl.length; }
 const dbPos = (idol) => ({ voc: "Vocal", dan: "Dança", rap: "Rap", vis: "Visual", stg: "Palco" })[idol.main];
 
 // ---------- the game state
@@ -72,20 +120,27 @@ const dbMe = () => DB.teams[0];
 
 async function dbStart(setup) {
   dbR = dbRng(Date.now() & 0xffffffff);
-  const pool = dbShuffle(await dbPool());
-  if (pool.length < (setup.rivals + 1) * setup.size + 4) { toast("Ainda não há idols suficientes nos Grupos para esta partida."); return; }
+  const kind = setup.kind || "mixed", pool = dbShuffle((await dbPool()).filter((x) => kind === "mixed" || x.kind === kind));
+  if (pool.length < (setup.rivals + 1) * setup.size + 4) { toast(`Ainda não há idols suficientes${kind === "mixed" ? "" : kind === "girl" ? " de girl groups" : " de boy groups"} nos Grupos para esta partida. Tente menos rivais ou um grupo menor.`); return; }
   const bots = dbShuffle(DB_BOT_NAMES).slice(0, setup.rivals);
+  const need = (setup.rivals + 1) * setup.size, coins = setup.coins || 100;
+  const lots = Math.min(pool.length, Math.max(need + 4, setup.lots === "all" ? pool.length : Number(setup.lots) || 160));
   DB = {
     phase: "auction", setup, years: setup.years === "rand" ? 15 + Math.floor(dbR() * 3) : Number(setup.years), year: 0, startYear: new Date().getFullYear(),
-    teams: [{ name: setup.name || "Meu grupo", me: true, budget: 100, members: [], fandom: 1000, hist: [], awards: [] },
-      ...bots.map((n) => ({ name: n, budget: 100, members: [], fandom: 1000, hist: [], awards: [], style: { risk: .3 + dbR() * .6, trend: .3 + dbR() * .6 } }))],
-    pool: pool.slice(0, 160).map((x) => x.id), idols: Object.fromEntries(pool.slice(0, 160).map((x) => [x.id, x])), lotN: 0, log: [],
+    teams: [{ name: setup.name || "Meu grupo", me: true, budget: coins, members: [], fandom: 1000, hist: [], awards: [] },
+      ...bots.map((n) => ({ name: n, budget: coins, members: [], fandom: 1000, hist: [], awards: [], style: { risk: .3 + dbR() * .6, trend: .3 + dbR() * .6 } }))],
+    // the lots go on sale; a few more wait in reserve for whoever is still short of members at the end
+    pool: pool.slice(0, lots).map((x) => x.id), reserve: pool.slice(lots, lots + 40).map((x) => x.id),
+    idols: Object.fromEntries(pool.slice(0, lots + 40).map((x) => [x.id, x])), lotN: 0, lots, log: [],
   };
   dbNextLot();
 }
 
 // ---------- the auction
 const DB_LOT_MS = 9000, DB_BID_GRACE = 4000;
+const dbK = () => (DB.setup.coins || 100) / 100; // prices follow the starting coins (100 is the base)
+const dbSteps = () => (dbK() >= 2 ? [1, 5, 10] : [1, 3, 5]);
+const dbWorth = (idol) => Math.max(1, Math.round((idol.ovr - 58) * .9 * dbK()));
 function dbNeed(t) { return DB.setup.size - t.members.length; }
 const dbMax = (t) => Math.max(0, t.budget - Math.max(0, dbNeed(t) - 1)); // keep 1 for each slot still open
 function dbNextLot() {
@@ -94,7 +149,7 @@ function dbNextLot() {
   const id = DB.pool.shift(), idol = DB.idols[id];
   DB.lot = { id, bid: 0, lead: -1, ends: Date.now() + DB_LOT_MS, passed: dbNeed(dbMe()) <= 0, n: ++DB.lotN };
   // what each bot would pay for this idol: its strength, how much the bot still needs and a bit of taste
-  DB.lot.val = DB.teams.map((t, i) => (i === 0 ? 0 : Math.round(Math.max(1, (idol.ovr - 58) * .9) * (.75 + dbR() * .6) * (dbNeed(t) > 0 ? 1 : 0) * (1 + (DB.setup.size - dbNeed(t)) * .05))));
+  DB.lot.val = DB.teams.map((t, i) => (i === 0 ? 0 : Math.round(Math.max(1, (idol.ovr - 58) * .9 * dbK()) * (.75 + dbR() * .6) * (dbNeed(t) > 0 ? 1 : 0) * (1 + (DB.setup.size - dbNeed(t)) * .05))));
   dbSave(); dbRender(); dbTick();
 }
 function dbBid(ti, amount) {
@@ -122,21 +177,28 @@ function dbTick() {
 function dbCloseLot() {
   const L = DB.lot, idol = DB.idols[L.id];
   if (L.lead >= 0) { const t = DB.teams[L.lead]; t.budget -= L.bid; t.members.push(L.id); DB.log.unshift(`${t.me ? "Você" : t.name} levou ${idol.name} por ${L.bid}`); }
-  else DB.log.unshift(`${idol.name} ficou sem lance`);
+  else { DB.log.unshift(`${idol.name} ficou sem lance`); (DB.reserve = DB.reserve || []).push(L.id); }
   DB.log = DB.log.slice(0, 8); DB.lot = null; dbSave(); setTimeout(dbNextLot, L.lead === 0 ? 700 : 250);
   dbRender();
 }
 function dbEndAuction() {
   // anyone short of members gets the cheapest left, for 0
-  const left = DB.pool.map((id) => DB.idols[id]).sort((a, b) => a.ovr - b.ovr);
+  const left = DB.pool.concat(DB.reserve || []).map((id) => DB.idols[id]).filter(Boolean).sort((a, b) => a.ovr - b.ovr);
   for (const t of DB.teams) while (dbNeed(t) > 0 && left.length) t.members.push(left.shift().id);
+  for (const t of DB.teams) t.form = dbAutoForm(t);
   DB.phase = "reveal"; DB.lot = null; clearTimeout(dbTimer); dbSave(); dbRender();
 }
 
 // ---------- the career
 const dbAvg = (t, k) => t.members.reduce((s, id) => s + DB.idols[id].s[k], 0) / t.members.length;
 const dbTop = (t, k) => Math.max(...t.members.map((id) => DB.idols[id].s[k]));
-function dbPower(t) { const p = {}; for (const [k] of DB_STATS) p[k] = .55 * dbAvg(t, k) + .45 * dbTop(t, k); return p; }
+// the group's power: the average of the members plus whoever holds the main position of each attribute (with no such
+// position in a small group, the best at it)
+function dbPower(t) {
+  const p = {}, f = dbForm(t);
+  for (const [k] of DB_STATS) { const h = f[DB_POS_MAIN[k]]; p[k] = .55 * dbAvg(t, k) + .45 * (h ? DB.idols[h].s[k] : dbTop(t, k)); }
+  return p;
+}
 const dbFit = (p, w) => { let s = 0, n = 0; for (const [k, x] of Object.entries(w)) { s += p[k] * x; n += x; } return s / n; };
 function dbDrawTrends() {
   const g = dbShuffle(DB_GENRES);
@@ -171,6 +233,9 @@ function dbRunYear(mine) {
     if (ev === "ost" && (c.genre === "ballad" || c.genre === "rnb")) score += 5;
     if (ev === "survival") score += (p.stg - 70) * .15;
     if (ev === "festival") score += (dbFit(p, { voc: 1, stg: 1 }) - 70) * .15;
+    const ff = dbFormFit(t), lead = dbPosFit(dbForm(t).leader, DB_POSITIONS[0]);
+    score += (ff - 72) * .2 + (lead - 70) * .06;
+    if (ff >= 82) notes.push("formação encaixada"); else if (ff < 66) notes.push("formação fora de posição");
     if (prev && prev.c.genre === c.genre) { score -= 4; notes.push("repetiu o gênero"); }
     if (prev && prev.c.concept === c.concept) { score -= 3; notes.push("repetiu o conceito"); }
     score = score * dbPhase(y, DB.years) + Math.log10(t.fandom) * 2.2 + (dbR() - .5) * 14;
@@ -245,13 +310,16 @@ function debutHtml() {
 function dbSetupHtml() {
   let hall = []; try { hall = JSON.parse(localStorage.getItem(DB_HALL) || "[]"); } catch (e) {}
   return `<section class="panel db-hero"><div><h2>Monte um grupo de K-pop e viva a carreira dele</h2>
-      <p>Você começa com <b>100 moedas</b>. Os idols entram em leilão um por um contra grupos rivais (bots): quem der o maior lance leva. Depois, de 15 a 17 anos de carreira, do debut à graduação: a cada ano você escolhe o gênero, o conceito e a coreografia do comeback, o jogo sorteia as tendências do ano e simula paradas, programas musicais, batalhas e premiações.</p>
+      <p>Você começa com as moedas escolhidas (100, por padrão). Os idols entram em leilão um por um contra grupos rivais (bots): quem der o maior lance leva. Com o grupo pronto, você define a formação (Líder, Main Vocal, Main Dancer, Center…), como a escalação de um time. Depois, de 15 a 17 anos de carreira, do debut à graduação: a cada ano você escolhe o gênero, o conceito e a coreografia do comeback, o jogo sorteia as tendências do ano e simula paradas, programas musicais, batalhas e premiações.</p>
       <p class="hint">Os atributos dos idols são inventados para o jogo (sempre os mesmos para cada nome). Os idols vêm da aba Grupos.</p></div></section>
     <form class="panel db-setup" data-db-setup>
       <label class="field"><span>Nome do seu grupo</span><input type="text" name="name" maxlength="24" placeholder="Ex.: LUNAVERSE" required></label>
       <div class="db-row">
-        <label class="field"><span>Integrantes</span><select name="size"><option>4</option><option selected>5</option><option>6</option><option>7</option></select></label>
+        <label class="field"><span>Tipo de grupo</span><select name="kind">${DB_KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
+        <label class="field"><span>Integrantes</span><select name="size"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option></select></label>
         <label class="field"><span>Grupos rivais</span><select name="rivals"><option>3</option><option selected>5</option><option>7</option></select></label>
+        <label class="field"><span>Lotes de idols</span><select name="lots"><option>30</option><option>50</option><option selected>80</option><option>120</option><option value="all">Todos</option></select></label>
+        <label class="field"><span>Moedas iniciais</span><select name="coins"><option>50</option><option selected>100</option><option>150</option><option>200</option><option>300</option></select></label>
         <label class="field"><span>Duração da carreira</span><select name="years"><option value="rand" selected>Sorteada (15 a 17 anos)</option><option value="15">15 anos</option><option value="16">16 anos</option><option value="17">17 anos</option></select></label>
       </div>
       <button class="btn primary" type="submit">Começar o leilão</button>
@@ -262,13 +330,13 @@ function dbAuctionHtml() {
   const me = dbMe(), L = DB.lot, idol = L && DB.idols[L.id];
   return `<div class="db-auction">
     <section class="panel db-lot">${idol ? `
-      <p class="db-kicker">Lote ${L.n} · ${DB.pool.length} idols ainda na fila</p>
+      <p class="db-kicker">Lote ${L.n}${DB.lots ? ` de ${DB.lots}` : ""} · ${DB.pool.length} idols ainda na fila</p>
       <div class="db-lot-main"><span class="db-av big" style="--h:${dbHash(idol.name) % 360}">${esc(initials(idol.name))}</span>
         <div><h2>${esc(idol.name)}</h2><p class="hint">${esc(idol.group)} · ponto forte: ${dbPos(idol)} · geral <b>${idol.ovr}</b></p></div></div>
       ${dbStatBars(idol.s)}
       <div class="db-bid"><div><small>Lance atual</small><b id="db-bid">${L.bid || "—"}</b><span id="db-lead">${L.lead < 0 ? "ninguém ainda" : L.lead === 0 ? "é seu" : esc(DB.teams[L.lead].name)}</span></div>
         <span class="db-timer"><i id="db-timer"></i></span></div>
-      ${dbNeed(me) > 0 && !L.passed ? `<div class="db-acts"><button class="btn" type="button" data-db="bid" data-v="1">+1</button><button class="btn" type="button" data-db="bid" data-v="3">+3</button><button class="btn" type="button" data-db="bid" data-v="5">+5</button><button class="btn ghost" type="button" data-db="pass">Passar</button></div>
+      ${dbNeed(me) > 0 && !L.passed ? `<div class="db-acts">${dbSteps().map((v) => `<button class="btn" type="button" data-db="bid" data-v="${v}">+${v}</button>`).join("")}<button class="btn ghost" type="button" data-db="pass">Passar</button></div>
         <p class="hint">Você pode dar até <b>${dbMax(me)}</b> neste lote (guarda 1 moeda para cada vaga que falta). <button class="btn sm ghost" type="button" data-db="autofill" title="O jogo escolhe os melhores idols que cabem no seu orçamento">Completar meu grupo automaticamente</button></p>`
         : `<p class="hint">${dbNeed(me) <= 0 ? "Seu grupo está completo. Os rivais terminam o leilão." : "Você passou este lote."}</p>`}` : `<p class="hint">Preparando o próximo lote…</p>`}
     </section>
@@ -277,7 +345,6 @@ function dbAuctionHtml() {
       <ul class="db-mems">${me.members.map((id) => dbIdolChip(id)).join("") || `<li class="hint">Ninguém ainda.</li>`}</ul>
       <h3>Rivais</h3>
       <ul class="db-rivals">${DB.teams.slice(1).map((t) => `<li><b>${esc(t.name)}</b><span>${t.budget} moedas · ${t.members.length}/${DB.setup.size}</span></li>`).join("")}</ul>
-      <h3>Últimos lances</h3><ul class="db-log">${DB.log.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
     </aside></div>`;
 }
 function dbLotPaint() {
@@ -285,15 +352,31 @@ function dbLotPaint() {
   if (b) b.textContent = L.bid || "—";
   if (l) l.textContent = L.lead < 0 ? "ninguém ainda" : L.lead === 0 ? "é seu" : DB.teams[L.lead].name;
   if (t) t.style.width = Math.max(0, Math.min(100, ((L.ends - Date.now()) / DB_LOT_MS) * 100)) + "%";
-  const log = $(".db-log"); if (log) log.innerHTML = DB.log.map((x) => `<li>${esc(x)}</li>`).join("");
 }
 function dbTeamCard(t) {
-  const p = dbPower(t);
-  return `<section class="panel db-team${t.me ? " is-me" : ""}"><h3>${esc(t.name)}${t.me ? " <small>seu grupo</small>" : ""}</h3><ul class="db-mems">${t.members.map((id) => dbIdolChip(id)).join("")}</ul>${dbStatBars(Object.fromEntries(DB_STATS.map(([k]) => [k, Math.round(p[k])])))}</section>`;
+  const p = dbPower(t), f = dbForm(t), sl = dbSlots();
+  return `<section class="panel db-team${t.me ? " is-me" : ""}"><h3>${esc(t.name)}${t.me ? " <small>seu grupo</small>" : ""}<span class="db-ff" title="Encaixe da formação">encaixe ${Math.round(dbFormFit(t))}</span></h3><ul class="db-mems">${sl.map((pos) => dbIdolChip(f[pos[0]], `<span class="db-postag">${pos[1]}</span>`)).join("")}</ul>${dbStatBars(Object.fromEntries(DB_STATS.map(([k]) => [k, Math.round(p[k])])))}</section>`;
+}
+// the line-up editor: the positions laid out like a stage (the Center in front), each with who holds it and how well
+// that person fits
+const DB_STAGE = ["center", "mvoc", "leader", "mdan", "vis", "mrap", "lvoc"];
+function dbFormHtml() {
+  const me = dbMe(), f = dbForm(me), keys = DB_STAGE.filter((k) => dbSlots().some((p) => p[0] === k)), rows = [keys.slice(0, 1), keys.slice(1, 4), keys.slice(4)].filter((x) => x.length);
+  const slot = (k) => {
+    const pos = DB_POSITIONS.find((p) => p[0] === k), id = f[k], x = DB.idols[id], fit = Math.round(dbPosFit(id, pos));
+    return `<div class="db-slot${fit >= 82 ? " good" : fit < 66 ? " bad" : ""}"><small>${pos[1]}</small><span class="db-av" style="--h:${dbHash(x.name) % 360}">${esc(initials(x.name))}</span>
+      <label><span class="sr-only">${pos[1]}</span><select data-db-slot="${k}">${me.members.map((m) => `<option value="${esc(m)}"${m === id ? " selected" : ""}>${esc(DB.idols[m].name)} · ${Math.round(dbPosFit(m, pos))}</option>`).join("")}</select></label>
+      <span class="db-fit" title="Encaixe nesta posição"><i style="width:${fit}%"></i></span><em>${fit}</em><p>${pos[3]}</p></div>`;
+  };
+  return `<div class="db-formhead"><p class="hint">Como na escalação de um time: escolha quem fica em cada posição. Cada posição pede atributos (o número ao lado de cada nome é o encaixe dela ali), e quem está na posição principal de um atributo (Main Vocal, Main Dancer, Main Rapper, Visual, Center) puxa esse atributo do grupo. Trocar uma pessoa de posição troca as duas de lugar.</p>
+      <span class="pill db-ffbig">Encaixe ${Math.round(dbFormFit(me))}</span></div>
+    <div class="db-stage">${rows.map((row) => `<div class="db-srow">${row.map(slot).join("")}</div>`).join("")}<span class="db-front">frente do palco</span></div>
+    <div class="db-acts"><button class="btn ghost" type="button" data-db="autoform">Montar automaticamente</button></div>`;
 }
 function dbRevealHtml() {
-  return `<section class="panel db-hero"><h2>Os grupos estão formados</h2><p>Agora começa a carreira: ${DB.years} anos, do debut à graduação. O seu grupo e ${plural(DB.teams.length - 1, "rival", "rivais")} vão disputar as paradas, os programas musicais e as premiações.</p>
-    <button class="btn primary" type="button" data-db="debut">Fazer o debut</button></section>
+  return `<section class="panel db-hero"><h2>Os grupos estão formados</h2><p>Agora começa a carreira: ${DB.years} anos, do debut à graduação. O seu grupo e ${plural(DB.teams.length - 1, "rival", "rivais")} vão disputar as paradas, os programas musicais e as premiações. Antes do debut, defina a formação.</p></section>
+    <section class="panel db-form"><div class="panel-head"><h2>Formação de ${esc(dbMe().name)}</h2></div>${dbFormHtml()}
+      <div class="db-acts"><button class="btn primary" type="button" data-db="debut">Fazer o debut</button></div></section>
     <div class="db-teams">${DB.teams.map(dbTeamCard).join("")}</div>`;
 }
 const dbName = (list, id) => (list.find((x) => x[0] === id) || [, id])[1];
@@ -316,6 +399,7 @@ function dbYearHtml() {
     <section class="panel db-pickp"><h3>Ritmo</h3>${dbChoices("genre", DB_GENRES)}<h3>Conceito</h3>${dbChoices("concept", DB_CONCEPTS)}<h3>Estilo de coreografia</h3>${dbChoices("choreo", DB_CHOREOS)}
       <div class="db-acts"><button class="btn primary" type="button" data-db="release"${P.genre && P.concept && P.choreo ? "" : " disabled"}>Lançar o comeback e sortear as tendências</button><button class="btn ghost" type="button" data-db="auto">Escolher por mim</button><button class="btn ghost" type="button" data-db="skip" title="O jogo escolhe por você até a graduação">Simular até o fim</button></div>
       <p class="hint">Os rivais também escolhem sem saber as tendências. Repetir o gênero ou o conceito do ano anterior cansa o público.</p></section>
+    <details class="panel db-form db-formd" data-db-fd${DB.formOpen ? " open" : ""}><summary><b>Formação</b> <span class="hint">encaixe ${Math.round(dbFormFit(me))} · pode mudar a cada comeback</span></summary>${dbFormHtml()}</details>
     ${dbTeamCard(me)}`;
 }
 function dbYearResultHtml() {
@@ -357,10 +441,17 @@ function dbShare() {
 
 function renderDebut() { const el = $("#debut-body"); if (!el) return; el.innerHTML = debutHtml(); if (DB && DB.phase === "auction") dbLotPaint(); }
 function dbRender() { if (!$("#v-debut") || $("#v-debut").hidden) return; renderDebut(); }
+document.addEventListener("change", (ev) => {
+  const sel = ev.target.closest && ev.target.closest("[data-db-slot]"); if (!sel || !DB) return;
+  const me = dbMe(), f = dbForm(me), k = sel.dataset.dbSlot, id = sel.value, other = Object.keys(f).find((x) => f[x] === id);
+  if (other && other !== k) f[other] = f[k]; // the two swap places
+  f[k] = id; me.form = f; dbSave(); dbRender();
+});
+document.addEventListener("toggle", (ev) => { if (DB && ev.target.matches && ev.target.matches("[data-db-fd]")) DB.formOpen = ev.target.open; }, true);
 document.addEventListener("submit", async (ev) => {
   const f = ev.target.closest && ev.target.closest("[data-db-setup]"); if (!f) return;
   ev.preventDefault();
-  await dbStart({ name: f.name.value.trim().slice(0, 24) || "Meu grupo", size: Number(f.size.value), rivals: Number(f.rivals.value), years: f.years.value });
+  await dbStart({ name: f.name.value.trim().slice(0, 24) || "Meu grupo", size: Number(f.size.value), rivals: Number(f.rivals.value), kind: f.kind.value, lots: f.lots.value === "all" ? "all" : Number(f.lots.value), coins: Number(f.coins.value) || 100, years: f.years.value });
 });
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest && ev.target.closest("[data-db]"); if (!b || !DB) return;
@@ -369,10 +460,11 @@ document.addEventListener("click", (ev) => {
   else if (act === "autofill") { // the rest of my group, picked by the game: the best idols left that fit the budget
     const me = dbMe(); clearTimeout(dbTimer); if (DB.lot) DB.pool.unshift(DB.lot.id); DB.lot = null;
     const left = DB.pool.map((id) => DB.idols[id]).sort((x, y) => y.ovr - x.ovr);
-    while (dbNeed(me) > 0 && left.length) { const per = Math.max(1, Math.floor(me.budget / dbNeed(me))), x = left.find((i) => Math.max(1, Math.round((i.ovr - 58) * .9)) <= per) || left[left.length - 1]; const price = Math.min(me.budget - (dbNeed(me) - 1), Math.max(1, Math.round((x.ovr - 58) * .9))); me.budget -= Math.max(0, price); me.members.push(x.id); DB.pool = DB.pool.filter((id) => id !== x.id); left.splice(left.indexOf(x), 1); DB.log.unshift(`Você levou ${x.name} por ${price}`); }
+    while (dbNeed(me) > 0 && left.length) { const per = Math.max(1, Math.floor(me.budget / dbNeed(me))), x = left.find((i) => dbWorth(i) <= per) || left[left.length - 1]; const price = Math.min(me.budget - (dbNeed(me) - 1), dbWorth(x)); me.budget -= Math.max(0, price); me.members.push(x.id); DB.pool = DB.pool.filter((id) => id !== x.id); left.splice(left.indexOf(x), 1); DB.log.unshift(`Você levou ${x.name} por ${price}`); }
     DB.log = DB.log.slice(0, 8); dbSave(); dbNextLot();
   }
   else if (act === "pass") { DB.lot.passed = true; dbRender(); dbTick(); }
+  else if (act === "autoform") { const me = dbMe(); me.form = dbAutoForm(me); dbSave(); dbRender(); }
   else if (act === "debut") { DB.year = 0; dbNextYear(); }
   else if (act === "pick") { DB.pick = { ...(DB.pick || {}), [b.dataset.k]: b.dataset.v }; dbSave(); dbRender(); }
   else if (act === "auto" || act === "skip") {
@@ -389,3 +481,19 @@ document.addEventListener("click", (ev) => {
 });
 // a game left in the middle of the auction goes on from the same lot
 function dbResume() { if (DB && DB.phase === "auction") { if (DB.lot) { DB.lot.ends = Math.max(DB.lot.ends, Date.now() + DB_LOT_MS); dbTick(); } else dbNextLot(); } }
+
+// ---------- hidden for now: the tab shows up once "jogo" is typed anywhere on the page (or in the search), for good in
+// this browser
+function dbUnlock() {
+  if (document.documentElement.hasAttribute("data-game")) return;
+  document.documentElement.setAttribute("data-game", ""); lsSet("mujin_game_tab", "1");
+  toast("🎮 Aba Debut liberada no menu.");
+}
+let dbTyped = "";
+document.addEventListener("keydown", (ev) => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || !ev.key || ev.key.length !== 1) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "") || (ev.target && ev.target.isContentEditable)) return;
+  dbTyped = (dbTyped + ev.key.toLowerCase()).slice(-4);
+  if (dbTyped === "jogo") dbUnlock();
+});
+document.addEventListener("input", (ev) => { if (ev.target.id === "gs-in" && normText(ev.target.value).trim() === "jogo") dbUnlock(); });
