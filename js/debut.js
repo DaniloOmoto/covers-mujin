@@ -1447,10 +1447,15 @@ function dbShowHtml(R, counting, spin) {
             <div class="st-xax"><span>00:00 (Debut drop)</span><span>+10s (Viral wave)</span><span>+20s (Music core boost)</span><span class="pink">+30s (Lockdown)</span></div></div>
           <div class="st-legend" id="st-legend"></div><div class="st-strip" id="st-strip"></div></section>
         <div class="st-simrow">
+        <div class="st-col">
         <div class="st-stats3">
           <div class="panel st-stat pri"><span class="st-stat-ic">${msym("play_circle")}</span><div><small>Streams globais 24h</small><b id="st-streams">0</b><em class="ter">${msym("trending_up")} <span id="st-srate">+0/seg</span></em></div></div>
           <div class="panel st-stat ter"><span class="st-stat-ic">${msym("album")}</span><div><small>Vendas Hanteo 1ª semana</small><b id="st-sales">0</b><em class="ter">${msym("verified")} <span id="st-cert">Contando…</span></em></div></div>
           <div class="panel st-stat sec" id="st-race-me"><span class="st-stat-ic">${msym("military_tech")}</span><div><small>Music show trophies</small><b id="st-wtot">0</b><em class="sec" id="st-wnote">Corrida de troféus da sala</em><div class="st-mschips" id="st-mschips"></div></div></div>
+        </div>
+        <section class="panel st-chatp"><div class="st-race-h"><h4>${msym("forum")} Chat da live &amp; fanchants</h4><span class="st-k" id="st-mps">0 msgs/s</span></div>
+          <ul class="st-chat" id="st-chat"></ul>
+          <div class="st-tags"><span class="cyan">#${esc((row.song || "").replace(/\W+/g, ""))}_AllKill</span><span class="pink">#${esc(dbName(DB_GENRES, R.trends.genre).replace(/\W+/g, ""))}</span><span>#${esc(me.name.replace(/\W+/g, ""))}</span></div></section>
         </div>
         <section class="panel st-scam"><div class="st-scam-h"><h4>${msym("videocam")} Stage cam preview</h4><span>4K 60FPS</span></div>
           <div class="st-scam-ph">${star && star.photo ? `<img src="${esc(star.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : star ? dbAv(star, true) : ""}<span class="st-scam-sh"></span>
