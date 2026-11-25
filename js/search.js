@@ -33,6 +33,7 @@ const GS_PAGES = [
   ["planilha", "Planilha", "Dados, revisão, backups e modificações", "planilha excel backup modificacoes revisao dados exportar"],
   ["arquivo", "Arquivo de agendas", "As semanas anteriores, com busca", "arquivo agendas antigas semanas anteriores historico lives"],
   ["formularios", "Formulários", "Pesquisas com várias perguntas", "formularios pesquisa questionario respostas"],
+  ["debut", "Debut", "O jogo: leilão de idols e a carreira de um grupo de K-pop", "jogo debut draft leilao idols grupo carreira kpop game"],
   ["historico", "Histórico dos conteúdos", "Episódios vistos e jogos por mês", "historico reacts conteudos vistos jogados grafico"],
 ];
 // what changes all the time (agenda, polls, videos…): read fresh on every search

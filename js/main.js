@@ -22,10 +22,10 @@ function switchView(v) {
   navReveal(tab); if (crumb && tab) crumb.textContent = tab.textContent.replace(/\d+$/, "").trim();
   // the live calendar is its own area: no covers numbers or covers database notice there
   if (v === "palette" && !(typeof palOpen === "function" && palOpen())) v = "agenda"; // a secret: lilac mode or "palette" typed
-  const live = v === "agenda" || v === "enquetes";
+  const live = v === "agenda" || v === "enquetes" || v === "debut";
   document.body.dataset.area = live ? "live" : "covers";
   const root = $("#crumb-root"); if (root) root.textContent = v === "palette" ? "UAENA" : live ? "Live do Tohr" : "Lee Mujin Service";
-  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Home e Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes e pesquisas · Central do Tohr" : v === "palette" ? "IU's Palette · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v && !location.hash.startsWith("#" + v + "/") && !(v === "enquetes" && location.hash.startsWith("#formulario/")) && !(v === "agenda" && location.hash.startsWith("#conteudo/"))) history.replaceState(null, "", "#" + v); } catch (e) {} }
+  if (v !== "artista" && v !== "convidado") { document.title = v === "agenda" ? "Home e Agenda · Central do Tohr" : v === "enquetes" ? "Enquetes e pesquisas · Central do Tohr" : v === "debut" ? "Debut · Central do Tohr" : v === "palette" ? "IU's Palette · Central do Tohr" : "Covers no Mujin · Central do Tohr"; try { if (location.hash !== "#" + v && !location.hash.startsWith("#" + v + "/") && !(v === "enquetes" && location.hash.startsWith("#formulario/")) && !(v === "agenda" && location.hash.startsWith("#conteudo/"))) history.replaceState(null, "", "#" + v); } catch (e) {} }
   if (v === "planilha" && state.canEdit && !state.backups) loadBackups();
   if (v === "planilha" && state.canEdit && typeof loadLog === "function") loadLog();
   if (v === "planilha" && state.canEdit && typeof loadStats === "function") loadStats();
@@ -33,6 +33,7 @@ function switchView(v) {
   if (v === "conexoes") { renderConnections(); hydrateArt(); }
   if (v === "agenda" && typeof renderAgenda === "function") renderAgenda();
   if (v === "enquetes" && typeof loadPolls === "function") loadPolls();
+  if (v === "debut" && typeof renderDebut === "function") { renderDebut(); dbResume(); }
   if (v === "palette" && typeof loadPalette === "function") loadPalette();
   if (v === "convidado" && typeof renderGuest === "function") { renderGuest(); hydrateArt(); window.scrollTo && window.scrollTo(0, 0); }
   if (v === "planilha" && typeof renderReview === "function") renderReview();
@@ -224,7 +225,7 @@ function routeFromHash() {
   if (h.startsWith("convidado/")) { try { state.guestKey = decodeURIComponent(h.slice(10)); } catch (e) { state.guestKey = h.slice(10); } switchView("convidado"); return; }
   if (h.startsWith("artista/")) { try { state.artistName = decodeURIComponent(h.slice(8)); } catch (e) { state.artistName = h.slice(8); } state.picker = null; switchView("artista"); return; }
   if (h === "agenda" && state.agContent) { state.agContent = null; if (!$("#v-agenda").hidden) renderAgenda(); }
-  if (["ranking", "episodios", "grupos", "conexoes", "agenda", "planilha", "palette"].includes(h)) switchView(h);
+  if (["ranking", "episodios", "grupos", "conexoes", "agenda", "planilha", "palette", "debut"].includes(h)) switchView(h);
   else if (!h) switchView("agenda"); // the site opens on the live calendar
 }
 // phone header: the tabs scroll sideways; a fade on the edge shows there is more, and the open tab is kept in view

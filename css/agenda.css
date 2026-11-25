@@ -1197,3 +1197,99 @@ a.ag-ctitle:hover { color: var(--accent); text-decoration: underline; text-under
 .st-h small { font-weight: 400; color: var(--muted); }
 .st-cols { height: 140px; }
 .st-secs { max-width: 680px; }
+
+/* ---------- Debut (the game) */
+.tab-new::after { content: "jogo"; }
+.tab-new { margin-left: auto; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 1px 6px; border-radius: 99px; background: color-mix(in srgb, #a855f7 22%, transparent); color: #a855f7; }
+#v-debut { --db: #a855f7; }
+.db-hero { background: linear-gradient(135deg, color-mix(in srgb, var(--db) 16%, var(--surface)), var(--surface) 60%); }
+.db-hero h2 { margin: 0 0 8px; font-size: 20px; }
+.db-hero p { margin: 0 0 8px; max-width: 80ch; line-height: 1.5; }
+.db-setup { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.db-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.db-setup .btn.primary, .db-acts .btn.primary { background: var(--db); border-color: var(--db); color: #fff; }
+.db-hall { margin-top: 14px; }
+.db-hall ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.db-hall li span, .db-hall li small { display: block; color: var(--muted); font-size: 13px; }
+.db-kicker { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--db); }
+.db-auction { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+.db-lot { gap: 12px; }
+.db-lot-main { display: flex; align-items: center; gap: 14px; }
+.db-lot h2 { margin: 0; font-size: 26px; }
+.db-av { --h: 270; width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(135deg, hsl(var(--h) 70% 55%), hsl(calc(var(--h) + 40) 70% 45%)); }
+.db-av.big { width: 72px; height: 72px; font-size: 24px; }
+.db-stats { display: flex; flex-direction: column; gap: 6px; }
+.db-st { display: grid; grid-template-columns: 56px 1fr 30px; align-items: center; gap: 8px; font-size: 12.5px; }
+.db-st small { color: var(--muted); }
+.db-st i { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.db-st i b { display: block; height: 100%; border-radius: 4px; background: var(--db); }
+.db-st em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.db-bid { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--db) 10%, var(--surface)); }
+.db-bid > div { display: flex; align-items: baseline; gap: 10px; }
+.db-bid small { color: var(--muted); }
+.db-bid b { font-size: 30px; font-variant-numeric: tabular-nums; }
+.db-timer { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.db-timer i { display: block; height: 100%; background: var(--db); transition: width .4s linear; }
+.db-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.db-acts .btn { min-width: 64px; }
+.db-side h3 { margin: 6px 0 6px; font-size: 14px; }
+.db-side h3 small { font-weight: 400; color: var(--muted); }
+.db-mems, .db-rivals, .db-log { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.db-mem { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.db-mem small { display: block; color: var(--muted); font-size: 12px; }
+.db-rivals li { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.db-rivals span, .db-log li { color: var(--muted); font-size: 12.5px; }
+.db-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
+.db-team h3 { margin: 0 0 8px; font-size: 16px; }
+.db-team h3 small { color: var(--db); font-size: 12px; }
+.db-team.is-me { border-color: var(--db); }
+.db-yearhead h2 { margin: 0 0 10px; font-size: 22px; }
+.db-trends { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.db-tr { padding: 4px 10px; border-radius: 99px; font-size: 13px; border: 1px solid var(--line); }
+.db-tr.up { border-color: color-mix(in srgb, #22c55e 55%, var(--line)); background: color-mix(in srgb, #22c55e 10%, transparent); }
+.db-tr.down { border-color: color-mix(in srgb, #ef4444 55%, var(--line)); background: color-mix(in srgb, #ef4444 10%, transparent); }
+.db-event { margin: 6px 0 0; font-size: 14px; }
+.db-pickp, .db-yearhead { margin-bottom: 14px; }
+.db-pickp h3 { margin: 6px 0 8px; font-size: 14px; }
+.db-choice { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.db-opt { padding: 7px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13.5px; cursor: pointer; }
+.db-opt small { font-size: 11px; font-weight: 700; margin-left: 2px; }
+.db-opt.hot small { color: #16a34a; }
+.db-opt.cold small { color: #dc2626; }
+.db-opt.on { background: var(--db); border-color: var(--db); color: #fff; }
+.db-opt.on small { color: #fff; }
+.db-opt:focus-visible { outline: 2px solid var(--db); outline-offset: 2px; }
+.db-tiles { margin: 6px 0 4px; }
+.db-rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.db-rank li { display: grid; grid-template-columns: 32px minmax(0, 1fr) 180px; gap: 12px; align-items: center; padding: 9px 4px; border-top: 1px solid var(--line); }
+.db-rank li.is-me { background: color-mix(in srgb, var(--db) 9%, transparent); border-radius: 8px; }
+.db-rk { font-size: 18px; font-weight: 800; text-align: center; }
+.db-rn small { display: block; color: var(--muted); font-size: 12.5px; }
+.db-rs { display: flex; flex-direction: column; gap: 4px; text-align: right; }
+.db-rs .fd-track i { background: var(--db); }
+.db-rs small { color: var(--muted); font-size: 12px; }
+.db-awards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.db-awards li { display: flex; flex-direction: column; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.db-awards li span { font-size: 12px; color: var(--muted); }
+.db-awards li.is-me { border-color: #eab308; background: color-mix(in srgb, #eab308 10%, transparent); }
+.db-next { margin: 14px 0; justify-content: flex-end; }
+.db-final h2 { margin: 0 0 6px; font-size: 26px; }
+.db-timeline { list-style: none; margin: 0; padding: 0; }
+.db-timeline li { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 2px; border-top: 1px solid var(--line); }
+.db-ty { font-weight: 800; color: var(--db); }
+.db-timeline small { display: block; color: var(--muted); font-size: 12.5px; }
+.db-tawards { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.db-tawards em { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, #eab308 18%, transparent); color: #a16207; }
+:root[data-theme="dark"] .db-tawards em { color: #fde047; }
+.db-final, .db-yearhead + .panel, .db-final + .panel { margin-bottom: 14px; }
+/* the share image */
+.db-shot { position: fixed; left: -9999px; top: 0; width: 900px; padding: 50px; background: radial-gradient(circle at 20% 0%, #6d28d9, #1a1230 65%); color: #fff; font-family: inherit; }
+.db-shot-in p { margin: 0; opacity: .8; letter-spacing: .08em; text-transform: uppercase; font-size: 15px; }
+.db-shot-in h1 { margin: 14px 0 4px; font-size: 64px; line-height: 1; }
+.db-shot-in h2 { margin: 0 0 18px; font-size: 28px; color: #e9d5ff; }
+.db-shot-m { text-transform: none !important; letter-spacing: 0 !important; font-size: 20px !important; opacity: .95 !important; }
+.db-shot-n { display: flex; gap: 18px; margin: 26px 0; }
+.db-shot-n span { flex: 1; padding: 16px; border-radius: 16px; background: rgba(255, 255, 255, .1); font-size: 15px; }
+.db-shot-n b { display: block; font-size: 40px; }
+.db-shot-f { text-transform: none !important; letter-spacing: 0 !important; font-size: 14px !important; }
+@media (max-width: 860px) { .db-auction { grid-template-columns: 1fr; } .db-rank li { grid-template-columns: 28px minmax(0, 1fr); } .db-rs { grid-column: 2; text-align: left; } .db-timeline li { grid-template-columns: 48px minmax(0, 1fr); } .db-tawards { grid-column: 2; justify-content: flex-start; } }
