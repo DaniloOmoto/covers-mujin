@@ -1567,6 +1567,14 @@ function dbShare(o) {
 
 
 function renderDebut() { const el = $("#debut-body"); if (!el) return; const page = debutHtml(); el.innerHTML = (dbNet.on && DB && typeof dbNetBarHtml === "function" ? dbNetBarHtml() : "") + page; if (DB && DB.phase === "auction") dbLotPaint(); if (DB && DB.phase === "final") dbHallAdd();
+  // when the auction starts, once per game: bring it into view (on a phone, the idol card right under the site's bar,
+  // so the idol, the clock and the buttons are on the same screen)
+  if (DB && DB.phase === "auction" && dbLocal.auctionSeen !== (DB.gid || "solo") && $(".st-show")) {
+    dbLocal.auctionSeen = DB.gid || "solo";
+    const phone = matchMedia("(max-width: 640px)").matches, el = $(phone ? ".st-show" : ".st-bar");
+    const bar = [...document.querySelectorAll("header, .topbar, .m-top")].filter((e) => /sticky|fixed/.test(getComputedStyle(e).position)).reduce((a, e) => Math.max(a, e.getBoundingClientRect().height), 0);
+    if (el) requestAnimationFrame(() => window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - bar - 8) }));
+  }
   if (DB && DB.phase === "year-result") { const box = $("[data-db-roulette]"); if (box && (dbLocal.spun === dbSpinKey() || dbLocal.spinning === dbSpinKey())) { box.dataset.go = "1"; dbSpinDone(true); } else if (box) dbSpin(); else if ($("[data-db-count]")) dbCountStart(); }
   if (typeof hydrateArt === "function") hydrateArt(); }
 function dbRender() { if (!$("#v-debut") || $("#v-debut").hidden) return; renderDebut(); }
