@@ -221,8 +221,47 @@ const dbHumans = () => DB.teams.map((t, i) => (dbHuman(t) ? i : -1)).filter((i) 
 // they come back
 const dbPlays = (t) => dbHuman(t) && !t.away;
 const dbWaiting = () => dbHumans().filter((i) => dbPlays(DB.teams[i]));
-// what a bot would pay for an idol: its strength, how much the bot still needs and a bit of taste
-const dbBotVal = (t, idol) => Math.round(Math.max(1, (idol.ovr - 58) * .9 * dbK()) * (.75 + dbR() * .6) * (dbNeed(t) > 0 ? 1 : 0) * (1 + (DB.setup.size - dbNeed(t)) * .05));
+// ---------- the bots' personalities (drawn at random for each bot): how they value an idol and pace their coins.
+// early / late: how much of its fair share per open slot the bot is willing to go over, at the start and at the end of
+// the auction; star: weight for the stars (82+) vs the rest; keep: part of the starting coins it doesn't spend (cash for
+// the years); act: how eager it is to raise; snipe: raises at the last seconds
+const DB_BOT_P = {
+  gastador: { name: "Gastador", desc: "vai com tudo nos primeiros lotes", early: 1.7, late: 1.05, star: 1.15, keep: 0, act: .6, snipe: .3 },
+  poupador: { name: "Poupador", desc: "guarda moedas e uma vaga para o fim do leilão", hold: true, early: .75, late: 1.8, star: 1, keep: .15, act: .4, snipe: .5 },
+  estrelas: { name: "Caçador de estrelas", desc: "paga caro só pelas estrelas e guarda uma vaga para uma Lenda", hold: true, early: 1.3, late: 1.3, star: 1.6, low: .55, keep: .05, act: .5, snipe: .4 },
+  equilibrado: { name: "Equilibrado", desc: "divide o orçamento pelas vagas", early: 1.1, late: 1.3, star: 1.05, keep: .08, act: .5, snipe: .4 },
+  oportunista: { name: "Oportunista", desc: "espera, ataca no fim do cronômetro e guarda uma vaga para uma Lenda", hold: true, early: .8, late: 1.6, star: 1, keep: .1, act: .25, snipe: .9 },
+  estrategista: { name: "Estrategista", desc: "procura quem completa a formação", early: 1, late: 1.4, star: 1, fit: 1.35, keep: .06, act: .5, snipe: .5 },
+};
+const dbBotP = (t) => DB_BOT_P[(t && t.style && t.style.p) || "equilibrado"] || DB_BOT_P.equilibrado;
+// what a bot (or a bot playing for someone who dropped out) would pay for an idol
+function dbBotVal(t, idol) {
+  const need = dbNeed(t); if (need <= 0) return 0;
+  const P = dbBotP(t), K = dbK(), coins = DB.setup.coins || 100;
+  // the idol's worth: its strength, the personality's taste, a bit of chance
+  let v = Math.max(1, (idol.ovr - 56) * 1.05 * K) * (.8 + dbR() * .45) * (idol.ovr >= 82 ? P.star : P.low || 1);
+  if (P.fit && t.members.length) { const weak = DB_STATS.map(([k]) => k).sort((a, b) => dbAvg(t, a) - dbAvg(t, b))[0]; if (idol.s[weak] >= 80) v *= P.fit; }
+  // the pace: how far into the auction, and how scarce the lots still are for everyone who still needs idols
+  const left = DB.pool.length + 1, progress = Math.max(0, Math.min(1, 1 - left / Math.max(1, DB.lots)));
+  const want = DB.teams.reduce((a, x) => a + Math.max(0, dbNeed(x)), 0), scarce = Math.max(0, Math.min(1, (want / left - .55) / .45));
+  // the personalities that "hold" keep their last open slot for a legend (geral 90+): while lots are plenty, coins are
+  // kept for it, and a legend that shows up (even in the last lots) gets almost everything they have left, so nobody
+  // takes one for free. The others just fill their group at their own pace
+  const legend = idol.ovr >= (P.star > 1.3 ? 87 : 90), plenty = left > want * 1.4 + 2;
+  if (P.hold && legend) return Math.max(0, Math.min(dbMax(t), Math.round(t.budget * (need === 1 ? .97 : .55 + .1 * dbR()))));
+  if (P.hold && need === 1 && plenty) return 0;
+  const hold = P.hold && need >= 2 ? Math.min(t.budget * .4, coins * (.18 + .06 * (P.late - 1))) : 0;
+  const spendable = Math.max(0, t.budget - hold - P.keep * coins * (1 - .45 * progress) - (need - 1)), fair = spendable / need; // part of the reserve stays to the end
+  const pace = P.early + (P.late - P.early) * progress;
+  // its pace of buying: a bot ahead of it (more members than this point of the auction calls for) waits, unless the idol
+  // is a big star it really wants, so it still has open slots and coins to fight for the last lots
+  const ahead = t.members.length - DB.setup.size * Math.min(1, progress * 1.08 + .1);
+  if (ahead >= 1 && scarce < .5 && !(idol.ovr >= 88 && P.star > 1.1)) v *= ahead >= 2 ? .2 : .4;
+  // near the end, with few lots left for the slots still open, it fights for any idol it can still afford
+  const floor = scarce > 0 ? fair * (.55 + .5 * scarce) : 0;
+  v = Math.max(v * (1 + scarce * .6), floor);
+  return Math.max(0, Math.round(Math.min(v, fair * pace * 1.35 + 1, dbMax(t))));
+}
 // after someone drops out (or comes back): the round goes on without waiting for them
 function dbCheckRound() {
   if (!DB || !dbAuth()) return;
@@ -250,6 +289,9 @@ async function dbStart(setup, humans) {
   if (pool.length < nTeams * (setup.size + 2)) { toast(`Ainda não há idols suficientes${kind === "mixed" ? "" : kind === "girl" ? " de girl groups" : " de boy groups"} nos Grupos para esta partida. Tente menos rivais ou um grupo menor.`); return; }
   const taken = new Set((people || []).map((h) => normText(h.name)));
   const bots = dbShuffle(DB_BOT_NAMES.filter((n) => !taken.has(normText(n)))).slice(0, setup.rivals);
+  // each bot a different personality (while there are enough of them), at least one that holds a slot for a legend
+  const botPs = dbShuffle(Object.keys(DB_BOT_P)), nb = setup.rivals;
+  if (nb && !botPs.slice(0, nb).some((k) => DB_BOT_P[k].hold)) { const j = botPs.findIndex((k) => DB_BOT_P[k].hold); [botPs[0], botPs[j]] = [botPs[j], botPs[0]]; }
   const pdTaken = new Set((people || []).map((h) => normText(h.pd || "")).concat(normText(setup.pd || ""))), dbBotPds = dbShuffle(DB_BOT_PDS.filter((n) => !pdTaken.has(normText(n))));
   const need = nTeams * setup.size, coins = setup.coins || 100;
   // the lots: each group's line-up plus a few extra idols per group (2 to 5), so nobody is left without a choice
@@ -259,7 +301,7 @@ async function dbStart(setup, humans) {
     gid: Date.now().toString(36) + Math.floor(dbR() * 1e6).toString(36), picks: {}, ready: {},
     teams: [...(people ? people.map((h) => ({ name: h.name, pd: h.pd || "", human: true, pid: h.pid, budget: coins, members: [], fandom: 1000, hist: [], awards: [] }))
       : [{ name: setup.name || "Meu grupo", pd: setup.pd || "", me: true, budget: coins, members: [], fandom: 1000, hist: [], awards: [] }]),
-      ...bots.map((n, k) => ({ name: n, pd: dbBotPds[k], budget: coins, members: [], fandom: 1000, hist: [], awards: [], style: { risk: .3 + dbR() * .6, trend: .3 + dbR() * .6 } }))],
+      ...bots.map((n, k) => ({ name: n, pd: dbBotPds[k], budget: coins, members: [], fandom: 1000, hist: [], awards: [], style: { risk: .3 + dbR() * .6, trend: .3 + dbR() * .6, p: botPs[k % botPs.length] } }))],
     // the lots go on sale; a few more wait in reserve for whoever is still short of members at the end
     pool: pool.slice(0, lots).map((x) => x.id), reserve: pool.slice(lots, lots + 40).map((x) => x.id),
     idols: Object.fromEntries(pool.slice(0, lots + 40).map((x) => [x.id, x])), lotN: 0, lots, log: [],
@@ -304,9 +346,10 @@ function dbTick() {
   // the bots: each may raise when it isn't leading and the price is under what it would pay
   for (let i = 0; i < DB.teams.length; i++) {
     if (L.lead === i || dbPlays(DB.teams[i])) continue;
-    const t = DB.teams[i], cap = Math.min(L.val[i] || 0, dbMax(t));
-    // a bot jumps part of the way to what it would pay, so a lot doesn't drag one coin at a time
-    if (cap > L.bid && dbR() < (L.passed ? .8 : .5)) { dbBid(i, L.bid + Math.max(1, Math.round((cap - L.bid) * (.15 + dbR() * .35)))); DB.log.unshift(`${t.name} deu ${L.bid}`); DB.log = DB.log.slice(0, 8); break; }
+    const t = DB.teams[i], cap = Math.min(L.val[i] || 0, dbMax(t)), P = dbBotP(t), end = L.ends - now < 2500;
+    // a bot jumps part of the way to what it would pay, so a lot doesn't drag one coin at a time; some wait for the
+    // last seconds of the timer
+    if (cap > L.bid && dbR() < (L.passed ? .8 : end ? Math.max(P.act, P.snipe) : P.act)) { dbBid(i, L.bid + Math.max(1, Math.round((cap - L.bid) * (.15 + dbR() * .35)))); DB.log.unshift(`${t.name} deu ${L.bid}`); DB.log = DB.log.slice(0, 8); break; }
   }
   // everyone else is out: the lot ends sooner
   const anyLeft = DB.teams.some((t, i) => i !== L.lead && !dbPlays(t) && Math.min(L.val[i] || 0, dbMax(t)) > L.bid);
@@ -820,7 +863,7 @@ function dbAuctionHtml() {
           ${me.members.length ? `<ul class="db-mems st-mems">${me.members.map((id) => dbIdolChip(id)).join("")}</ul>` : ""}</section>
         <section class="panel st-rivals"><div class="st-me-h"><span class="st-k">Rivais na sala (${rivals.length} concorrentes)</span><span class="st-room">${dbNet.on ? "Sala " + esc(dbNet.room) : "Solo"}</span></div>
           <ul class="st-rlist">${rivals.map(({ t, i }) => { const full = dbNeed(t) <= 0, leading = L && L.lead === i, passed = L && (L.pass || {})[i];
-            return `<li class="${leading ? "lead" : ""}${full ? " full" : ""}" data-ti="${i}"><span class="st-ava">${esc((t.name || "?")[0])}</span><span class="st-rn"><b>${dbHuman(t) ? "👤 " : ""}${esc(t.name)}${leading ? ` ${msym("local_fire_department")}` : full ? ` ${msym("lock")}` : ""}</b><small>${full ? "Elenco completo" : leading ? `Dando lance atual (${L.bid} m)` : passed ? "Passou este lote" : "Aguardando contra-lance"}</small></span><span class="st-rc"><b>${t.budget}</b><small>${t.members.length}/${DB.setup.size} idols</small></span></li>`; }).join("")}</ul>
+            return `<li class="${leading ? "lead" : ""}${full ? " full" : ""}" data-ti="${i}"${dbHuman(t) ? "" : ` title="Bot ${esc(dbBotP(t).name)}: ${esc(dbBotP(t).desc)}"`}><span class="st-ava">${esc((t.name || "?")[0])}</span><span class="st-rn"><b>${dbHuman(t) ? "👤 " : ""}${esc(t.name)}${leading ? ` ${msym("local_fire_department")}` : full ? ` ${msym("lock")}` : ""}${dbHuman(t) ? "" : `<i class="st-pers">${esc(dbBotP(t).name)}</i>`}</b><small>${full ? "Elenco completo" : leading ? `Dando lance atual (${L.bid} m)` : passed ? "Passou este lote" : "Aguardando contra-lance"}</small></span><span class="st-rc"><b>${t.budget}</b><small>${t.members.length}/${DB.setup.size} idols</small></span></li>`; }).join("")}</ul>
           <p class="st-k st-logh">Histórico do martelo</p>
           <ul class="st-log">${(DB.log || []).slice(0, 6).map((x, n) => { const m = String(x).match(/^(.*?) (levou|deu) (.*)$/); return `<li><span>${m ? `<strong>${esc(m[1])}</strong> ${m[2] === "deu" ? "deu lance de" : "levou"} <strong>${esc(m[3])}</strong>${m[2] === "deu" ? " moedas" : ""}` : esc(x)}</span><em>${n ? `#${n + 1}` : "agora"}</em></li>`; }).join("") || `<li><span>Nenhum lance ainda.</span></li>`}</ul></section>
       </aside>
@@ -965,7 +1008,7 @@ function dbRevealHtml() {
   const card = (i, k) => {
     const t = DB.teams[i], p = powers[i], fit = Math.round(dbFormFit(t)), c = dbChem(t), fm = dbForm(t), top = DB_STATS.map(([s]) => s).sort((a, b) => p[b] - p[a])[0], isMe = i === mi, isRv = rivals.has(i);
     return `<div class="st-gc${isMe ? " me" : ""}${isRv ? " rv" : ""}">${isMe ? `<span class="st-gc-flag">Seu grupo</span>` : isRv ? `<span class="st-gc-flag rv">${msym("swords")} Rival histórico</span>` : ""}
-      <div class="st-gc-h"><div><b>${dbHuman(t) && dbNet.on && !isMe ? "👤 " : ""}${esc(t.name)}</b><small>${dbPd(t) ? `${esc(dbPd(t))} · ` : ""}${isMe ? "Você · Rookie" : isRv ? `Duelo de geração (${esc(dbRivals(mi).find((x) => x.j === i).groups.join(" / "))})` : dbHuman(t) && dbNet.on ? "Outro jogador" : `Rival #${k}`}</small></div>
+      <div class="st-gc-h"><div><b>${dbHuman(t) && dbNet.on && !isMe ? "👤 " : ""}${esc(t.name)}</b><small>${dbPd(t) ? `${esc(dbPd(t))} · ` : ""}${isMe ? "Você · Rookie" : isRv ? `Duelo de geração (${esc(dbRivals(mi).find((x) => x.j === i).groups.join(" / "))})` : dbHuman(t) && dbNet.on ? "Outro jogador" : `Bot ${dbBotP(t).name.toLowerCase()} · ${dbBotP(t).desc}`}</small></div>
         <div class="st-gc-fit"><b>${fit}<small>/100</small></b><em>${synLbl(fit)}</em></div></div>
       <div class="st-gc-radar">${dbRadar(Object.fromEntries(DB_STATS.map(([s]) => [s, Math.round(p[s])])), 190, "Poder de " + t.name)}</div>
       <div class="st-gc-chem">${msym(c.bonus ? "hub" : "sentiment_neutral")}<span>${c.bonus ? `Química +${Math.round(c.bonus)}: ${c.list.map(([g, m]) => `${m}× ${esc(g)}`).join(", ")}` : "Sem química de ex-colegas"}</span></div>
