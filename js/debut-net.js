@@ -265,14 +265,20 @@ function dbNetBoot() {
 // ---------- screens
 function dbNetSetupHtml() {
   const saved = dbnSaved();
-  return `<section class="panel db-setup db-net">
-      <h3 class="db-mode">Jogar com amigos <small>2 a ${DBN_MAX} jogadores, ao vivo</small></h3>
-      <p class="hint">Quem cria a sala escolhe as regras e manda o link (ou o código) para os amigos. Cada um monta o próprio grupo no mesmo leilão, com os bots completando a geração. Quem criou a sala precisa ficar com a página aberta: é o navegador dele que roda o jogo.</p>
+  return `<section class="st-mode st-mode-net"><div class="st-mode-h"><div><h2>${msym("diversity_3")} Jogar com amigos</h2><small class="sec">2 a ${DBN_MAX} jogadores, ao vivo e sincronizado</small></div><span class="st-mode-tag sec"><i></i>Ao vivo</span></div>
+      <p class="st-mode-p">Quem cria a sala escolhe as regras e manda o link (ou o código) para os amigos. Cada um monta o próprio grupo no mesmo leilão, com os bots completando a geração.</p>
       ${dbn.err ? `<p class="db-wait">⚠️ ${esc(dbn.err)}</p>` : ""}
-      <div class="db-row">
-        <form class="dbn-box" data-dbn-create><label class="field"><span>Nome do seu grupo</span><input type="text" name="name" maxlength="24" required placeholder="Ex.: LUNAVERSE" value="${esc((saved && saved.name) || "")}"></label><button class="btn primary" type="submit">Criar sala</button></form>
-        <form class="dbn-box" data-dbn-join><label class="field"><span>Código da sala</span><input type="text" name="code" maxlength="5" required placeholder="Ex.: K7M2Q" value="${esc(dbn.joinCode)}" autocapitalize="characters" style="text-transform:uppercase"></label><label class="field"><span>Nome do seu grupo</span><input type="text" name="name" maxlength="24" required placeholder="Ex.: STARRY9" value="${esc((saved && saved.name) || "")}"></label><button class="btn" type="submit">Entrar na sala</button></form>
-      </div></section>`;
+      <div class="st-net2">
+        <form class="st-netbox" data-dbn-create><div class="st-netbox-t pri">${msym("add_circle")} Criar sala</div>
+          <label class="st-fld"><span>Nome do grupo</span><input type="text" name="name" maxlength="24" required placeholder="Ex.: LUNAVERSE" value="${esc((saved && saved.name) || "")}"></label>
+          <p class="st-netbox-n">As regras (integrantes, bots, idols extras, moedas, duração) são escolhidas na sala, antes de começar.</p>
+          <button class="st-go sm" type="submit">${msym("cell_tower")} Criar sala &amp; gerar código</button></form>
+        <form class="st-netbox" data-dbn-join><div class="st-netbox-t sec">${msym("login")} Entrar na sala</div>
+          <label class="st-fld"><span>Código de acesso</span><input class="st-code" type="text" name="code" maxlength="5" required placeholder="EX.: K7M2Q" value="${esc(dbn.joinCode)}" autocapitalize="characters"></label>
+          <label class="st-fld"><span>Nome do seu grupo</span><input type="text" name="name" maxlength="24" required placeholder="Ex.: STARRY9" value="${esc((saved && saved.name) || "")}"></label>
+          <button class="st-go sm ghost" type="submit">${msym("arrow_forward")} Entrar no lobby</button></form>
+      </div>
+      <div class="st-netinfo"><i></i><div><b>Quem cria a sala roda o jogo</b><small>O anfitrião precisa ficar com a página aberta até o fim da partida.</small></div></div></section>`;
 }
 const DBN_RULES = [
   ["kind", "Tipo de grupo", DB_KINDS],
@@ -299,7 +305,7 @@ function dbNetHtml() {
     <div class="dbn-grid">
       <section class="panel"><div class="panel-head"><h2>Jogadores</h2><span class="pill">${n} de ${DBN_MAX}</span></div>
         <ul class="dbn-players">${L.players.map((p) => `<li><span class="dbn-dot${dbn.here.has(p.pid) ? " on" : ""}" title="${dbn.here.has(p.pid) ? "conectado" : "desconectado"}"></span><b>${esc(p.name)}</b>${p.pid === L.host ? ` <small>👑 anfitrião</small>` : ""}${p.pid === dbNet.pid ? ` <small>você</small>` : ""}<span class="dbn-st${p.pid === L.host || p.ready ? " ok" : ""}">${p.pid === L.host ? "cria a sala" : p.ready ? "✓ pronto" : "⏳ não está pronto"}</span></li>`).join("")}</ul>
-        <p class="hint">${S.rivals ? `Mais ${plural(Number(S.rivals), "grupo de bots", "grupos de bots")} na geração.` : "Sem bots: só os jogadores."}</p></section>
+        <p class="hint">${S.rivals ? `Mais ${plural(Number(S.rivals), "grupo de bots", "grupos de bots")} na geração.` : "Sem bots: só os jogadores."} ${typeof dbLotCalc === "function" ? dbLotCalc(n + Number(S.rivals || 0), Number(S.size) || 5, Number(S.extra) || 3) + "." : ""}</p></section>
       <section class="panel"><div class="panel-head"><h2>Regras</h2></div>
         <div class="db-row dbn-rules">${DBN_RULES.map(([k, l, opts]) => host
           ? `<label class="field"><span>${l}</span><select data-dbn-rule="${k}">${opts.map(([v, t]) => `<option value="${esc(String(v))}"${String(S[k]) === String(v) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`

@@ -134,6 +134,15 @@ function agMakeImage(a) {
   return agShot("agp-sheet agp-shot", agPrintHtml(a) + `<p class="agp-foot">central-do-tohr.vercel.app/#agenda</p>`, `Lives do Tohr ${fmt(a.week[0].date)} a ${fmt(a.week[6].date)}.png`, "#ffffff");
 }
 // draws some html, placed off screen, into a PNG (html2canvas)
+const agImgLoad = (im) => new Promise((r) => { if (im.complete && im.naturalWidth) return r(true); im.onload = () => r(true); im.onerror = () => r(false); setTimeout(() => r(!!im.naturalWidth), 6000); });
+async function agShotImg(im) {
+  const u = im.currentSrc || im.src || "";
+  if (!/^https?:/i.test(u) || u.startsWith(location.origin)) return;
+  const t = new Image(); t.crossOrigin = "anonymous"; t.src = u;
+  if (await agImgLoad(t)) { if (im.crossOrigin !== "anonymous") { im.crossOrigin = "anonymous"; im.src = u; await agImgLoad(im); } return; }
+  im.removeAttribute("crossorigin"); im.src = "/api/artwork?img=" + encodeURIComponent(u);
+  if (!(await agImgLoad(im))) im.remove(); // not even through the site: the initials under it stay
+}
 async function agShot(cls, html, name, bg) {
   let box;
   try {
@@ -142,6 +151,9 @@ async function agShot(cls, html, name, bg) {
     box.innerHTML = html;
     document.body.appendChild(box);
     await Promise.all([...box.querySelectorAll("img")].map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; setTimeout(r, 1500); }))));
+    // photos from other sites: the browser only lets the canvas draw them when that site allows it; the others come
+    // through this site (/api/artwork?img=)
+    await Promise.all([...box.querySelectorAll("img")].map(agShotImg));
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const w = box.offsetWidth, h = box.offsetHeight;
     // the copy sits off screen; in html2canvas' own clone, bring it back to the corner so it is drawn
