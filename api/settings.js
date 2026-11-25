@@ -11,6 +11,8 @@
 // PUT /api/settings  { artistAlias: { name, aliases: [...] } } -> other names of an artist, counted together (password)
 // PUT /api/settings  { agLayout: { order, hidden } } -> the order of the Agenda's blocks, and which ones visitors don't see (password)
 // PUT /api/settings  { ytPromo }      -> the "Vídeos novos nos canais" banner of the Agenda (channels, how many, pinned) (password)
+// GET /api/settings?debut=1           -> { debutIdols } the Debut game's idols as the editors adjusted them (public)
+// PUT /api/settings  { debutIdol: { key, s, p } | { key, reset: true } } -> adjusts one idol of the game (password)
 // POST /api/settings?hit=1  { v, first } -> counts one page view (and one visitor on the first one of the day)  (public)
 // GET  /api/settings?stats=1&days=30     -> { days: [{ date, views, visitors, votes, answers, v: { section: n } }] } (password)
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
@@ -22,6 +24,7 @@ import { captureError } from "./_sentry.js";
 import { put as blobPut } from "@vercel/blob";
 import { listBackups, readBackup } from "./_backup.js";
 import { cleanPromo } from "./_ytpromo.js";
+import { cleanDebutIdols, applyDebutIdol } from "./_debut.js";
 
 // favorite episodes of the editor mode: kept out of the browser so they follow the password to any device.
 // Changes come as add/remove lists (not the whole list), so two devices saving at once don't undo each other.
@@ -169,6 +172,9 @@ export default async function handler(req, res) {
       if (!checkAuth(req, res)) return;
       return send(res, 200, { favs: applyFavs(parse(await db.hget(SETTINGS_KEY, "favs")), null) }, { "Cache-Control": "no-store" });
     }
+    if (req.method === "GET" && (qp.get("debut") || (req.query && req.query.debut))) {
+      return send(res, 200, { debutIdols: cleanDebutIdols(parse(await db.hget(SETTINGS_KEY, "debutidols"))) }, { "Cache-Control": "no-store" });
+    }
     if (req.method === "GET" && (req.query ? req.query.archive : new URL(req.url, "http://x").searchParams.get("archive"))) {
       const all = (await db.hgetall(ARCHIVE_KEY)) || {};
       const weeks = Object.entries(all).map(([, v]) => cleanAgenda({ week: parse(v), links: [], contents: [] })).filter(Boolean).map((a) => a.week)
@@ -204,6 +210,19 @@ export default async function handler(req, res) {
           } catch (e) { console.warn("blob upload", e && e.message); }
         }
         return send(res, 200, { url: data, stored: "inline" });
+      }
+      if (body.debutIdol !== undefined) {
+        const raw = await db.hget(SETTINGS_KEY, "debutidols"), before = cleanDebutIdols(parse(raw)), r = applyDebutIdol(before, body.debutIdol);
+        if (r.error) return send(res, 400, { error: r.error });
+        await db.hset(SETTINGS_KEY, { debutidols: JSON.stringify(r.idols) });
+        const k = r.key, b = before[k], a = r.idols[k], name = String(body.debutIdol.label || (a && a.add ? `${a.n} (${a.g})` : k)).slice(0, 120);
+        const L = { voc: "Vocal", dan: "Dança", rap: "Rap", vis: "Visual", stg: "Palco" };
+        const d = !a ? [b && b.add ? "Excluído do jogo" : "Voltou aos números do jogo"] : [
+          a.add && !b && "Adicionado ao jogo" + (a.k ? ` (${{ girl: "girl group", boy: "boy group", coed: "grupo misto" }[a.k]})` : ""),
+          ...(a.s ? Object.keys(L).filter((x) => !b || !b.s || b.s[x] !== a.s[x]).map((x) => `${L[x]}: ${a.s[x]}`) : b && b.s ? ["Atributos: os do jogo"] : []),
+          (a.p || "") !== ((b && b.p) || "") && (a.p ? "Foto trocada" : "Foto: a automática")].filter(Boolean);
+        await logChange(req, withUndo({ area: "debut", action: "editado", title: `Idol do Debut: ${name}`, details: d.length ? d : ["Salvo sem mudanças"] }, [fieldOp(SETTINGS_KEY, "debutidols", raw, r.idols)]));
+        return send(res, 200, { debutIdols: r.idols });
       }
       if (body.agLayout !== undefined) {
         const raw = await db.hget(SETTINGS_KEY, "aglayout"), before = cleanAgLayout(parse(raw)), next = cleanAgLayout(body.agLayout);

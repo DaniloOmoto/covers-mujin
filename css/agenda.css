@@ -1201,7 +1201,7 @@ a.ag-ctitle:hover { color: var(--accent); text-decoration: underline; text-under
 /* ---------- Debut (the game) */
 .tab-new::after { content: "jogo"; }
 .tab-new { margin-left: auto; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 1px 6px; border-radius: 99px; background: color-mix(in srgb, #a855f7 22%, transparent); color: #a855f7; }
-#v-debut { --db: #a855f7; }
+#v-debut, #v-dbedit { --db: #a855f7; }
 .db-hero { background: linear-gradient(135deg, color-mix(in srgb, var(--db) 16%, var(--surface)), var(--surface) 60%); }
 .db-hero h2 { margin: 0 0 8px; font-size: 20px; }
 .db-hero p { margin: 0 0 8px; max-width: 80ch; line-height: 1.5; }
@@ -1234,11 +1234,11 @@ a.ag-ctitle:hover { color: var(--accent); text-decoration: underline; text-under
 .db-acts .btn { min-width: 64px; }
 .db-side h3 { margin: 6px 0 6px; font-size: 14px; }
 .db-side h3 small { font-weight: 400; color: var(--muted); }
-.db-mems, .db-rivals, .db-log { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.db-mems, .db-rivals { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .db-mem { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
 .db-mem small { display: block; color: var(--muted); font-size: 12px; }
 .db-rivals li { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
-.db-rivals span, .db-log li { color: var(--muted); font-size: 12.5px; }
+.db-rivals span { color: var(--muted); font-size: 12.5px; }
 .db-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
 .db-team h3 { margin: 0 0 8px; font-size: 16px; }
 .db-team h3 small { color: var(--db); font-size: 12px; }
@@ -1296,3 +1296,74 @@ a.ag-ctitle:hover { color: var(--accent); text-decoration: underline; text-under
 .db-secret { margin: 0 0 10px; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--db) 10%, transparent); font-size: 14px; line-height: 1.5; }
 .db-tr-l { align-self: center; font-size: 12.5px; color: var(--muted); }
 .db-reveal { margin-bottom: 14px; border-color: color-mix(in srgb, var(--db) 45%, var(--line)); }
+/* Debut: the formation */
+.db-team h3 { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.db-ff { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted); }
+.db-postag { margin-left: auto; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--db) 14%, transparent); color: var(--db); white-space: nowrap; }
+.db-formhead { display: flex; gap: 12px; align-items: flex-start; }
+.db-formhead .hint { margin: 0; flex: 1; }
+.db-ffbig { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.db-stage { position: relative; display: flex; flex-direction: column-reverse; gap: 12px; margin: 14px 0 6px; padding: 16px 12px 30px; border-radius: 14px;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--db) 16%, transparent), color-mix(in srgb, var(--db) 4%, transparent)); border: 1px solid color-mix(in srgb, var(--db) 30%, var(--line)); }
+.db-srow { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.db-front { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.db-slot { width: 190px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; border-radius: 12px; background: var(--panel, var(--bg)); border: 1px solid var(--line); text-align: center; }
+.db-slot > small { font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--db); }
+.db-slot.good { border-color: color-mix(in srgb, #22c55e 60%, var(--line)); }
+.db-slot.bad { border-color: color-mix(in srgb, #ef4444 60%, var(--line)); }
+.db-slot select { width: 100%; max-width: 170px; }
+.db-slot p { margin: 0; font-size: 11.5px; color: var(--muted); }
+.db-slot em { font-style: normal; font-weight: 700; font-size: 13px; }
+.db-fit { display: block; width: 100%; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.db-fit i { display: block; height: 100%; background: var(--db); }
+.db-formd summary { cursor: pointer; }
+@media (max-width: 640px) { .db-slot { width: calc(50% - 8px); } .db-formhead { flex-direction: column; } }
+/* the Debut tab stays hidden until "jogo" is typed (data-game, kept in this browser) */
+#t-debut { display: none; }
+:root[data-game] #t-debut { display: flex; }
+/* Debut: idol photos and the year's training */
+.db-pic { display: inline-flex; flex: none; }
+.db-pic .av { width: 34px; height: 34px; }
+.db-pic.big .av { width: 84px; height: 84px; }
+.db-pic.big .av b { font-size: 26px; }
+.db-slot .db-pic .av { width: 52px; height: 52px; }
+.db-train { margin: 10px 0 0; font-size: 13.5px; color: var(--muted); }
+.db-train b { color: var(--text, inherit); }
+/* the hidden "Idols do Debut" tab: shown once "omoto" was typed (data-omoto, kept in this browser) */
+#t-dbedit { display: none; }
+:root[data-omoto] #t-dbedit { display: flex; }
+.db-draftform { margin-top: 14px; }
+.db-draftform h2 small { font-weight: 400; margin-left: 6px; }
+.db-slot.empty { border-style: dashed; opacity: .75; }
+.db-slot > b { font-size: 14px; }
+.db-open { background: transparent !important; border: 2px dashed var(--line); color: var(--muted); font-weight: 700; }
+/* Idols do Debut (the editors' tab) */
+.dbe-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.dbe-filters .field { flex: 1 1 200px; margin: 0; }
+.dbe-only { display: flex; align-items: center; gap: 6px; font-size: 13.5px; padding-bottom: 10px; }
+.dbe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; margin-top: 14px; }
+.dbe-card { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.dbe-card.is-adj { border-color: var(--db); }
+.dbe-top { display: flex; align-items: center; gap: 12px; }
+.dbe-top .db-pic.big .av { width: 64px; height: 64px; }
+.dbe-top b { display: block; font-size: 16px; }
+.dbe-top small { color: var(--muted); font-size: 12.5px; }
+.dbe-tag { color: var(--db); font-weight: 600; }
+.dbe-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.dbe-stats label { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; color: var(--muted); }
+.dbe-stats input { width: 100%; text-align: center; padding: 6px 2px; }
+.dbe-stats small { font-size: 10.5px; opacity: .8; }
+.dbe-url { margin: 0; }
+.dbe-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
+.dbe-pics .pick-opt img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+.dbe-card .db-acts { margin-top: auto; }
+.db-draftform .db-stage { gap: 8px; padding: 10px 10px 26px; }
+.db-draftform .db-srow { gap: 8px; }
+.db-draftform .db-slot { width: 140px; padding: 8px; gap: 4px; }
+.db-draftform .db-slot p { display: none; }
+.db-draftform .db-slot .db-pic .av { width: 40px; height: 40px; }
+@media (max-width: 640px) { .db-draftform .db-slot { width: calc(33% - 6px); } }
+.dbe-new { margin-top: 14px; padding: 14px; border-radius: 12px; border: 1px dashed var(--db); display: flex; flex-direction: column; gap: 10px; }
+.dbe-new h3 { margin: 0; font-size: 16px; }
+.dbe-new .hint { margin: 0; }
+.dbe-filters .btn { margin-bottom: 4px; }

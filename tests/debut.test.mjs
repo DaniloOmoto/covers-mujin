@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { cleanDebutIdol, cleanDebutIdols, applyDebutIdol, debutKey } from "../api/_debut.js";
+
+test("debut key is normalized", () => {
+  assert.equal(debutKey(" Jisoo ", "BLACKPINK"), "jisoo|blackpink");
+  assert.equal(debutKey("Héejin", "ARTMS"), "heejin|artms");
+});
+test("debut idol: stats clamped, bad photo dropped", () => {
+  assert.deepEqual(cleanDebutIdol({ s: { voc: 120, dan: 0, rap: "50", vis: 70.4, stg: 88 }, p: "javascript:alert(1)" }), { s: { voc: 99, dan: 1, rap: 50, vis: 70, stg: 88 } });
+  assert.deepEqual(cleanDebutIdol({ p: "https://x.com/a.jpg" }), { p: "https://x.com/a.jpg" });
+  assert.equal(cleanDebutIdol({ s: { voc: 1 } }), null); // incomplete stats and no photo
+  assert.equal(cleanDebutIdol(null), null);
+});
+test("debut idols: bad keys removed", () => {
+  assert.deepEqual(cleanDebutIdols({ "a|b": { p: "https://x.com/i.png" }, "nope": { p: "https://x.com/i.png" }, "c|d": {} }), { "a|b": { p: "https://x.com/i.png" } });
+});
+test("debut idol change: set and reset", () => {
+  let r = applyDebutIdol({}, { key: "yuqi|i-dle", s: { voc: 80, dan: 75, rap: 70, vis: 90, stg: 85 } });
+  assert.deepEqual(r.idols, { "yuqi|i-dle": { s: { voc: 80, dan: 75, rap: 70, vis: 90, stg: 85 } } });
+  r = applyDebutIdol(r.idols, { key: "yuqi|i-dle", reset: true });
+  assert.deepEqual(r.idols, {});
+  assert.ok(applyDebutIdol({}, { key: "bad" }).error);
+});
+test("debut idol added by hand", () => {
+  let r = applyDebutIdol({}, { add: true, isNew: true, n: " Ana ", g: "LUNA", k: "girl", s: { voc: 80, dan: 70, rap: 60, vis: 90, stg: 75 } });
+  assert.deepEqual(r.idols, { "ana|luna": { add: true, n: "Ana", g: "LUNA", k: "girl", s: { voc: 80, dan: 70, rap: 60, vis: 90, stg: 75 } } });
+  assert.ok(applyDebutIdol(r.idols, { add: true, isNew: true, n: "ana", g: "luna" }).error); // already there
+  assert.deepEqual(applyDebutIdol({}, { add: true, n: "Bo", g: "X", k: "nope" }).idols, { "bo|x": { add: true, n: "Bo", g: "X", k: "" } });
+  assert.ok(applyDebutIdol({}, { add: true, n: "", g: "X" }).error);
+  assert.deepEqual(applyDebutIdol(r.idols, { key: "ana|luna", reset: true }).idols, {});
+  assert.deepEqual(cleanDebutIdols({ "wrong|key": { add: true, n: "Ana", g: "LUNA" } }), {}); // key must match the name
+});

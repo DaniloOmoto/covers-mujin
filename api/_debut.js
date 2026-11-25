@@ -1,0 +1,49 @@
+// The Debut game's idols as the editors adjusted them (the hidden "omoto" tab): attributes and photo per idol.
+// Kept in the settings hash ("debutidols"): { [key]: { s?: { voc, dan, rap, vis, stg }, p?: "https://…" } }, where
+// key is "<idol>|<group>" normalized (lower case, no accents). An idol added by hand (not in the Grupos tab) also has
+// add: true, n (name), g (group) and k (girl | boy | coed, or "" for "by the group's name").
+// Pure functions, tested in tests/debut.test.mjs.
+export const DEBUT_STATS = ["voc", "dan", "rap", "vis", "stg"];
+export const DEBUT_MAX = 3000;
+const norm = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+export const DEBUT_KINDS = ["girl", "boy", "coed"];
+const str = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+export const debutKey = (name, group) => norm(name) + "|" + norm(group);
+const KEY = /^[^|]{1,80}\|[^|]{1,80}$/;
+const okPhoto = (u) => typeof u === "string" && u.length <= 600 && /^https:\/\/[^\s"'<>]+$/i.test(u);
+
+// one idol's adjustment -> clean, or null when nothing is left (back to the game's own numbers)
+export function cleanDebutIdol(v) {
+  if (!v || typeof v !== "object") return null;
+  const out = {};
+  if (v.s && typeof v.s === "object") {
+    const s = {};
+    for (const k of DEBUT_STATS) { const n = Math.round(Number(v.s[k])); if (!Number.isFinite(n)) return cleanDebutIdol({ p: v.p }); s[k] = Math.max(1, Math.min(99, n)); }
+    out.s = s;
+  }
+  if (okPhoto(v.p)) out.p = v.p;
+  if (v.add) { // added by hand: kept even with nothing adjusted
+    const n = str(v.n, 60), g = str(v.g, 60);
+    if (!n || !g || n.includes("|") || g.includes("|")) return null;
+    return { add: true, n, g, k: DEBUT_KINDS.includes(v.k) ? v.k : "", ...out };
+  }
+  return Object.keys(out).length ? out : null;
+}
+export function cleanDebutIdols(all) {
+  const out = {};
+  if (!all || typeof all !== "object") return out;
+  for (const [k, v] of Object.entries(all).slice(0, DEBUT_MAX)) { const c = cleanDebutIdol(v); if (KEY.test(k) && c && (!c.add || debutKey(c.n, c.g) === k)) out[k] = c; }
+  return out;
+}
+// an editor's change: { key, s?, p? } sets that idol; { key, reset: true } (or nothing left) removes the adjustment
+export function applyDebutIdol(cur, change) {
+  const next = { ...cleanDebutIdols(cur) };
+  const key = change && change.add && !change.reset ? debutKey(change.n, change.g) : String((change && change.key) || "");
+  if (!KEY.test(key)) return { error: change && change.add ? "Preencha o nome e o grupo do idol." : "Idol inválido." };
+  const c = change.reset ? null : cleanDebutIdol(change);
+  if (change.add && !change.reset && !c) return { error: "Preencha o nome e o grupo do idol (sem o caractere |)." };
+  if (change.add && change.isNew && next[key] && next[key].add) return { error: "Esse idol já foi adicionado." };
+  if (c) next[key] = c; else delete next[key];
+  if (Object.keys(next).length > DEBUT_MAX) return { error: "Ajustes demais." };
+  return { idols: next, key };
+}
