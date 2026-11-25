@@ -83,8 +83,12 @@ async function dbStatsLoad() {
   if (dbStatsSeed) return;
   try { const r = await fetch("/data/debut-stats.json"); dbStatsSeed = r.ok ? (await r.json()).stats || {} : {}; } catch (e) { dbStatsSeed = {}; }
 }
-// idols of the game who are not in a group of the Grupos tab: soloists (IU, a Lenda)
-const DB_EXTRA = [{ name: "IU", group: "Solista", kind: "girl", solo: true }];
+// idols of the game who are not in a group of the Grupos tab: IU (soloist) and two icon groups, BLACKPINK and BTS
+const DB_EXTRA = [
+  { name: "IU", group: "Solista", kind: "girl", solo: true },
+  ...["Jisoo", "Jennie", "Rosé", "Lisa"].map((name) => ({ name, group: "BLACKPINK", kind: "girl" })),
+  ...["RM", "Jin", "Suga", "J-Hope", "Jimin", "V", "Jungkook"].map((name) => ({ name, group: "BTS", kind: "boy" })),
+];
 // the stars (Estrela and Lenda, geral 82 or more) are a bit above the average in everything: +2 in each attribute
 function dbStarBoost(x) {
   if (x.ovr < 82) return x;
