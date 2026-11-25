@@ -231,7 +231,7 @@ async function dbnCreate(name, pd, max) {
   const ok = await dbnConnect(dbnCode(), true, name, pd); if (!ok) return;
   DB = null;
   dbn.lobby = { host: dbNet.pid, started: false, max: Math.max(2, Math.min(DBN_MAX, Number(max) || 4)), players: [{ pid: dbNet.pid, name, pd: pd || "" }],
-    setup: { kind: "girl", size: 5, rivals: 2, extra: 3, coins: 100, hide: true, years: 8, sim: 20, turn: 60 } };
+    setup: { kind: "girl", size: 5, rivals: 2, extra: 3, coins: 100, hide: true, years: 8, sim: 20, trade: 120, turn: 60 } };
   dbnLobby(); dbRender();
 }
 async function dbnJoin(code, name, pd) {
@@ -310,6 +310,7 @@ const DBN_RULES = [
   ["coins", "Moedas iniciais", [50, 100, 150, 200, 300].map((n) => [n, String(n)])],
   ["hide", "Atributos no leilão", [[false, "Visíveis"], [true, "Escondidos até o fim do leilão"]]],
   ["sim", "Tempo de simulação", DB_SIM_OPTS],
+  ["trade", "Mercado de trocas", [[0, "Sem trocas"], [60, "1 min"], [120, "2 min"], [180, "3 min"], [300, "5 min"]]],
   ["turn", "Tempo por rodada", [[0, "Sem limite"], [30, "30 s"], [60, "1 min"], [90, "1 min 30 s"], [120, "2 min"], [180, "3 min"]]],
   ["years", "Duração da carreira", DB_YEARS.map((n) => [n, `${n} anos`])],
 ];
