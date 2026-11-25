@@ -1352,6 +1352,13 @@ function dbAnalysisHtml(R, me, t, mi) {
 const DB_AW_SHOW = { "Daesang: Artista do ano": ["MAMA", "Artista do ano", "emoji_events", "pri"], "Daesang: Música do ano": ["Melon Music Awards", "Música do ano", "trophy", "pri"],
   "Revelação do ano": ["Golden Disc", "Revelação do ano", "award_star", "sec"], "Melhor performance": ["Seoul Music Awards", "Melhor performance", "star", "ter"], Bonsang: ["Circle Chart", "Bonsang anual", "military_tech", "gold"] };
 const DB_MSHOWS = ["Inkigayo", "M Countdown", "Music Bank", "Show Champion"];
+// an award's vote: the votes split among all the groups by how good their year was (the best gets more, but rarely
+// most of them); the winner's share, as a percentage. Fixed for the year (no randomness), so it doesn't change on redraw.
+function dbVoteShare(R, ti) {
+  const rows = R.rows, top = Math.max(...rows.map((r) => r.score)), w = (r) => Math.exp((r.score - top) / 9) * (1 + Math.log10(Math.max(10, DB.teams[r.i].fandom)) / 6);
+  const sum = rows.reduce((a, r) => a + w(r), 0), me = rows.find((r) => r.i === ti);
+  return me ? Math.max(8, Math.min(78, (w(me) / sum) * 100)) : 0;
+}
 function dbRecapHtml(R, me, t, TR, mi, key) {
   const yr = DB.startYear + DB.year - 1, mine = (a) => a.ti === mi || (a.me && !dbNet.on), row = (ti) => R.rows.find((r) => r.i === ti) || {};
   const myAw = R.awards.filter(mine), dae = myAw.filter((a) => a.name.startsWith("Daesang")).length;
@@ -1393,7 +1400,7 @@ function dbRecapHtml(R, me, t, TR, mi, key) {
           <div class="st-awf-m"><div class="st-awf-box"><span class="msym fill">${fs[2]}</span><small>${esc(fs[0])}</small></div>
             <div><span class="st-awf-k">${esc(fs[1])} · ${esc(feat.who)}</span><h3>“${esc(fr.song || "")}”</h3><p>${fr.rank}º do ano, pico #${fr.peak} nas paradas e ${plural(fr.wins || 0, "vitória", "vitórias")} em programas musicais.</p>
               ${rivals.length ? `<div class="st-awf-riv"><span>Superou rivais:</span>${rivals.map((r) => `<s>${esc(DB.teams[r.i].name)}</s>`).join("")}</div>` : ""}</div></div>
-          <div class="st-awf-f"><span>${msym("equalizer")} Votação global + streaming Hanteo</span><b>${Math.min(99.9, 60 + (fr.score || 0) * .4).toFixed(1)}% dos votos válidos</b></div></div>
+          <div class="st-awf-f"><span>${msym("equalizer")} Votação global + streaming Hanteo</span><b>${dbVoteShare(R, feat.ti).toFixed(1)}% dos votos válidos</b></div></div>
         ${R.awards.filter((a) => a !== feat).map((a, k) => card(a, k + 1)).join("")}
         <div class="st-msw" style="--k:${R.awards.length}"><div class="st-msw-l"><span>${msym("electric_bolt", 1)}</span><div><p><b>Music show grand slam</b>${crown ? `<em>Triple crown</em>` : ""}</p><h4>${me.wins ? `${me.wins}× vitórias em programas musicais` : "Nenhuma vitória em programas musicais"}</h4><small>Pico #${me.peak} nas paradas · ${me.battle} de ${R.rows.length - 1} batalhas de palco vencidas · ${fmtN(me.sales, 0)} cópias vendidas</small></div></div>
           <div class="st-msw-b">${DB_MSHOWS.map((n, k) => `<span><i class="c${k}"></i>${n}: <b>${per[k]}×</b></span>`).join("")}</div></div>
@@ -1404,7 +1411,7 @@ function dbRecapHtml(R, me, t, TR, mi, key) {
             <footer><span>${msym("favorite")} ${fmtN(Math.round(t.fandom * 2.7), 0)} reações</span><span>${msym("share")} ${fmtN(Math.round(t.fandom * .7), 0)} compartilhamentos</span></footer></article>
           <article><div><span class="st-nt sec">Knetz community</span><small>TheQoo / Pann · agora</small></div><h5>${tr ? `As tendências de ${yr}: ${dbName(DB_GENRES, tr.genre)}, ${dbName(DB_CONCEPTS, tr.concept)} e ${dbName(DB_CHOREOS, tr.choreo)}.` : "Os fãs comentam o comeback."}</h5>
             <p>Você escolheu ${dbName(DB_GENRES, me.c.genre)}, ${dbName(DB_CONCEPTS, me.c.concept)} e ${dbName(DB_CHOREOS, me.c.choreo)}: ${hits.join(", ") || "nenhuma tendência acertada"}.</p>
-            <footer><span>${msym("forum")} ${fmtN(Math.round(t.fandom / 9), 0)} comentários</span><span>${msym("trending_up")} ${Math.max(12, Math.min(99, 100 - me.rank * 7 + (hits.length - 1) * 6))}% de aprovação</span></footer></article></div>
+            <footer><span>${msym("forum")} ${fmtN(Math.round(t.fandom / 9), 0)} comentários</span><span>${msym("trending_up")} ${Math.max(12, Math.min(92, 88 - me.rank * 7 + (hits.length - 1) * 5))}% de aprovação</span></footer></article></div>
         ${ev.length ? `<ul class="st-evs">${ev.map(([ic, c, txt]) => `<li class="${c}">${msym(ic)}<span>${txt}</span></li>`).join("")}</ul>` : ""}
 </div></section>
     <section class="st-rc-sec"><div class="st-rc-h"><div><i class="ter"></i><div><h2>Relatório financeiro da agência</h2><small>Balanço consolidado do ano ${DB.year} (${esc(t.name)})</small></div></div><span class="st-rc-pill">${msym("currency_exchange")} Moeda: moedas</span></div>
