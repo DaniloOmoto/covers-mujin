@@ -3,9 +3,9 @@
 // 1. Montar: the group's name, how many members, how many rival groups (bots) and how long the career lasts.
 // 2. Leilão: the idols of the site's Grupos (and the suggested list) come up one at a time, with a timer; everyone has
 //    100 moedas, the highest bid takes the idol. The bots bid by what each idol is worth to them.
-// 3. Carreira: 15 to 17 years, debut to graduation. Every year the game draws the trends (the genre, the concept and
-//    the choreography in fashion, a saturated genre and an event of the year); you choose the comeback's genre, concept
-//    and choreography, every group releases a song, and the year is simulated: charts, music show wins, battles
+// 3. Carreira: 15 to 17 years, debut to graduation. Every year you choose the comeback's genre, concept and
+//    choreography (the rivals choose too); only then the game draws the year's trends (the genre, the concept and the
+//    choreography in fashion, a saturated genre and an event of the year), and the year is simulated: charts, music show wins, battles
 //    against the rivals, fandom, events, and the year-end awards.
 // 4. Graduação: the career summary, a title (Lenda, Ícone…), the best careers of this browser and an image to share.
 // The idols' attributes are made up for the game, the same every time for the same name (a seed from the name).
@@ -144,18 +144,22 @@ function dbDrawTrends() {
 }
 // the career's phase: rookies still growing, the prime, then the long tail before the graduation
 function dbPhase(y, n) { if (y === 1) return .9; if (y <= 3) return .96 + y * .02; if (y <= n - 4) return 1.04; return 1.04 - (y - (n - 4)) * .035; }
-function dbBotChoice(t, tr, prev) {
+function dbBotChoice(t, tr, prev) { // tr: LAST year's trends (this year's are drawn only after everyone chose)
   const p = dbPower(t), pick = (list, hot) => {
-    if (dbR() < t.style.trend) return hot;
+    if (hot && dbR() < t.style.trend * .5) return hot;
     return list.map(([id, , w]) => [id, dbFit(p, w) + dbR() * 8 - (prev && (prev.genre === id || prev.concept === id) ? 6 : 0)]).sort((a, b) => b[1] - a[1])[0][0];
   };
+  tr = tr || {};
   return { genre: pick(DB_GENRES, tr.genre), concept: pick(DB_CONCEPTS, tr.concept), choreo: pick(DB_CHOREOS, tr.choreo) };
 }
 function dbSong() { return dbPick(DB_TITLES_A) + dbPick(DB_TITLES_B); }
 function dbRunYear(mine) {
+  // 1. every group chooses (the rivals only know last year's trends, like you); 2. the year's trends are drawn; 3. the year
+  const choices = DB.teams.map((t, i) => (i === 0 ? mine : dbBotChoice(t, DB.lastTrends, t.hist[t.hist.length - 1])));
+  DB.trends = dbDrawTrends();
   const tr = DB.trends, y = DB.year, ev = tr.event, rows = [];
   DB.teams.forEach((t, i) => {
-    const prev = t.hist[t.hist.length - 1], c = i === 0 ? mine : dbBotChoice(t, tr, prev), p = dbPower(t);
+    const prev = t.hist[t.hist.length - 1], c = choices[i], p = dbPower(t);
     const g = DB_GENRES.find((x) => x[0] === c.genre), co = DB_CONCEPTS.find((x) => x[0] === c.concept), ch = DB_CHOREOS.find((x) => x[0] === c.choreo);
     let score = dbFit(p, g[2]) * .45 + dbFit(p, co[2]) * .3 + dbFit(p, ch[2]) * .25;
     const notes = [];
@@ -201,12 +205,13 @@ function dbRunYear(mine) {
   give(rows.map((r) => [r, perf(r)]).sort((a, b) => b[1] - a[1])[0][0], "Melhor performance");
   rows.slice(0, rows.length <= 4 ? 2 : 3).forEach((r) => give(r, "Bonsang"));
   for (const r of rows) r.t.hist.push({ y, c: r.c, song: r.song, rank: r.rank, peak: r.peak, wins: r.wins, sales: r.sales, fandom: r.t.fandom, battle: r.battle, happen: r.happen, notes: r.notes });
-  DB.result = { rows: rows.map((r) => ({ i: r.i, rank: r.rank, score: Math.round(r.score), song: r.song, c: r.c, peak: r.peak, wins: r.wins, battle: r.battle, sales: r.sales, happen: r.happen, notes: r.notes })), awards: aw };
+  DB.lastTrends = tr;
+  DB.result = { trends: tr, rows: rows.map((r) => ({ i: r.i, rank: r.rank, score: Math.round(r.score), song: r.song, c: r.c, peak: r.peak, wins: r.wins, battle: r.battle, sales: r.sales, happen: r.happen, notes: r.notes })), awards: aw };
   DB.phase = "year-result"; dbSave(); dbRender(); window.scrollTo && window.scrollTo(0, 0);
 }
 function dbNextYear() {
   if (DB.year >= DB.years) return dbFinish();
-  DB.year++; DB.trends = dbDrawTrends(); DB.result = null; DB.phase = "year"; DB.pick = DB.pick || {};
+  DB.year++; DB.trends = null; DB.result = null; DB.phase = "year"; DB.pick = DB.pick || {};
   dbSave(); dbRender(); window.scrollTo && window.scrollTo(0, 0);
 }
 function dbLegacy(t) {
@@ -296,16 +301,21 @@ function dbChoices(kind, list, hot, cold) {
   const cur = (DB.pick || {})[kind];
   return `<div class="db-choice" role="radiogroup" aria-label="${kind}">${list.map(([id, label]) => `<button type="button" role="radio" aria-checked="${cur === id}" class="db-opt${cur === id ? " on" : ""}${id === hot ? " hot" : ""}${id === cold ? " cold" : ""}" data-db="pick" data-k="${kind}" data-v="${id}">${esc(label)}${id === hot ? " <small>em alta</small>" : id === cold ? " <small>saturado</small>" : ""}</button>`).join("")}</div>`;
 }
+function dbTrendsHtml(tr, label) {
+  const ev = DB_EVENTS.find((e) => e[0] === tr.event);
+  return `<div class="db-trends">${label ? `<span class="db-tr-l">${label}</span>` : ""}<span class="db-tr up">Gênero em alta: <b>${dbName(DB_GENRES, tr.genre)}</b></span><span class="db-tr up">Conceito em alta: <b>${dbName(DB_CONCEPTS, tr.concept)}</b></span><span class="db-tr up">Coreografia em alta: <b>${dbName(DB_CHOREOS, tr.choreo)}</b></span><span class="db-tr down">Saturado: <b>${dbName(DB_GENRES, tr.cold)}</b></span></div>
+    <p class="db-event"><b>${esc(ev[1])}.</b> ${esc(ev[2])}</p>`;
+}
 function dbYearHtml() {
-  const tr = DB.trends, me = dbMe(), last = me.hist[me.hist.length - 1], ev = DB_EVENTS.find((e) => e[0] === tr.event), P = DB.pick || {};
+  const me = dbMe(), last = me.hist[me.hist.length - 1], P = DB.pick || {}, lt = DB.lastTrends;
   return `<section class="panel db-yearhead"><p class="db-kicker">Ano ${DB.year} de ${DB.years} · ${DB.startYear + DB.year - 1}${DB.year === 1 ? " · ano do debut" : DB.year === DB.years ? " · último ano antes da graduação" : ""}</p>
       <h2>${esc(me.name)}: o comeback de ${DB.startYear + DB.year - 1}</h2>
-      <div class="db-trends"><span class="db-tr up">Gênero em alta: <b>${dbName(DB_GENRES, tr.genre)}</b></span><span class="db-tr up">Conceito em alta: <b>${dbName(DB_CONCEPTS, tr.concept)}</b></span><span class="db-tr up">Coreografia em alta: <b>${dbName(DB_CHOREOS, tr.choreo)}</b></span><span class="db-tr down">Saturado: <b>${dbName(DB_GENRES, tr.cold)}</b></span></div>
-      <p class="db-event"><b>${esc(ev[1])}.</b> ${esc(ev[2])}</p>
+      <p class="db-secret">🎲 As tendências deste ano ainda não saíram: elas são sorteadas <b>depois</b> que todos os grupos escolhem, e só então o ano é simulado. Aposte no que o seu grupo faz melhor${lt ? " ou no que estava em alta no ano passado" : ""}.</p>
+      ${lt ? dbTrendsHtml(lt, `Tendências de ${DB.startYear + DB.year - 2}:`) : ""}
       ${last ? `<p class="hint">Ano passado: “${esc(last.song)}” (${dbName(DB_GENRES, last.c.genre)}, ${dbName(DB_CONCEPTS, last.c.concept)}) · ${last.rank}º do ano · pico #${last.peak} · fandom ${fmtN(me.fandom, 0)}</p>` : ""}</section>
-    <section class="panel db-pickp"><h3>Ritmo</h3>${dbChoices("genre", DB_GENRES, tr.genre, tr.cold)}<h3>Conceito</h3>${dbChoices("concept", DB_CONCEPTS, tr.concept)}<h3>Estilo de coreografia</h3>${dbChoices("choreo", DB_CHOREOS, tr.choreo)}
-      <div class="db-acts"><button class="btn primary" type="button" data-db="release"${P.genre && P.concept && P.choreo ? "" : " disabled"}>Lançar o comeback</button><button class="btn ghost" type="button" data-db="auto">Escolher por mim</button><button class="btn ghost" type="button" data-db="skip" title="O jogo escolhe por você até a graduação">Simular até o fim</button></div>
-      <p class="hint">Combine o que o seu grupo faz melhor com o que está em alta. Repetir o gênero ou o conceito do ano anterior cansa o público.</p></section>
+    <section class="panel db-pickp"><h3>Ritmo</h3>${dbChoices("genre", DB_GENRES)}<h3>Conceito</h3>${dbChoices("concept", DB_CONCEPTS)}<h3>Estilo de coreografia</h3>${dbChoices("choreo", DB_CHOREOS)}
+      <div class="db-acts"><button class="btn primary" type="button" data-db="release"${P.genre && P.concept && P.choreo ? "" : " disabled"}>Lançar o comeback e sortear as tendências</button><button class="btn ghost" type="button" data-db="auto">Escolher por mim</button><button class="btn ghost" type="button" data-db="skip" title="O jogo escolhe por você até a graduação">Simular até o fim</button></div>
+      <p class="hint">Os rivais também escolhem sem saber as tendências. Repetir o gênero ou o conceito do ano anterior cansa o público.</p></section>
     ${dbTeamCard(me)}`;
 }
 function dbYearResultHtml() {
@@ -314,6 +324,8 @@ function dbYearResultHtml() {
       <h2>“${esc(me.song)}”: ${me.rank}º lugar no ano</h2>
       <div class="fd-tiles db-tiles"><div class="fd-tile"><span>Pico nas paradas</span><b>#${me.peak}</b></div><div class="fd-tile"><span>Vitórias em programas musicais</span><b>${me.wins}</b></div><div class="fd-tile"><span>Batalhas de palco vencidas</span><b>${me.battle} de ${R.rows.length - 1}</b></div><div class="fd-tile"><span>Vendas</span><b>${fmtN(me.sales, 0)}</b></div><div class="fd-tile"><span>Fandom</span><b>${fmtN(t.fandom, 0)}</b></div></div>
       ${me.notes.length || me.happen ? `<p class="db-event">${[me.happen, ...me.notes].filter(Boolean).map(esc).join(" · ")}</p>` : ""}</section>
+    ${R.trends ? `<section class="panel db-reveal"><div class="panel-head"><h2>🎲 As tendências sorteadas de ${DB.startYear + DB.year - 1}</h2></div>${dbTrendsHtml(R.trends)}
+      <p class="hint">Você escolheu ${dbName(DB_GENRES, me.c.genre)}, ${dbName(DB_CONCEPTS, me.c.concept)} e ${dbName(DB_CHOREOS, me.c.choreo)}: ${[me.c.genre === R.trends.genre && "acertou o gênero", me.c.concept === R.trends.concept && "acertou o conceito", me.c.choreo === R.trends.choreo && "acertou a coreografia", me.c.genre === R.trends.cold && "caiu no gênero saturado"].filter(Boolean).join(", ") || "nenhuma tendência acertada"}.</p></section>` : ""}
     <section class="panel"><div class="panel-head"><h2>Ranking do ano</h2></div>
       <ol class="db-rank">${R.rows.map((r) => { const tm = DB.teams[r.i]; return `<li class="${r.i === 0 ? "is-me" : ""}"><span class="db-rk">${r.rank}</span><span class="db-rn"><b>${esc(tm.name)}</b><small>“${esc(r.song)}” · ${dbName(DB_GENRES, r.c.genre)} · ${dbName(DB_CONCEPTS, r.c.concept)} · ${dbName(DB_CHOREOS, r.c.choreo)}${r.happen ? " · " + esc(r.happen) : ""}</small></span><span class="db-rs"><span class="fd-track"><i style="width:${Math.max(4, Math.min(100, r.score))}%"></i></span><small>#${r.peak} · ${r.wins} vitórias</small></span></li>`; }).join("")}</ol></section>
     <section class="panel"><div class="panel-head"><h2>Premiação de fim de ano</h2></div>
@@ -364,10 +376,10 @@ document.addEventListener("click", (ev) => {
   else if (act === "debut") { DB.year = 0; dbNextYear(); }
   else if (act === "pick") { DB.pick = { ...(DB.pick || {}), [b.dataset.k]: b.dataset.v }; dbSave(); dbRender(); }
   else if (act === "auto" || act === "skip") {
-    const c = dbBotChoice({ ...dbMe(), style: { trend: .5 } }, DB.trends, dbMe().hist[dbMe().hist.length - 1]);
+    const c = dbBotChoice({ ...dbMe(), style: { trend: .5 } }, DB.lastTrends, dbMe().hist[dbMe().hist.length - 1]);
     if (act === "auto") { DB.pick = c; dbSave(); dbRender(); return; }
     // the rest of the career, chosen by the game
-    while (true) { dbRunYear(dbBotChoice({ ...dbMe(), style: { trend: .5 } }, DB.trends, dbMe().hist[dbMe().hist.length - 1])); if (DB.year >= DB.years) break; DB.year++; DB.trends = dbDrawTrends(); }
+    while (true) { dbRunYear(dbBotChoice({ ...dbMe(), style: { trend: .5 } }, DB.lastTrends, dbMe().hist[dbMe().hist.length - 1])); if (DB.year >= DB.years) break; DB.year++; }
     dbFinish();
   }
   else if (act === "release") { const P = DB.pick || {}; if (P.genre && P.concept && P.choreo) { dbRunYear(P); DB.pick = {}; } }

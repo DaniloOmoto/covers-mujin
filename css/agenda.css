@@ -1293,3 +1293,6 @@ a.ag-ctitle:hover { color: var(--accent); text-decoration: underline; text-under
 .db-shot-n b { display: block; font-size: 40px; }
 .db-shot-f { text-transform: none !important; letter-spacing: 0 !important; font-size: 14px !important; }
 @media (max-width: 860px) { .db-auction { grid-template-columns: 1fr; } .db-rank li { grid-template-columns: 28px minmax(0, 1fr); } .db-rs { grid-column: 2; text-align: left; } .db-timeline li { grid-template-columns: 48px minmax(0, 1fr); } .db-tawards { grid-column: 2; justify-content: flex-start; } }
+.db-secret { margin: 0 0 10px; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--db) 10%, transparent); font-size: 14px; line-height: 1.5; }
+.db-tr-l { align-self: center; font-size: 12.5px; color: var(--muted); }
+.db-reveal { margin-bottom: 14px; border-color: color-mix(in srgb, var(--db) 45%, var(--line)); }
