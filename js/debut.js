@@ -105,6 +105,7 @@ const DB_EXTRA = [
   ...["Karina", "Giselle", "Winter", "Ningning"].map((name) => ({ name, group: "aespa", kind: "girl" })),
   ...["Nayeon", "Jeongyeon", "Momo", "Sana", "Jihyo", "Mina", "Dahyun", "Chaeyoung", "Tzuyu"].map((name) => ({ name, group: "TWICE", kind: "girl" })),
   ...["Jiwoo", "Carmen", "Yuha", "Stella", "Juun", "A-na", "Ian", "Ye-on"].map((name) => ({ name, group: "Hearts2Hearts", kind: "girl" })),
+  ...["Irene", "Seulgi", "Wendy", "Joy", "Yeri"].map((name) => ({ name, group: "Red Velvet", kind: "girl" })),
 ];
 // the stars (Estrela and Lenda, geral 82 or more) are a bit above the average in everything: +2 in each attribute
 function dbStarBoost(x) {
