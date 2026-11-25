@@ -1629,3 +1629,18 @@
 #v-debut .st-turnf.crit .st-turnf-r b { color: var(--st-rose); animation: st-blink .8s infinite; }
 #v-debut .st-turnf.out { opacity: .85; }
 @media (max-width: 640px) { #v-debut .st-turnf { right: 10px; top: 64px; padding: 6px 10px 6px 6px; } #v-debut .st-turnf-r { width: 42px; height: 42px; } #v-debut .st-turnf-t em { display: none; } }
+/* live events on the chart */
+#v-debut .st-evms { position: absolute; inset: 0; pointer-events: none; }
+#v-debut .st-evm { --x: var(--c-gold); position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed color-mix(in srgb, var(--x) 70%, transparent); pointer-events: auto; animation: st-fadein .4s ease-out; }
+#v-debut .st-evm .msym { position: absolute; top: -2px; left: 0; transform: translateX(-50%); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 14px; color: #100c18; background: var(--x); box-shadow: 0 0 10px var(--x); }
+#v-debut .st-evm.up { --x: #34d399; } #v-debut .st-evm.down { --x: #fb7185; } #v-debut .st-evm.frz { --x: #94a3b8; }
+#v-debut .st-evm.me .msym { outline: 2px solid var(--c-pri); outline-offset: 1px; }
+#v-debut .st-evban { position: absolute; left: 50%; top: 40%; z-index: 4; transform: translate(-50%, -50%) scale(.9); display: flex; align-items: center; gap: 12px; max-width: min(92%, 420px); padding: 12px 16px; border-radius: 14px; background: rgba(16, 12, 24, .92); backdrop-filter: blur(10px); opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; }
+#v-debut .st-evban.on { --x: var(--c-gold); opacity: 1; transform: translate(-50%, -50%) scale(1); border: 1px solid var(--x); box-shadow: 0 0 28px color-mix(in srgb, var(--x) 45%, transparent); animation: st-evpop .5s ease-out; }
+#v-debut .st-evban.up { --x: #34d399; } #v-debut .st-evban.down { --x: #fb7185; } #v-debut .st-evban.frz { --x: #94a3b8; }
+#v-debut .st-evban > span { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 10px; background: color-mix(in srgb, var(--x) 22%, transparent); color: var(--x); }
+#v-debut .st-evban small { display: block; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--x); }
+#v-debut .st-evban b { display: block; font: 700 15px var(--st-head); color: #f8fafc; }
+#v-debut .st-evban em { font-style: normal; font-size: 12px; color: #cbd5e1; }
+#v-debut .st-evban.me { box-shadow: 0 0 0 2px var(--c-pri-cont), 0 0 28px color-mix(in srgb, var(--x) 45%, transparent); }
+@keyframes st-evpop { 0% { transform: translate(-50%, -50%) scale(.7); opacity: 0; } 60% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); } }

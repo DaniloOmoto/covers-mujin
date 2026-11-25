@@ -448,6 +448,8 @@ function dbRunYear(picks) {
     if (bought[i].includes("tour")) fmul *= 1.08;
     rows.push({ i, t, c, score, notes, happen, song: dbSong(), offer, fmul, buys: bought[i], fat: Math.round(fatAvg), inj });
   });
+  // things that happen DURING the charts (shown live in the simulation): they move the score of who they hit
+  const liveEv = dbLiveEvents(rows);
   rows.sort((a, b) => b.score - a.score);
   const crowd = ev === "crowded" ? 1.25 : 1;
   rows.forEach((r, k) => {
@@ -482,7 +484,7 @@ function dbRunYear(picks) {
   rows.slice(0, rows.length <= 4 ? 2 : 3).forEach((r) => give(r, "Bonsang"));
   for (const r of rows) r.t.hist.push({ y, c: r.c, song: r.song, rank: r.rank, peak: r.peak, wins: r.wins, sales: r.sales, fandom: r.t.fandom, battle: r.battle, happen: r.happen, notes: r.notes });
   DB.lastTrends = tr;
-  DB.result = { trains: Object.fromEntries(dbHumans().map((i) => [i, { k: choices[i].train, gains: trained[i] }])), trends: tr, rows: rows.map((r) => ({ i: r.i, rank: r.rank, score: Math.round(r.score), song: r.song, c: r.c, peak: r.peak, wins: r.wins, battle: r.battle, sales: r.sales, happen: r.happen, notes: r.notes, offer: r.offer, buys: r.buys, fat: r.fat, inj: r.inj, income: r.income, cash: r.t.cash, auto: !!r.c.auto })), awards: aw, duels };
+  DB.result = { live: liveEv, trains: Object.fromEntries(dbHumans().map((i) => [i, { k: choices[i].train, gains: trained[i] }])), trends: tr, rows: rows.map((r) => ({ i: r.i, rank: r.rank, score: Math.round(r.score), song: r.song, c: r.c, peak: r.peak, wins: r.wins, battle: r.battle, sales: r.sales, happen: r.happen, notes: r.notes, offer: r.offer, buys: r.buys, fat: r.fat, inj: r.inj, income: r.income, cash: r.t.cash, auto: !!r.c.auto })), awards: aw, duels };
   DB.phase = "year-result"; DB.picks = {}; DB.ready = {};
   DB.deadline = dbTurnMs() ? Date.now() + 42000 + dbTurnMs() : 0; // the roulette, the chart and the awards first
   dbChanged(); window.scrollTo && window.scrollTo(0, 0);
@@ -1101,7 +1103,7 @@ function dbShowHtml(R, counting, spin) {
             <span class="st-ann l" id="st-ann-me"></span><span class="st-ann r" id="st-ann-rv"></span>
             <div class="st-plot"><svg class="st-svg" viewBox="0 0 500 120" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="stgP" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fbabff" stop-opacity=".45"/><stop offset="1" stop-color="#fbabff" stop-opacity="0"/></linearGradient><linearGradient id="stgC" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2fd9f4" stop-opacity=".25"/><stop offset="1" stop-color="#2fd9f4" stop-opacity="0"/></linearGradient></defs>
               <g id="st-oth"></g><path id="st-arv" fill="url(#stgC)"/><path id="st-prv" fill="none" stroke="#2fd9f4" stroke-width="2.5" stroke-dasharray="4 2" opacity=".8" vector-effect="non-scaling-stroke"/>
-              <path id="st-ame" fill="url(#stgP)"/><path id="st-pme" class="st-pme" fill="none" stroke="#fbabff" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span class="st-headdot" id="st-headdot"></span></div>
+              <path id="st-ame" fill="url(#stgP)"/><path id="st-pme" class="st-pme" fill="none" stroke="#fbabff" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span class="st-headdot" id="st-headdot"></span><div class="st-evms" id="st-evms"></div></div><div class="st-evban" id="st-evban" aria-live="polite"></div>
             <div class="st-xax"><span>00:00 (Debut drop)</span><span>+10s (Viral wave)</span><span>+20s (Music core boost)</span><span class="pink">+30s (Lockdown)</span></div></div>
           <div class="st-legend" id="st-legend"></div><div class="st-strip" id="st-strip"></div></section>
         <div class="st-stats3">
@@ -1127,6 +1129,29 @@ function dbShowHtml(R, counting, spin) {
 }
 // ---------- the year's show, live (Stitch "Comeback Showdown"): 30 s in which the songs' streams climb, the places
 // change, the music show wins come one by one, the room's chat reacts; it stops on the year's final ranking
+// ---------- live events: [id, icon, title, score effect (fn of the row), chat message]
+const DB_LIVE_EV = [
+  ["fancam", "videocam", "Fancam viraliza nas redes", () => 6, (n) => `A fancam de ${n} passou de 10 milhões de views 😭`],
+  ["tiktok", "smartphone", "Desafio no TikTok explode", (r) => (r.c.choreo === "point" ? 8 : 5), (n) => `Todo mundo fazendo o desafio de ${n} no TikTok!!`],
+  ["collab", "group_add", "Participação surpresa de um artista famoso", () => 4, (n) => `QUE FEAT É ESSE?? ${n} trouxe convidado surpresa`],
+  ["party", "headphones", "Fandom faz uma streaming party", () => 3, (n) => `Streaming party do fandom de ${n} rolando agora 🎧`],
+  ["rumor", "visibility", "Rumor de namoro em site de fofoca", () => -5, (n) => `Fotos de ${n}?? A agência ainda não se pronunciou…`],
+  ["plagio", "gavel", "Acusação de plágio no refrão", () => -6, (n) => `Estão dizendo que o refrão de ${n} é plágio 😬`],
+  ["mic", "mic_off", "Microfone falha no programa ao vivo", () => -3, (n) => `O microfone de ${n} falhou no palco ao vivo…`],
+  ["server", "cloud_off", "Servidor do MelOn cai por alguns minutos", () => 0, () => `MelOn fora do ar!! As paradas congelaram 🥶`],
+];
+function dbLiveEvents(rows) {
+  const n = 2 + (dbR() < .55 ? 1 : 0) + (rows.length >= 7 && dbR() < .5 ? 1 : 0), out = [], used = new Set();
+  for (let k = 0; k < n; k++) {
+    const e = DB_LIVE_EV[Math.floor(dbR() * DB_LIVE_EV.length)];
+    if (e[0] === "server" && out.some((x) => x.id === "server")) continue;
+    const r = e[0] === "server" ? null : rows[Math.floor(dbR() * rows.length)];
+    if (r && used.has(r.i)) continue;
+    const d = r ? e[3](r) : 0; if (r) { r.score += d; used.add(r.i); }
+    out.push({ id: e[0], ti: r ? r.i : -1, d, t: 2 + Math.floor(dbR() * (DB_LIVE_STEPS - 4)) });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
 function dbLiveGen(R) {
   const rows = R.rows.slice().sort((a, b) => a.rank - b.rank), N = rows.length, T = DB_LIVE_STEPS;
   // the final streams follow the ranking; each song has its own shape (some start strong, some grow late)
@@ -1135,7 +1160,8 @@ function dbLiveGen(R) {
   rows.forEach((r, k) => { let v = Math.round(base * Math.pow(.88, k) * (.97 + Math.random() * .06)); if (v >= prev) v = Math.round(prev * .97); fin[r.i] = v; prev = v; });
   const cum = [], pos = [], wins = [], shape = {};
   rows.forEach((r) => { shape[r.i] = { front: Math.random(), noise: Array.from({ length: T + 1 }, () => Math.random()) }; });
-  const C = {}; rows.forEach((r) => { let c = 0; C[r.i] = [0]; for (let u = 1; u <= T; u++) { const sh = shape[r.i]; c += (1 - sh.front) * u + sh.front * (T - u + 1) + sh.noise[u] * T * .6; C[r.i].push(c); } });
+  const evs = R.live || [], mul = (i, u) => evs.reduce((m, e) => (e.ti === -1 ? (u === e.t + 1 ? m * .2 : m) : e.ti === i && u > e.t ? m * (e.d > 0 ? 1 + e.d * .09 : Math.max(.25, 1 + e.d * .1)) : m), 1);
+  const C = {}; rows.forEach((r) => { let c = 0; C[r.i] = [0]; for (let u = 1; u <= T; u++) { const sh = shape[r.i]; c += ((1 - sh.front) * u + sh.front * (T - u + 1) + sh.noise[u] * T * .6) * mul(r.i, u); C[r.i].push(c); } });
   for (let t = 0; t <= T; t++) {
     const st = {}; rows.forEach((r) => (st[r.i] = Math.round(fin[r.i] * C[r.i][t] / C[r.i][T]))); cum.push(st);
     const order = t === 0 ? dbShuffle(rows.map((r) => r.i)) : t === T ? rows.map((r) => r.i) : rows.map((r) => r.i).sort((a, b) => st[b] - st[a]);
@@ -1161,6 +1187,7 @@ function dbLiveChat(L, t) {
   if (t === 6 && me.members.length) { const f = dbForm(me), v = DB.idols[f.mvoc || me.members[0]]; if (v) msgs.push(`O high note da ${v.name} no palco de ${me.name} foi absurdo!! 💀`); }
   if (t === 9) msgs.push(`A ${dbName(DB_CHOREOS, tr.choreo).toLowerCase()} virou desafio com +200k vídeos!`);
   if (t === DB_LIVE_STEPS) msgs.push(P[mi] === 0 ? `ALL-KILL CONFIRMADO! ${me.name} é o #1 do ano 👑` : `${nm(L.win)} fecha o ano em #1 👑`);
+  for (const e of (R.live || []).filter((x) => x.t === t)) { const d = DB_LIVE_EV.find((x) => x[0] === e.id); if (!d) continue; msgs.unshift(d[4](e.ti >= 0 ? nm(e.ti) : "")); L.evShow = { e, at: L.vt }; }
   for (const m of msgs.slice(0, 3)) L.chat.unshift({ u: DB_FANS[Math.floor(Math.random() * DB_FANS.length)], m, c: ["pink", "cyan", "vio"][Math.floor(Math.random() * 3)] });
   L.chat = L.chat.slice(0, 8);
 }
@@ -1215,6 +1242,19 @@ function dbLivePaint(L, t, done, vt) {
   if ($id("st-legend")) $id("st-legend").innerHTML = Object.keys(P).map(Number).sort((a, b) => P[a] - P[b]).map((i) => `<span class="${i === mi ? "me" : ""}"><i style="background:${i === mi ? "#fbabff" : i === rv ? "#2fd9f4" : DB_LINE_C[i % DB_LINE_C.length]}"></i>${esc(DB.teams[i].name)}${i === mi ? " (você)" : ""}</span>`).join("");
   set("st-prv", path(pr)); set("st-arv", pr.length ? path(pr) + ` L${pr[pr.length - 1][0].toFixed(1)} 120 L0 120 Z` : "");
   const head = $id("st-headdot"); if (head && pm.length) { const [x, y] = pm[pm.length - 1]; head.style.left = (x / 5) + "%"; head.style.top = (y / 120) * 100 + "%"; }
+  // the live events: a mark on the chart where each happened, and a banner while it is news
+  const evs = R.live || [];
+  if ($id("st-evms")) { const html = evs.filter((e) => done || tf >= e.t).map((e) => { const d = DB_LIVE_EV.find((x) => x[0] === e.id) || []; return `<span class="st-evm ${e.d > 0 ? "up" : e.d < 0 ? "down" : "frz"}${e.ti === mi ? " me" : ""}" style="left:${(e.t / T) * 100}%" title="${esc(d[2] || "")}${e.ti >= 0 ? " · " + esc(DB.teams[e.ti].name) : ""}">${msym(d[1] || "bolt")}</span>`; }).join(""); if ($id("st-evms").dataset.h !== html) { $id("st-evms").innerHTML = html; $id("st-evms").dataset.h = html; } }
+  const ban = $id("st-evban");
+  if (ban) {
+    const sh = !done && L.evShow && vt - L.evShow.at < 4200 ? L.evShow.e : null, k = sh ? `${sh.id}:${sh.ti}:${sh.t}` : "";
+    if (ban.dataset.k !== k) {
+      ban.dataset.k = k;
+      if (!sh) { ban.className = "st-evban"; ban.innerHTML = ""; }
+      else { const d = DB_LIVE_EV.find((x) => x[0] === sh.id) || []; ban.className = `st-evban on ${sh.d > 0 ? "up" : sh.d < 0 ? "down" : "frz"}${sh.ti === mi ? " me" : ""}`;
+        ban.innerHTML = `<span>${msym(d[1] || "bolt")}</span><div><small>Evento ao vivo${sh.ti === mi ? " · seu grupo" : ""}</small><b>${esc(d[2] || "")}</b><em>${sh.ti >= 0 ? `${esc(DB.teams[sh.ti].name)} · ${sh.d > 0 ? "+" : ""}${sh.d} na nota do comeback` : "As paradas congelaram para todos"}</em></div>`; }
+    }
+  }
   const cnow = (i) => { const a = L.cum[Math.floor(tf)][i], b = L.cum[Math.min(T, Math.ceil(tf))][i]; return Math.round(a + (b - a) * (tf % 1)); };
   if ($id("st-ann-me")) $id("st-ann-me").innerHTML = `<i class="dotp"></i><b>${esc(dbMe().name)} · “${esc((R.rows.find((r) => r.i === mi) || {}).song || "")}” (Você)</b><em>${cnow(mi).toLocaleString("pt-BR")} st</em>`;
   if ($id("st-ann-rv") && rv != null) $id("st-ann-rv").innerHTML = `<i class="dotc"></i><b>${esc(DB.teams[rv].name)} · “${esc((R.rows.find((r) => r.i === rv) || {}).song || "")}”</b><em>${cnow(rv).toLocaleString("pt-BR")} st</em>`;
@@ -1290,6 +1330,7 @@ function dbRecapHtml(R, me, t, TR, mi, key) {
     me.offer && (() => { const o = DB_OFFERS.find((x) => x[0] === me.offer.id); return ["handshake", me.offer.yes ? (me.offer.good ? "good" : "bad") : "", `${o ? esc(o[1]) : "Proposta"}: ${me.offer.yes ? `aceitou · <b>${esc(me.offer.text || "")}</b>` : "recusou"}`]; })(),
     ...(R.duels || []).filter((d) => d.a === mi || d.b === mi).map((d) => { const o = DB.teams[d.a === mi ? d.b : d.a]; return ["swords", d.win === mi ? "good" : "bad", `Duelo de ex-colegas (${esc(d.groups.join(", "))}) contra ${esc(o.name)}: ${d.win === mi ? "<b>você venceu</b> e ganhou fãs" : "<b>você perdeu</b> alguns fãs"}`]; }),
     me.happen && ["campaign", "", esc(me.happen)],
+    ...(R.live || []).filter((e) => e.ti === mi).map((e) => { const d = DB_LIVE_EV.find((x) => x[0] === e.id) || []; return [d[1] || "bolt", e.d > 0 ? "good" : "bad", `Ao vivo nas paradas: ${esc(d[2] || "")} (${e.d > 0 ? "+" : ""}${e.d} na nota)`]; }),
     ...(me.inj || []).map((id) => ["healing", "bad", `${esc(DB.idols[id].name)} se lesionou por excesso de fadiga e ficou parte do ano fora dos palcos`])].filter(Boolean);
   const notes = [...new Set(me.notes || [])].filter((n) => n !== me.happen && !(me.offer && me.offer.text === n));
   // the money
