@@ -696,8 +696,8 @@ function dbSetupHtml() {
           ${sel("rivals", "Grupos rivais (bots)", [3, 5, 7].map((n) => [n, `${n} rivais (${n + 1} no total)`, n === 5]))}
           ${sel("extra", "Idols extras no leilão", [2, 3, 4, 5].map((n) => [n, `+${n} por grupo`, n === 3]))}
           ${sel("coins", "Moedas iniciais", [[50, "50 moedas (hardcore)"], [100, "100 moedas (padrão)", 1], [150, "150 moedas (farto)"], [200, "200 moedas"], [300, "300 moedas (whale)"]])}
-          ${sel("hide", "Atributos no leilão", [["", "Visíveis (estratégico)", 1], ["1", "Escondidos (blind draft)"]])}
-          ${sel("years", "Duração da carreira", DB_YEARS.map((n) => [n, `${n} anos${n === 15 ? " (padrão)" : n <= 8 ? " (rápida)" : ""}`, n === 15]), "wide")}
+          ${sel("hide", "Atributos no leilão", [["", "Visíveis (estratégico)"], ["1", "Escondidos (blind draft, padrão)", 1]])}
+          ${sel("years", "Duração da carreira", DB_YEARS.map((n) => [n, `${n} anos${n === 10 ? " (padrão)" : n <= 8 ? " (rápida)" : ""}`, n === 10]), "wide")}
         </div>
         <button class="st-go" type="submit">${msym("gavel")} Começar o leilão</button>
       </form>
