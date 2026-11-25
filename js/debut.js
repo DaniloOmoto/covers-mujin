@@ -315,8 +315,9 @@ function dbRandChoice(t, part) {
 function dbTrain(t, k, mult = 1) {
   const late = DB.year > DB.years - 4, out = [];
   for (const id of t.members) {
-    // the young ones grow faster: a Promessa (geral under 74) gains 60% more, a Destaque (under 82) 20% more
-    const x = DB.idols[id], from = x.s[k], young = x.ovr < 74 ? 1.6 : x.ovr < 82 ? 1.2 : 1, gain = Math.max(1, Math.round(((100 - from) * .1 + dbR() * 2) * mult * young));
+    // the young ones grow faster, in the first 4 years only: a Promessa (geral under 74) gains 60% more, a Destaque
+    // (under 82) 20% more
+    const early = DB.year <= 4, x = DB.idols[id], from = x.s[k], young = !early ? 1 : x.ovr < 74 ? 1.6 : x.ovr < 82 ? 1.2 : 1, gain = Math.max(1, Math.round(((100 - from) * .1 + dbR() * 2) * mult * young));
     x.s[k] = Math.min(99, from + gain);
     if (late) for (const [o] of DB_STATS) if (o !== k && dbR() < .5) x.s[o] = Math.max(30, x.s[o] - 1);
     out.push({ id, from, to: x.s[k], young: young > 1.3 }); x.ovr = dbOvr(x.s);
@@ -755,7 +756,7 @@ function dbYearHtml() {
         <div class="db-choice" role="radiogroup" aria-label="Proposta"><button type="button" role="radio" aria-checked="${P.offer === "yes"}" class="db-opt${P.offer === "yes" ? " on" : ""}" data-db="pick" data-k="offer" data-v="yes">✅ Aceitar</button><button type="button" role="radio" aria-checked="${P.offer === "no"}" class="db-opt${P.offer === "no" ? " on" : ""}" data-db="pick" data-k="offer" data-v="no">✋ Recusar</button></div></section>`; })()}
     <section class="panel db-pickp"><h3>Ritmo</h3>${dbChoices("genre", DB_GENRES)}<h3>Conceito</h3>${dbChoices("concept", DB_CONCEPTS)}<h3>Estilo de coreografia</h3>${dbChoices("choreo", DB_CHOREOS)}
       <h3>Treino do ano</h3>${dbChoices("train", DB_STATS)}
-<p class="hint">O grupo inteiro treina um atributo antes do comeback: cada integrante ganha de +1 a +6 nele (quem está mais fraco ali ganha mais; as promessas, com geral abaixo de 74, ganham 60% a mais e os destaques 20%), até 99. Nos últimos 4 anos os outros atributos caem um pouco.</p>
+<p class="hint">O grupo inteiro treina um atributo antes do comeback: cada integrante ganha de +1 a +6 nele (quem está mais fraco ali ganha mais; nos 4 primeiros anos as promessas, com geral abaixo de 74, ganham 60% a mais e os destaques 20%), até 99. Nos últimos 4 anos os outros atributos caem um pouco.</p>
       ${(() => { const cash = dbCash(me), sel = P.buy || [], spent = sel.reduce((a, id) => a + dbBuyCost(id), 0); return `<h3>💰 Investimentos <small class="hint">caixa da agência: <b>${cash}</b> moedas${spent ? ` · depois: ${cash - spent}` : ""}</small></h3>
         <div class="db-choice db-buys">${DB_BUYS.map(([id, label, , desc]) => { const on = sel.includes(id), cost = dbBuyCost(id), can = on || cash - spent >= cost; return `<button type="button" role="checkbox" aria-checked="${on}" class="db-opt${on ? " on" : ""}" data-db="buy" data-v="${id}"${can ? "" : " disabled"} title="${esc(desc)}">${label} <small>${cost}</small></button>`; }).join("")}</div>
         <p class="hint">Opcional. ${DB_BUYS.map(([, l, , d]) => `${l.split(" ")[0]} ${d}`).join(" · ")}. As vendas de cada ano rendem mais moedas.</p>`; })()}
