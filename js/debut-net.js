@@ -231,7 +231,7 @@ async function dbnCreate(name, pd, max) {
   const ok = await dbnConnect(dbnCode(), true, name, pd); if (!ok) return;
   DB = null;
   dbn.lobby = { host: dbNet.pid, started: false, max: Math.max(2, Math.min(DBN_MAX, Number(max) || 4)), players: [{ pid: dbNet.pid, name, pd: pd || "" }],
-    setup: { kind: "mixed", size: 5, rivals: 2, extra: 3, coins: 100, hide: true, years: 10, turn: 60 } };
+    setup: { kind: "mixed", size: 5, rivals: 2, extra: 3, coins: 100, hide: true, years: 10, sim: 20, turn: 60 } };
   dbnLobby(); dbRender();
 }
 async function dbnJoin(code, name, pd) {
@@ -309,6 +309,7 @@ const DBN_RULES = [
   ["extra", "Idols extras no leilão", [2, 3, 4, 5].map((n) => [n, `+${n} por grupo`])],
   ["coins", "Moedas iniciais", [50, 100, 150, 200, 300].map((n) => [n, String(n)])],
   ["hide", "Atributos no leilão", [[false, "Visíveis"], [true, "Escondidos até o fim do leilão"]]],
+  ["sim", "Tempo de simulação", DB_SIM_OPTS],
   ["turn", "Tempo por rodada", [[0, "Sem limite"], [30, "30 s"], [60, "1 min"], [90, "1 min 30 s"], [120, "2 min"], [180, "3 min"]]],
   ["years", "Duração da carreira", DB_YEARS.map((n) => [n, `${n} anos`])],
 ];
@@ -366,7 +367,7 @@ function dbNetBarHtml() {
       <span class="st-mp-time">${msym("timer")}<span class="db-turn" id="db-turn"></span></span>
       ${step ? `<span class="st-mp-prog"><span><i style="width:${pct}%"></i></span><b>${pct}%</b></span>` : `<span class="st-mp-phase">${DB.phase === "auction" ? `Leilão ao vivo${DB.lot ? ` · lote ${DB.lot.n}` : ""}` : DB.phase === "final" ? "Graduação" : ""}</span>`}</div>
     <div class="st-mp-chips">${DB.teams.map((t, i) => chip(t, i)).join("")}</div>
-    <div class="st-mp-acts">${dbNet.host && DB.phase === "auction" && DB.lot ? `<button class="btn sm ghost" type="button" data-db="force" title="Fecha o lote agora: leva quem está na frente">Encerrar o lote</button>` : ""}${dbNet.host && ["year", "reveal", "year-result"].includes(DB.phase) ? `<button class="btn sm ghost" type="button" data-db="force" title="O jogo escolhe por quem falta e segue">Forçar a rodada</button>` : ""}<button class="btn sm ghost" type="button" data-dbn="copy">Copiar link</button><button class="btn sm ghost" type="button" data-dbn="leave">${dbNet.host ? "Fechar a sala" : "Sair"}</button></div></div>
+    <div class="st-mp-acts">${dbNet.host && DB.phase === "auction" && DB.lot ? `<button class="btn sm ghost" type="button" data-db="force" title="Fecha o lote agora: leva quem está na frente">Encerrar o lote</button>` : ""}${dbNet.host && ["year", "reveal", "year-result"].includes(DB.phase) ? `<button class="btn sm ghost" type="button" data-db="force" title="O jogo escolhe por quem falta e segue">Forçar a rodada</button>` : ""}${typeof dbSoundBtn === "function" ? dbSoundBtn() : ""}<button class="btn sm ghost" type="button" data-dbn="copy">Copiar link</button><button class="btn sm ghost" type="button" data-dbn="leave">${dbNet.host ? "Fechar a sala" : "Sair"}</button></div></div>
     ${hostOn ? "" : `<p class="db-wait">⏸️ O anfitrião saiu da sala. A partida continua quando ele voltar (é o navegador dele que roda o jogo).</p>`}
     ${dbn.err ? `<p class="db-wait">⚠️ ${esc(dbn.err)}</p>` : ""}`;
 }
