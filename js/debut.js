@@ -1428,7 +1428,7 @@ function dbFinalHtml() {
   const xl = h.map((e, k) => (k === 0 ? `${G.y0} (Debut)` : k === h.length - 1 ? `${G.y0 + e.y - 1} (Fim)` : e.rank === 1 ? `${G.y0 + e.y - 1} ★` : k % 2 === 0 ? String(G.y0 + e.y - 1) : "")).filter(Boolean);
   return `<div class="st-grad">
     <section class="st-gh"><div class="st-gh-l">
-        <p class="st-gk"><span class="st-chip st-gc1">${msym("workspace_premium", true)} Graduação · ${DB.years} anos de carreira (${G.y0}–${G.y1})</span><span class="st-chip st-gc2">${msym("verified")} ${esc(topLabel)}</span><span class="st-gc3">${dbNet.on ? `Sala ${esc(dbNet.room)}` : "Partida solo"} · ${n} agências</span></p>
+        <p class="st-gk"><span class="st-chip st-gc1">${msym("workspace_premium", true)} Graduação · ${plural(DB.years, "ano", "anos")} de carreira (${G.y0}–${G.y1})</span><span class="st-chip st-gc2">${msym("verified")} ${esc(topLabel)}</span><span class="st-gc3">${dbNet.on ? `Sala ${esc(dbNet.room)}` : "Partida solo"} · ${n} agências</span></p>
         <h1>${esc(me.name)}: <span>${esc(dbTitle(l))}</span></h1>
         <p class="st-gp"><strong>${esc(me.members.map((id) => DB.idols[id].name).join(", "))}</strong> fizeram o último show no ${esc(G.venue)}, com ingressos esgotados, e consolidaram o <span class="pink">${G.place}º maior legado</span> entre os ${n} grupos da geração.</p></div>
       <div class="st-gh-r"><button class="btn primary st-gbtn" type="button" data-db="share">${msym("auto_awesome", true)} Gerar imagem comemorativa</button><button class="btn st-gbtn" type="button" data-db="new">${msym("restart_alt")} ${dbNet.on ? "Finalizar e sair da sala" : "Finalizar e começar nova temporada"}</button></div></section>
