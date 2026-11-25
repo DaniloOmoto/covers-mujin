@@ -837,11 +837,23 @@ function dbWheel(kind, list, id, i) {
     <span class="db-wl">${esc(kind === "genre" ? "Gênero em alta" : kind === "concept" ? "Conceito em alta" : "Coreografia em alta")}</span><b class="db-wv">${dbIco(kind, id)} ${esc(dbName(list, id))}</b><small class="db-wn">bônus menor: ${dbNear(list, id).map((x) => `${dbIco(kind, x)} ${esc(dbName(list, x))}`).join(" · ")}</small></div>`;
 }
 function dbRouletteHtml(tr) {
-  return `<section class="panel db-roulette" data-db-roulette><p class="db-kicker">Ano ${DB.year} de ${DB.years} · ${DB.startYear + DB.year - 1}</p><h2>🎲 Sorteando as tendências do ano…</h2>
+  const R = DB.result, mi = dbMeI(), me = R && R.rows.find((r) => r.i === mi), ev = DB_EVENTS.find((e) => e[0] === tr.event) || ["", "", ""];
+  const hit = (k, id) => me && me.c[k] === id, near = (list, k, id) => me && dbNear(list, id).includes(me.c[k]);
+  const card = (cls, label, badge, icon, name, sub, good) => `<div class="st-tcard ${cls}"><span class="st-tbar"></span><div class="st-tc-h"><span>${label}</span><em>${badge}</em></div>
+    <div class="st-tc-b">${msym(icon)}<div><b>${name}</b><small class="${good ? "ok" : ""}">${sub}</small></div></div></div>`;
+  return `<section class="panel db-roulette st-roul" data-db-roulette>
+    <div class="st-roul-h"><div class="st-roul-t"><span class="st-sq">${msym("casino")}</span><div><h2>Roleta holográfica de tendências</h2><small>Ano ${DB.year} de ${DB.years} · ${DB.startYear + DB.year - 1} · sorteadas depois que todos escolheram</small></div></div>
+      <span class="st-chip st-lock"><span class="st-live cyan"></span><span class="st-lock-a">Girando…</span><span class="st-lock-b">Roleta travada · tendências sorteadas</span></span></div>
     <div class="db-wheels">${dbWheel("genre", DB_GENRES, tr.genre, 0)}${dbWheel("concept", DB_CONCEPTS, tr.concept, 1)}${dbWheel("choreo", DB_CHOREOS, tr.choreo, 2)}</div>
-    <p class="db-wafter">Saturado: <b>${dbIco("genre", tr.cold)} ${esc(dbName(DB_GENRES, tr.cold))}</b> · ${esc((DB_EVENTS.find((e) => e[0] === tr.event) || [, ""])[1])}</p>
+    <div class="st-tcards">
+      ${card("c1", "Gênero viral", "+9 boost", "graphic_eq", `${dbIco("genre", tr.genre)} ${esc(dbName(DB_GENRES, tr.genre))}`, hit("genre", tr.genre) ? `${msym("check_circle")} Match perfeito com “${esc(me.song)}”` : near(DB_GENRES, "genre", tr.genre) ? "Seu gênero é vizinho: +3" : `Saturado: ${esc(dbName(DB_GENRES, tr.cold))}`, hit("genre", tr.genre) || near(DB_GENRES, "genre", tr.genre))}
+      ${card("c2", "Conceito da temporada", "+6", "auto_awesome", `${dbIco("concept", tr.concept)} ${esc(dbName(DB_CONCEPTS, tr.concept))}`, hit("concept", tr.concept) ? `${msym("check_circle")} Seu conceito acertou` : near(DB_CONCEPTS, "concept", tr.concept) ? "Seu conceito é vizinho: +2" : "Vizinhos ganham +2", hit("concept", tr.concept) || near(DB_CONCEPTS, "concept", tr.concept))}
+      ${card("c3", "Desafio viral", "+5", "screen_share", `${dbIco("choreo", tr.choreo)} ${esc(dbName(DB_CHOREOS, tr.choreo))}`, hit("choreo", tr.choreo) ? `${msym("local_fire_department")} Sua coreografia está em alta` : near(DB_CHOREOS, "choreo", tr.choreo) ? "Sua coreografia é vizinha: +2" : "Tendência #1 nos Reels e Shorts", hit("choreo", tr.choreo) || near(DB_CHOREOS, "choreo", tr.choreo))}
+      ${card("c4", "Evento da indústria", "Acontecimento", "crisis_alert", esc(ev[1]), esc(ev[2]), false)}
+    </div>
     <div class="db-acts"><button class="btn ghost" type="button" data-db="spinskip">Pular a roleta</button></div></section>`;
 }
+
 // after drawing: turn the wheels, then show the year
 let dbSpinT = 0;
 function dbSpin() {
@@ -854,7 +866,7 @@ function dbSpinDone() {
   clearTimeout(dbSpinT); const box = $("[data-db-roulette]");
   dbLocal.spun = DB && dbSpinKey();
   const cnt = $("[data-db-count]"); if (cnt) { cnt.hidden = false; dbCountStart(); }
-  if (box) { box.classList.add("done"); const h = box.querySelector("h2"); if (h) h.textContent = "🎲 As tendências do ano saíram"; const sk = box.querySelector("[data-db=spinskip]"); if (sk) sk.remove(); for (const g of box.querySelectorAll(".db-wg")) { g.style.transition = "none"; g.style.transform = `rotate(${g.dataset.rot}deg)`; } }
+  if (box) { box.classList.add("done"); const sk = box.querySelector("[data-db=spinskip]"); if (sk) sk.remove(); for (const g of box.querySelectorAll(".db-wg")) { g.style.transition = "none"; g.style.transform = `rotate(${g.dataset.rot}deg)`; } }
 }
 // ---------- the year's chart, live: for about 20 s the songs climb and fall (▲▼) as the "weeks" go by, the noise
 // getting smaller, until they stop on the year's final ranking and the 1st place gets the crown
@@ -862,55 +874,144 @@ let dbCountT = 0;
 const DB_LIVE_STEPS = 14, DB_LIVE_MS = 2000, DB_LIVE_ROW = 64, DB_LIVE_LEAD = 1500; // about 30 s
 // the chart's moves are drawn once per year (dbLocal.live) and follow the clock, so drawing the page again (another
 // player got ready, for example) goes on from the same moment instead of jumping to the end
+// the show's page (the numbers are filled by dbLivePaint)
+const DB_CAM = { center: ["CENTER", "Carisma S+", "stg", "Palco"], mvoc: ["VOCAL", "High note OK", "voc", "Estabilidade"], lvoc: ["VOCAL", "Harmonia OK", "voc", "Vocal"], mdan: ["DANCE", "Point hit!", "dan", "Stamina"], vis: ["VISUAL", "Viral pose", "vis", "Presença"], mrap: ["RAP", "Flow rápido", "rap", "Ritmo"], leader: ["LÍDER", "Liderança S", "stg", "Comando"] };
+function dbOnAirHtml(R, counting) {
+  return `<section class="panel st-onair"><span class="st-glow st-g1"></span><span class="st-glow st-g2"></span>
+      <div class="st-oa-l"><span class="st-air${counting ? "" : " off"}"><i></i>${counting ? "On air" : "Encerrado"}</span>
+        <div><p class="st-k cyan">Temporada ${DB.startYear + DB.year - 1} · Simulação ao vivo <span class="st-dot">·</span> <span class="st-oa-room">${dbNet.on ? `Sala ${esc(dbNet.room)}` : "Partida solo"} (${R.rows.length} agências)</span></p>
+          <h2>Comeback showdown: 30s live rush ${msym("bolt", true)}</h2></div></div>
+      <div class="st-oa-r"><div class="st-oa-box">${msym("podcasts")}<div><span class="st-k">Ouvintes simultâneos</span><b id="st-listen">—</b></div></div>
+        <div class="st-oa-box">${msym("timer")}<div class="st-oa-tw"><div class="st-oa-tt"><span class="st-k">Tempo restante</span><b id="st-time">30.0s</b></div><span class="st-oa-bar"><i id="st-tbar"></i></span></div></div>
+        ${counting ? `<div class="st-oa-ctl"><button class="st-cb" type="button" data-db="livespeed" title="Acelerar">${msym("fast_forward")}<span>1x</span></button><button class="st-cb" type="button" data-db="livepause" title="Pausar / retomar">${msym("pause")}</button><button class="st-cb st-cb-go" type="button" data-db="countskip"><span>Resultados</span>${msym("arrow_forward")}</button></div>` : ""}</div></section>`;
+}
+function dbShowHtml(R, counting, spin) {
+  const me = dbMe(), f = dbForm(me), fit = Math.round(dbFormFit(me));
+  const cam = dbSlots().map((pos) => { const x = DB.idols[f[pos[0]]], c = DB_CAM[pos[0]] || ["", "", "stg", ""]; return x ? `<div class="st-cc"><span class="st-cc-b" data-p="${pos[0]}">${c[0]}</span>${dbAv(x)}<b>${esc(x.name)}</b><small data-p="${pos[0]}">${c[1]}</small><div class="st-cc-s"><span>${c[3]}</span><span>${x.s[c[2]]}%</span></div><span class="st-cc-t" data-p="${pos[0]}"><i style="width:${x.s[c[2]]}%"></i></span></div>` : ""; }).join("");
+  return `<div class="st-showwrap" data-db-count${spin ? " hidden" : ""}>
+    <div class="st-main">
+      <div class="st-col">
+        <section class="panel st-chartp"><div class="st-cp-h"><div><p class="st-k cyan"><span class="st-live cyan"></span> MelOn 24hits / Billboard K-pop live</p><div class="st-cp-t"><h3>Disputa pelo #1 real-time</h3><span class="st-status-b" id="st-status">—</span></div></div>
+            <div class="st-rate">${msym("trending_up")}<div><span class="st-k">Ritmo de streaming</span><b id="st-rate">—</b></div></div></div>
+          <div class="st-cbox"><div class="st-grid"><i></i><i></i><i></i><i></i></div>
+            <span class="st-ann l" id="st-ann-me"></span><span class="st-ann r" id="st-ann-rv"></span>
+            <div class="st-plot"><svg class="st-svg" viewBox="0 0 500 120" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="stgP" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fbabff" stop-opacity=".45"/><stop offset="1" stop-color="#fbabff" stop-opacity="0"/></linearGradient><linearGradient id="stgC" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2fd9f4" stop-opacity=".25"/><stop offset="1" stop-color="#2fd9f4" stop-opacity="0"/></linearGradient></defs>
+              <path id="st-arv" fill="url(#stgC)"/><path id="st-prv" fill="none" stroke="#2fd9f4" stroke-width="2.5" stroke-dasharray="4 2" opacity=".8" vector-effect="non-scaling-stroke"/>
+              <path id="st-ame" fill="url(#stgP)"/><path id="st-pme" class="st-pme" fill="none" stroke="#fbabff" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span class="st-headdot" id="st-headdot"></span></div>
+            <div class="st-xax"><span>00:00 (Início)</span><span>00:10 (Point dance)</span><span>00:20 (High note clímax)</span><span class="pink">00:30 (Encerramento)</span></div></div>
+          <div class="st-strip" id="st-strip" style="--n:${R.rows.length}"></div></section>
+        <section class="panel st-camp"><div class="st-cam-h"><h4>${msym("stadium")} Câmera de palco · monitoramento do grupo (${me.members.length} integrantes)</h4><span class="st-chip st-sync"><span class="st-live cyan sm"></span>Sincronia coreográfica ${fit}%</span></div>
+          <div class="st-cam">${cam}</div></section>
+      </div>
+      <div class="st-col">
+        <section class="panel st-racep"><div class="st-race-h"><h3>${msym("military_tech", true)} Corrida de troféus da sala</h3><span class="st-k">Vitórias no ano</span></div>
+          <div class="st-rme" id="st-race-me"></div><ul class="st-race" id="st-race"></ul></section>
+        <section class="panel st-chatp"><div class="st-race-h"><h4>${msym("forum")} Chat global da sala &amp; reações</h4><span class="st-k cyan">ao vivo</span></div>
+          <ul class="st-chat" id="st-chat"></ul>
+          <div class="st-tags"><span class="cyan">#${esc((R.rows.find((r) => r.i === dbMeI()) || { song: "" }).song.replace(/\W+/g, ""))}_AllKill</span><span class="pink">#${esc(dbName(DB_GENRES, R.trends.genre).replace(/\W+/g, ""))}</span><span>#${esc(me.name.replace(/\W+/g, ""))}</span></div></section>
+      </div>
+    </div></div>`;
+}
+// ---------- the year's show, live (Stitch "Comeback Showdown"): 30 s in which the songs' streams climb, the places
+// change, the music show wins come one by one, the room's chat reacts; it stops on the year's final ranking
+function dbLiveGen(R) {
+  const rows = R.rows.slice().sort((a, b) => a.rank - b.rank), N = rows.length, T = DB_LIVE_STEPS;
+  // the final streams follow the ranking; each song has its own shape (some start strong, some grow late)
+  const base = Math.max(250000, (rows[0].sales || 0) * 3);
+  let prev = Infinity; const fin = {};
+  rows.forEach((r, k) => { let v = Math.round(base * Math.pow(.88, k) * (.97 + Math.random() * .06)); if (v >= prev) v = Math.round(prev * .97); fin[r.i] = v; prev = v; });
+  const cum = [], pos = [], wins = [], shape = {};
+  rows.forEach((r) => { shape[r.i] = { front: Math.random(), noise: Array.from({ length: T + 1 }, () => Math.random()) }; });
+  const C = {}; rows.forEach((r) => { let c = 0; C[r.i] = [0]; for (let u = 1; u <= T; u++) { const sh = shape[r.i]; c += (1 - sh.front) * u + sh.front * (T - u + 1) + sh.noise[u] * T * .6; C[r.i].push(c); } });
+  for (let t = 0; t <= T; t++) {
+    const st = {}; rows.forEach((r) => (st[r.i] = Math.round(fin[r.i] * C[r.i][t] / C[r.i][T]))); cum.push(st);
+    const order = t === 0 ? dbShuffle(rows.map((r) => r.i)) : t === T ? rows.map((r) => r.i) : rows.map((r) => r.i).sort((a, b) => st[b] - st[a]);
+    const p = {}; order.forEach((i, k) => (p[i] = k)); pos.push(p);
+  }
+  const got = {}; rows.forEach((r) => (got[r.i] = 0));
+  for (let t = 0; t <= T; t++) {
+    rows.forEach((r) => { const left = r.wins - got[r.i]; if (t > 0 && left > 0 && (t === T || Math.random() < left / (T - t + 1) * 1.1)) got[r.i] += t === T ? left : Math.min(left, 1 + (Math.random() < .25 ? 1 : 0)); });
+    wins.push({ ...got });
+  }
+  const fans = DB.teams.reduce((n, t) => n + t.fandom, 0);
+  return { key: dbSpinKey(), vt: 0, last: Date.now(), speed: 1, paused: false, cum, pos, wins, fin, win: rows[0].i, listen: Math.round(200000 + fans * .05), chat: [], shownT: -1 };
+}
+const dbFmtSt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(2).replace(".", ",") + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n));
+const DB_FANS = ["@KpopLover_SP", "@SeoulChartDaily", "@MelOnTracker", "@DaebakNews", "@TikViralTrends", "@GlobalFandomKR", "@KPopRookieWatcher", "@StanBR", "@MusicShowAlerts", "@AllKillWatch"];
+function dbLiveChat(L, t) {
+  const R = DB.result, P = L.pos[t], Q = t > 0 ? L.pos[t - 1] : P, tr = R.trends, me = dbMe(), mi = dbMeI(), msgs = [];
+  const nm = (i) => DB.teams[i].name, song = (i) => (R.rows.find((r) => r.i === i) || {}).song;
+  const ids = Object.keys(P).map(Number);
+  for (const i of ids) if (P[i] < Q[i] && P[i] <= 2) { const passed = ids.find((j) => Q[j] === P[i]); if (passed != null) msgs.push(`“${song(i)}” de ${nm(i)} passou ${nm(passed)} e subiu para #${P[i] + 1}!`); }
+  for (const i of ids) if (L.wins[t][i] > (t ? L.wins[t - 1][i] : 0)) msgs.push(`Mais uma vitória em programa musical para ${nm(i)}! 🏆`);
+  if (t === 3) msgs.push(`${dbName(DB_GENRES, tr.genre)} está dominando as paradas este ano 🔥`);
+  if (t === 6 && me.members.length) { const f = dbForm(me), v = DB.idols[f.mvoc || me.members[0]]; if (v) msgs.push(`O high note da ${v.name} no palco de ${me.name} foi absurdo!! 💀`); }
+  if (t === 9) msgs.push(`A ${dbName(DB_CHOREOS, tr.choreo).toLowerCase()} virou desafio com +200k vídeos!`);
+  if (t === DB_LIVE_STEPS) msgs.push(P[mi] === 0 ? `ALL-KILL CONFIRMADO! ${me.name} é o #1 do ano 👑` : `${nm(L.win)} fecha o ano em #1 👑`);
+  for (const m of msgs.slice(0, 3)) L.chat.unshift({ u: DB_FANS[Math.floor(Math.random() * DB_FANS.length)], m, c: ["pink", "cyan", "vio"][Math.floor(Math.random() * 3)] });
+  L.chat = L.chat.slice(0, 8);
+}
 function dbCountStart() {
   const key = dbSpinKey();
-  if (dbLocal.counted === key) return dbCountDone();
-  const box = $(".db-live"); if (!box) return dbCountDone();
-  const lis = [...box.querySelectorAll("li")], now = $(".db-countnow");
+  const box = $("[data-db-count]"); if (!box) return dbCountDone();
   let L = dbLocal.live;
-  if (!L || L.key !== key) {
-    const sc = lis.map((li) => Number(li.dataset.sc)), fin = lis.map((li) => Number(li.dataset.rk)), ti = lis.map((li) => li.dataset.ti), traj = [], wins = [];
-    // the music show wins come one by one along the weeks, up to each group's total for the year
-    const total = lis.map((li) => Number(li.dataset.wins) || 0), got = total.map(() => 0);
-    for (let t = 0; t <= DB_LIVE_STEPS; t++) {
-      lis.forEach((li, i) => { const left = total[i] - got[i], steps = DB_LIVE_STEPS - t + 1; if (t > 0 && left > 0 && (t === DB_LIVE_STEPS || Math.random() < left / steps * 1.1)) got[i] += t === DB_LIVE_STEPS ? left : Math.min(left, 1 + (Math.random() < .25 ? 1 : 0)); });
-      wins.push(Object.fromEntries(lis.map((li, i) => [ti[i], got[i]])));
-    }
-    for (let t = 0; t <= DB_LIVE_STEPS; t++) {
-      const v = lis.map((li, i) => ({ i, v: t >= DB_LIVE_STEPS ? -fin[i] : sc[i] + (Math.random() * 2 - 1) * 24 * (1 - t / DB_LIVE_STEPS) }));
-      v.sort((a, b) => b.v - a.v); const pos = {}; v.forEach((x, k) => (pos[ti[x.i]] = k)); traj.push(pos);
-    }
-    L = dbLocal.live = { key, t0: Date.now(), traj, wins, win: ti[fin.indexOf(1)] };
-  }
-  dbLocal.counting = key;
-  box.style.height = lis.length * DB_LIVE_ROW + "px";
-  const endAt = L.t0 + DB_LIVE_LEAD + DB_LIVE_STEPS * DB_LIVE_MS;
-  let shown = -1;
-  const apply = (t) => {
-    lis.forEach((li) => {
-      const p = L.traj[t][li.dataset.ti], q = t > 0 ? L.traj[t - 1][li.dataset.ti] : p, d = q - p, rk = li.querySelector(".db-rk");
-      li.style.transform = `translateY(${p * DB_LIVE_ROW}px)`;
-      if (rk) rk.innerHTML = `${p + 1}${d > 0 ? `<i class="up">▲${d}</i>` : d < 0 ? `<i class="down">▼${-d}</i>` : ""}`;
-      li.classList.toggle("lead", p === 0);
-      // the wins counter, with a trophy flying up when it grows
-      const wc = li.querySelector(".db-wc b"), w = (L.wins || [])[t] ? L.wins[t][li.dataset.ti] : 0, wp = t > 0 && L.wins ? L.wins[t - 1][li.dataset.ti] : w;
-      if (wc) wc.textContent = w;
-      if (w > wp && shown >= 0) { const tr = document.createElement("span"); tr.className = "db-wfly"; tr.textContent = `🏆${w - wp > 1 ? "×" + (w - wp) : ""}`; li.appendChild(tr); setTimeout(() => tr.remove(), 1500); }
-    });
-  };
+  if (!L || L.key !== key) L = dbLocal.live = dbLiveGen(DB.result);
+  if (dbLocal.counted === key) { dbLivePaint(L, DB_LIVE_STEPS, true); return dbCountDone(); }
+  dbLocal.counting = key; L.last = Date.now(); L.shownT = -1;
+  const total = DB_LIVE_LEAD + DB_LIVE_STEPS * DB_LIVE_MS;
   const tick = () => {
-    const ms = Date.now() - L.t0, t = Math.max(0, Math.min(DB_LIVE_STEPS, Math.floor((ms - DB_LIVE_LEAD) / DB_LIVE_MS) + 1));
-    if (t !== shown) { shown = t; apply(t); }
-    const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-    if (now) now.textContent = t >= DB_LIVE_STEPS ? `👑 1º lugar do ano: ${(lis.find((li) => li.dataset.ti === L.win) || { querySelector: () => ({ textContent: "" }) }).querySelector(".db-rn b").textContent}!` : `📈 Semana ${t + 1} de ${DB_LIVE_STEPS + 1} · ⏱ ${left} s`;
-    if (t >= DB_LIVE_STEPS) {
-      clearInterval(dbCountT); const w = lis.find((li) => li.dataset.ti === L.win); if (w) w.classList.add("first", "crown");
-      dbCountT = setTimeout(dbCountDone, Math.max(300, endAt + 2600 - Date.now()));
-    }
+    const now = Date.now(); if (!L.paused) L.vt += (now - L.last) * L.speed; L.last = now;
+    const t = Math.max(0, Math.min(DB_LIVE_STEPS, Math.floor((L.vt - DB_LIVE_LEAD) / DB_LIVE_MS) + 1));
+    if (t !== L.shownT) { for (let u = L.shownT + 1; u <= t; u++) if (u > 0) dbLiveChat(L, u); L.shownT = t; }
+    dbLivePaint(L, t, false, Math.min(total, L.vt));
+    if (L.vt >= total + 2600) { clearInterval(dbCountT); dbCountDone(); }
   };
   clearInterval(dbCountT); clearTimeout(dbCountT);
-  tick(); dbCountT = setInterval(tick, 250);
+  tick(); dbCountT = setInterval(tick, 100);
 }
+// draws the show at step t (vt: the show's own clock, for the smooth parts)
+function dbLivePaint(L, t, done, vt) {
+  const total = DB_LIVE_LEAD + DB_LIVE_STEPS * DB_LIVE_MS; if (vt == null) vt = total;
+  const R = DB.result, mi = dbMeI(), P = L.pos[t], N = R.rows.length, T = DB_LIVE_STEPS;
+  const $id = (x) => document.getElementById(x);
+  const left = Math.max(0, total - vt);
+  if ($id("st-time")) $id("st-time").textContent = (left / 1000).toFixed(1) + "s";
+  if ($id("st-tbar")) $id("st-tbar").style.width = (left / total) * 100 + "%";
+  L.listen += Math.floor((Math.random() * 800 + 400) * (L.paused ? 0 : L.speed));
+  if ($id("st-listen")) $id("st-listen").textContent = L.listen.toLocaleString("pt-BR");
+  const tot = (u) => Object.values(L.cum[u]).reduce((a, b) => a + b, 0), rate = t > 0 ? Math.round((tot(t) - tot(t - 1)) / (DB_LIVE_MS / 1000) * (.9 + Math.random() * .2)) : 0;
+  if ($id("st-rate")) $id("st-rate").textContent = "+" + rate.toLocaleString("pt-BR") + "/seg";
+  const myP = P[mi], st = $id("st-status");
+  if (st) { st.textContent = done || t >= T ? (myP === 0 ? "🏆 All-kill finalizado com vitória!" : `Finalizado em #${myP + 1}`) : myP === 0 ? "Você em #1 disputando all-kill!" : `Você em #${myP + 1}`; st.className = "st-status-b" + (myP === 0 ? " win" : "") + (done || t >= T ? " end" : ""); }
+  // the line chart: my song against the leader (or the 2nd, when I lead)
+  const rv = Object.keys(P).map(Number).filter((i) => i !== mi).sort((a, b) => P[a] - P[b])[0];
+  const maxY = Math.max(...Object.values(L.fin)) || 1, tf = Math.max(0, Math.min(T, (vt - DB_LIVE_LEAD) / DB_LIVE_MS + 1));
+  const pts = (i) => { const out = []; for (let u = 0; u <= Math.floor(tf); u++) out.push([u, L.cum[u][i]]); if (tf % 1 && tf < T) { const a = L.cum[Math.floor(tf)][i], b = L.cum[Math.ceil(tf)][i]; out.push([tf, a + (b - a) * (tf % 1)]); } return out.map(([u, v]) => [(u / T) * 500, 116 - (v / maxY) * 104]); };
+  const path = (p) => p.map(([x, y], k) => (k ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
+  const pm = pts(mi), pr = rv != null ? pts(rv) : [];
+  const set = (id, d) => { const el = $id(id); if (el) el.setAttribute("d", d); };
+  set("st-pme", path(pm)); set("st-ame", pm.length ? path(pm) + ` L${pm[pm.length - 1][0].toFixed(1)} 120 L0 120 Z` : "");
+  set("st-prv", path(pr)); set("st-arv", pr.length ? path(pr) + ` L${pr[pr.length - 1][0].toFixed(1)} 120 L0 120 Z` : "");
+  const head = $id("st-headdot"); if (head && pm.length) { const [x, y] = pm[pm.length - 1]; head.style.left = (x / 5) + "%"; head.style.top = (y / 120) * 100 + "%"; }
+  const cnow = (i) => { const a = L.cum[Math.floor(tf)][i], b = L.cum[Math.min(T, Math.ceil(tf))][i]; return Math.round(a + (b - a) * (tf % 1)); };
+  if ($id("st-ann-me")) $id("st-ann-me").innerHTML = `<i class="dotp"></i><b>${esc(dbMe().name)} · “${esc((R.rows.find((r) => r.i === mi) || {}).song || "")}” (Você)</b><em>${cnow(mi).toLocaleString("pt-BR")} st</em>`;
+  if ($id("st-ann-rv") && rv != null) $id("st-ann-rv").innerHTML = `<i class="dotc"></i><b>${esc(DB.teams[rv].name)} · “${esc((R.rows.find((r) => r.i === rv) || {}).song || "")}”</b><em>${cnow(rv).toLocaleString("pt-BR")} st</em>`;
+  if (t === L.paintedT && !done) return;
+  L.paintedT = t;
+  // the standings strip
+  const order = Object.keys(P).map(Number).sort((a, b) => P[a] - P[b]), Q = t > 0 ? L.pos[t - 1] : P;
+  if ($id("st-strip")) $id("st-strip").innerHTML = order.map((i, k) => { const d = Q[i] - P[i]; return `<div class="st-sc${i === mi ? " me" : ""}" style="--o:${Math.max(.45, 1 - k * .07)}"><span class="st-sc-r">#${k + 1}${k === 0 && i === mi ? " all-kill" : ""}${d > 0 ? ` <i class="up">▲${d}</i>` : d < 0 ? ` <i class="down">▼${-d}</i>` : ""}</span><b>${esc(DB.teams[i].name)}${i === mi ? " (Você)" : ""}</b><small>${dbFmtSt(L.cum[t][i])}</small></div>`; }).join("");
+  // the trophy race (music show wins)
+  const W = L.wins[t], maxW = Math.max(1, ...Object.values(L.wins[T])), byW = Object.keys(W).map(Number).sort((a, b) => W[b] - W[a] || P[a] - P[b]);
+  const myRank = byW.indexOf(mi) + 1, prevW = t > 0 ? L.wins[t - 1][mi] : 0;
+  if ($id("st-race-me")) $id("st-race-me").innerHTML = `<div class="st-rm-h"><div class="st-rm-l"><span class="st-rm-n">#${myRank}</span><div><b>Você (${esc(dbMe().name)})</b>${myRank === 1 ? ` <span class="st-lider">Líder</span>` : ""}<small>${msym("emoji_events")} vitórias em programas musicais</small></div></div><div class="st-rm-p"><b id="st-wme">${W[mi]}</b><small>/ ${maxW}</small></div></div>
+    <span class="st-rbar"><i style="width:${(W[mi] / maxW) * 100}%"></i></span>
+    <div class="st-unl"><span class="${P[mi] === 0 ? "on" : ""}">${msym("workspace_premium", true)}<b>Top 1 streaming</b><em>${P[mi] === 0 ? "Desbloqueado" : "Em disputa"}</em></span><span class="${L.cum[t][mi] >= 1e6 ? "on" : ""}">${msym("star", true)}<b>1M+ streams</b><em>${L.cum[t][mi] >= 1e6 ? "Garantido" : dbFmtSt(L.cum[t][mi])}</em></span></div>`;
+  if (W[mi] > prevW && !done) { const box = $id("st-race-me"); if (box) { const f = document.createElement("span"); f.className = "db-wfly"; f.textContent = "🏆"; box.appendChild(f); setTimeout(() => f.remove(), 1500); } }
+  if ($id("st-race")) $id("st-race").innerHTML = byW.filter((i) => i !== mi).slice(0, 6).map((i) => `<li style="--o:${Math.max(.6, 1 - byW.indexOf(i) * .06)}"><span><em>#${byW.indexOf(i) + 1}</em> ${esc(DB.teams[i].name)}</span><span class="st-rb"><i style="width:${(W[i] / maxW) * 100}%"></i></span><b>${W[i]} 🏆</b></li>`).join("");
+  if ($id("st-chat")) $id("st-chat").innerHTML = L.chat.map((c, k) => `<li class="${k === 0 && !done ? "new" : ""}"><div><b class="${c.c}">${c.u}</b><em>${k ? k + "s" : "agora"}</em></div><p>${esc(c.m)}</p></li>`).join("") || `<li><p>A sala está esperando o chart abrir…</p></li>`;
+}
+
 function dbCountDone() {
   clearTimeout(dbCountT); clearInterval(dbCountT); if (!DB) return;
   const key = dbSpinKey();
@@ -924,11 +1025,9 @@ function dbYearResultHtml() {
   const R = DB.result, mi = dbMeI(), me = R.rows.find((r) => r.i === mi) || R.rows[0], t = dbMe(), TR = (R.trains || {})[mi] || R.train;
   const key = dbSpinKey(), spin = R.trends && dbLocal.spun !== key, counting = dbLocal.counted !== key;
   const rankLi = (r) => { const tm = DB.teams[r.i]; return `<li class="${r.i === mi ? "is-me" : ""}${r.rank === 1 && !counting ? " first" : ""}" data-rk="${r.rank}" data-sc="${r.score}" data-ti="${r.i}" data-wins="${r.wins}">${counting ? `<span class="db-wc" title="Vitórias em programas musicais">🏆 <b>0</b></span>` : ""}<span class="db-rk">${r.rank === 1 ? "👑" : r.rank}</span><span class="db-rn"><b>${dbHuman(tm) && dbNet.on ? "👤 " : ""}${esc(tm.name)}</b><small>“${esc(r.song)}” · ${dbIco("genre", r.c.genre)} ${dbName(DB_GENRES, r.c.genre)} · ${dbName(DB_CONCEPTS, r.c.concept)} · ${dbName(DB_CHOREOS, r.c.choreo)}${r.happen ? " · " + esc(r.happen) : ""}</small></span><span class="db-rs"><span class="fd-track"><i style="width:${Math.max(4, Math.min(100, r.score))}%"></i></span><small>#${r.peak} · ${r.wins} vitórias</small></span></li>`; };
-  return `${R.trends ? dbRouletteHtml(R.trends) : ""}
-    <section class="panel db-count" data-db-count${spin ? " hidden" : ""}><div class="panel-head"><h2>${counting ? "📈 Chart ao vivo" : "📺 Ranking do ano"}</h2></div>
-      ${counting ? `<p class="db-countnow" aria-live="polite">As músicas do ano entram no chart…</p>` : ""}
-      <ol class="db-rank db-countlist${counting ? " db-live" : ""}">${(counting ? dbShuffle(R.rows.slice()) : R.rows).map(rankLi).join("")}</ol>
-      ${counting ? `<div class="db-acts"><button class="btn ghost" type="button" data-db="countskip">Pular para o resultado</button></div>` : ""}</section>
+  return `${dbOnAirHtml(R, counting)}
+    ${R.trends ? dbRouletteHtml(R.trends) : ""}
+    ${dbShowHtml(R, counting, spin)}
     <div class="db-yr-rest"${spin || counting ? " hidden" : ""}>
     <section class="panel db-awp${dbLocal.awardsShown === key ? "" : " anim"}"><div class="panel-head"><h2>🏆 Premiação de fim de ano</h2></div>
       <ul class="db-awards">${R.awards.map((a, k) => `<li style="--k:${k}" class="${a.ti === mi || (a.me && !dbNet.on) ? "is-me" : ""}"><span class="db-aw-i" aria-hidden="true">${DB_AWARD_ICO(a.name)}</span><span>${esc(a.name)}</span><b>${esc(a.who)}</b></li>`).join("")}</ul></section>
@@ -1115,6 +1214,8 @@ document.addEventListener("click", (ev) => {
   else if (act === "share") dbShareOpen(b);
   else if (act === "spinskip") dbSpinDone();
   else if (act === "countskip") dbCountDone();
+  else if (act === "livespeed" && dbLocal.live) { dbLocal.live.speed = dbLocal.live.speed === 1 ? 2 : 1; b.querySelector("span:last-child").textContent = dbLocal.live.speed + "x"; b.classList.toggle("on", dbLocal.live.speed === 2); }
+  else if (act === "livepause" && dbLocal.live) { dbLocal.live.paused = !dbLocal.live.paused; b.querySelector(".msym").textContent = dbLocal.live.paused ? "play_arrow" : "pause"; b.classList.toggle("on", dbLocal.live.paused); }
   else if (act === "new") { if (dbNet.on && typeof dbNetLeave === "function") return dbNetLeave(); DB = null; dbSave(); renderDebut(); window.scrollTo && window.scrollTo(0, 0); }
 });
 // a game left in the middle of the auction goes on from the same lot (only where the game runs)
