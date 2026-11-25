@@ -825,8 +825,8 @@ function dbTacticalHtml() {
       ${hid ? "" : `<div class="st-tac-m"><span>${lab}</span><b>${fit}%</b></div><span class="st-tac-bar"><i style="width:${fit}%"></i></span>`}${stats}</div>`;
   };
   return `<section class="panel st-tactical"><div class="st-tac-h"><div class="st-cfg-t"><span class="st-cfg-ic sec">${msym("groups")}</span><div><h2>Formação tática de palco ${hid ? "" : `<span class="st-fitchip">Encaixe tático: ${Math.round(dbFormFit(me))} / 100</span>`}</h2>
-      <p>Como na escalação de um time: posicione cada integrante para maximizar o atributo-chave do palco. Arraste uma carta para outra posição e as duas trocam de lugar.</p></div></div>
-      <div class="st-tac-btns"><button class="st-sbtn pri" type="button" data-db="autoform">${msym("magic_button")} Montar automaticamente</button>${hid ? "" : `<button class="st-sbtn" type="button" data-db="tacstats" aria-pressed="${!!dbLocal.tacStats}">${dbLocal.tacStats ? "Esconder atributos" : "Ver atributos"}</button>`}</div></div>
+      <p>Como na escalação de um time: posicione cada integrante para maximizar o atributo-chave do palco. Arraste uma carta para outra posição e as duas trocam de lugar.</p>
+      <div class="st-tac-btns"><button class="st-sbtn pri" type="button" data-db="autoform">${msym("magic_button")} Montar automaticamente</button>${hid ? "" : `<button class="st-sbtn" type="button" data-db="tacstats" aria-pressed="${!!dbLocal.tacStats}">${dbLocal.tacStats ? "Esconder atributos" : "Ver atributos"}</button>`}</div></div></div>${hid ? "" : (() => { const p = dbPower(me), c = dbChem(me); return `<div class="st-tac-radar">${dbRadar(Object.fromEntries(DB_STATS.map(([k]) => [k, Math.round(p[k])])), 170, "Poder do grupo " + me.name)}<span>Poder do grupo</span>${c.bonus ? `<em>🧪 Química +${Math.round(c.bonus)}</em>` : ""}</div>`; })()}</div>
     <div class="st-arena">${rows.map((r) => `<div class="st-arow n${r.length}">${r.map(card).join("")}</div>`).join("")}
       <div class="st-front">${msym("expand_more")}<span>Frente do palco / câmera central</span>${msym("expand_more")}</div></div></section>`;
 }
@@ -844,7 +844,7 @@ function dbYearHtml() {
     <div class="st-hidden">${msym("casino")}<p><strong>Tendências ocultas:</strong> as tendências deste ano ainda não saíram. Elas são sorteadas <b>depois</b> que todas as agências confirmam as escolhas, e só então o ano é simulado. Aposte no que o seu grupo faz melhor${lt ? " ou no que estava em alta no ano passado" : ""}.</p></div>
     ${lt ? dbTrendsHtml(lt, `Tendências de ${yr - 1}:`) : ""}</section>`;
   const career = me.hist.length >= 2 ? `<section class="panel">${dbCareerChart(me, `${me.name}: a carreira até agora`)}</section>` : "";
-  if (sent) return `${head}<section class="panel st-cfg"><div class="st-cfg-h"><div class="st-cfg-t"><span class="st-cfg-ic green">${msym("check")}</span><div><h2>Escolhas enviadas</h2><p>${dbName(DB_GENRES, sent.genre)} · ${dbName(DB_CONCEPTS, sent.concept)} · ${dbName(DB_CHOREOS, sent.choreo)} · treino de ${dbName(DB_STATS, sent.train)}${(sent.buy || []).length ? ` · ${sent.buy.map((b) => DB_BUYS.find((x) => x[0] === b)[1]).join(", ")}` : ""}${sent.auto ? " (o que faltava foi sorteado)" : ""}. O ano é simulado quando todos escolherem.</p></div></div></div>${dbWaitHtml(DB.picks, "Esperando as escolhas de")}</section>${career}${dbTacticalHtml()}${dbTeamCard(me)}`;
+  if (sent) return `${head}<section class="panel st-cfg"><div class="st-cfg-h"><div class="st-cfg-t"><span class="st-cfg-ic green">${msym("check")}</span><div><h2>Escolhas enviadas</h2><p>${dbName(DB_GENRES, sent.genre)} · ${dbName(DB_CONCEPTS, sent.concept)} · ${dbName(DB_CHOREOS, sent.choreo)} · treino de ${dbName(DB_STATS, sent.train)}${(sent.buy || []).length ? ` · ${sent.buy.map((b) => DB_BUYS.find((x) => x[0] === b)[1]).join(", ")}` : ""}${sent.auto ? " (o que faltava foi sorteado)" : ""}. O ano é simulado quando todos escolherem.</p></div></div></div>${dbWaitHtml(DB.picks, "Esperando as escolhas de")}</section>${career}${dbTacticalHtml()}`;
   const off = (DB.offers || {})[dbMeI()], o = off && DB_OFFERS.find((x) => x[0] === off);
   const offer = o ? `<section class="panel db-offer"><p class="db-kicker">Proposta do ano</p><h3>${esc(o[1])}</h3><p>${esc(o[2])}</p>
         <div class="db-choice" role="radiogroup" aria-label="Proposta"><button type="button" role="radio" aria-checked="${P.offer === "yes"}" class="db-opt${P.offer === "yes" ? " on" : ""}" data-db="pick" data-k="offer" data-v="yes">✅ Aceitar</button><button type="button" role="radio" aria-checked="${P.offer === "no"}" class="db-opt${P.offer === "no" ? " on" : ""}" data-db="pick" data-k="offer" data-v="no">✋ Recusar</button></div></section>` : "";
@@ -870,7 +870,7 @@ function dbYearHtml() {
     <div class="st-cfg-f"><p>⚠️ <span>Atenção:</span> repetir o mesmo gênero ou conceito de ${last ? yr - 1 : "um ano para o outro"} cansa o público. Os rivais também escolhem sem saber as tendências.</p>
       <div class="st-cfg-b"><button class="st-sbtn" type="button" data-db="auto">Escolher por mim (IA)</button>${dbNet.on ? "" : `<button class="st-sbtn" type="button" data-db="skip" title="O jogo escolhe por você até a graduação">Simular até o fim</button>`}<button class="st-launch" type="button" data-db="release"${ok ? "" : " disabled"}>${msym("play_arrow", 1)} Lançar o comeback e sortear</button></div></div>
     ${dbWaitHtml(DB.picks, "Ainda escolhendo")}</section>`;
-  return `${head}${offer}${cfg}${dbTacticalHtml()}${career}${dbTeamCard(me)}`;
+  return `${head}${offer}${cfg}${dbTacticalHtml()}${career}`;
 }
 // ---------- the draw of the year's trends, as roulette wheels (gênero, conceito, coreografia) that stop on what came out
 const dbSpinKey = () => (DB.gid || "solo") + ":" + DB.year;
@@ -888,23 +888,29 @@ function dbWheel(kind, list, id, i) {
     <span class="db-wl">${esc(kind === "genre" ? "Gênero em alta" : kind === "concept" ? "Conceito em alta" : "Coreografia em alta")}</span><b class="db-wv">${dbIco(kind, id)} ${esc(dbName(list, id))}</b><small class="db-wn">bônus menor: ${dbNear(list, id).map((x) => `${dbIco(kind, x)} ${esc(dbName(list, x))}`).join(" · ")}</small></div>`;
 }
 function dbRouletteHtml(tr) {
-  const R = DB.result, mi = dbMeI(), me = R && R.rows.find((r) => r.i === mi), ev = DB_EVENTS.find((e) => e[0] === tr.event) || ["", "", ""];
-  const hit = (k, id) => me && me.c[k] === id, near = (list, k, id) => me && dbNear(list, id).includes(me.c[k]);
-  const card = (cls, label, badge, icon, name, sub, good) => `<div class="st-tcard ${cls}"><span class="st-tbar"></span><div class="st-tc-h"><span>${label}</span><em>${badge}</em></div>
-    <div class="st-tc-b">${msym(icon)}<div><b>${name}</b><small class="${good ? "ok" : ""}">${sub}</small></div></div></div>`;
-  return `<section class="panel db-roulette st-roul" data-db-roulette>
+  return `<div class="st-rmodal" role="dialog" aria-modal="true" aria-label="Roleta de tendências"><section class="panel db-roulette st-roul" data-db-roulette>
     <div class="st-roul-h"><div class="st-roul-t"><span class="st-sq">${msym("casino")}</span><div><h2>Roleta holográfica de tendências</h2><small>Ano ${DB.year} de ${DB.years} · ${DB.startYear + DB.year - 1} · sorteadas depois que todos escolheram</small></div></div>
       <span class="st-chip st-lock"><span class="st-live cyan"></span><span class="st-lock-a">Girando…</span><span class="st-lock-b">Roleta travada · tendências sorteadas</span></span></div>
     <div class="db-wheels">${dbWheel("genre", DB_GENRES, tr.genre, 0)}${dbWheel("concept", DB_CONCEPTS, tr.concept, 1)}${dbWheel("choreo", DB_CHOREOS, tr.choreo, 2)}</div>
-    <div class="st-tcards">
-      ${card("c1", "Gênero viral", "+9 boost", "graphic_eq", `${dbIco("genre", tr.genre)} ${esc(dbName(DB_GENRES, tr.genre))}`, hit("genre", tr.genre) ? `${msym("check_circle")} Match perfeito com “${esc(me.song)}”` : near(DB_GENRES, "genre", tr.genre) ? "Seu gênero é vizinho: +3" : `Saturado: ${esc(dbName(DB_GENRES, tr.cold))}`, hit("genre", tr.genre) || near(DB_GENRES, "genre", tr.genre))}
-      ${card("c2", "Conceito da temporada", "+6", "auto_awesome", `${dbIco("concept", tr.concept)} ${esc(dbName(DB_CONCEPTS, tr.concept))}`, hit("concept", tr.concept) ? `${msym("check_circle")} Seu conceito acertou` : near(DB_CONCEPTS, "concept", tr.concept) ? "Seu conceito é vizinho: +2" : "Vizinhos ganham +2", hit("concept", tr.concept) || near(DB_CONCEPTS, "concept", tr.concept))}
-      ${card("c3", "Desafio viral", "+5", "screen_share", `${dbIco("choreo", tr.choreo)} ${esc(dbName(DB_CHOREOS, tr.choreo))}`, hit("choreo", tr.choreo) ? `${msym("local_fire_department")} Sua coreografia está em alta` : near(DB_CHOREOS, "choreo", tr.choreo) ? "Sua coreografia é vizinha: +2" : "Tendência #1 nos Reels e Shorts", hit("choreo", tr.choreo) || near(DB_CHOREOS, "choreo", tr.choreo))}
-      ${card("c4", "Evento da indústria", "Acontecimento", "crisis_alert", esc(ev[1]), esc(ev[2]), false)}
-    </div>
-    <div class="db-acts"><button class="btn ghost" type="button" data-db="spinskip">Pular a roleta</button></div></section>`;
+    <div class="db-acts"><button class="btn ghost" type="button" data-db="spinskip">Pular a roleta</button></div></section></div>`;
 }
-
+// the drawn trends, on the simulation's page (Stitch "Roleta holográfica de tendências RNG")
+function dbTrendCardsHtml(tr) {
+  const R = DB.result, mi = dbMeI(), me = R && R.rows.find((r) => r.i === mi), t = dbMe(), pw = dbPower(t), ev = DB_EVENTS.find((e) => e[0] === tr.event) || ["", "", ""];
+  const hit = (k, id) => me && me.c[k] === id, near = (list, k, id) => me && dbNear(list, id).includes(me.c[k]);
+  const w = (list, id) => (list.find((x) => x[0] === id) || [, , {}])[2];
+  const card = (cls, ic, label, badge, name, sub, big, fl, fr) => `<div class="st-trc ${cls}"><div class="st-trc-h"><span>${msym(ic)} ${label}</span><em>${badge}</em></div>
+    <div class="st-trc-m"><div><b>${name}</b><small>${sub}</small></div>${msym(big)}</div><div class="st-trc-f"><span>${fl}</span><b>${fr}</b></div></div>`;
+  const badge = (k, list, id, base, nb) => (hit(k, id) ? "Match perfeito" : near(list, k, id) ? `Vizinho ${nb}` : base);
+  const sub = (k, list, id, txt) => (hit(k, id) ? `Você acertou com “${esc(me.song)}”` : near(list, k, id) ? "Sua escolha é vizinha na roleta" : txt);
+  return `<section class="st-trsec"><div class="st-trsec-h"><div>${msym("casino")}<h2>Roleta holográfica de tendências</h2><small>• Sorteio do meta da temporada</small></div></div>
+    <div class="st-trc4">
+      ${card("c1", "music_note", "Gênero do meta", badge("genre", DB_GENRES, tr.genre, "+9 boost", "+3"), `${dbIco("genre", tr.genre)} ${esc(dbName(DB_GENRES, tr.genre))}`, sub("genre", DB_GENRES, tr.genre, `Saturado: ${esc(dbName(DB_GENRES, tr.cold))}`), DB_GENRE_MSYM[tr.genre] ? DB_GENRE_MSYM[tr.genre][0] : "radio", "Sinergia c/ elenco:", `${Math.round(dbFit(pw, w(DB_GENRES, tr.genre)))}/100`)}
+      ${card("c2", "palette", "Conceito vencedor", badge("concept", DB_CONCEPTS, tr.concept, "+6", "+2"), `${dbIco("concept", tr.concept)} ${esc(dbName(DB_CONCEPTS, tr.concept))}`, sub("concept", DB_CONCEPTS, tr.concept, "Vizinhos na roleta ganham +2"), "auto_awesome", "Multiplicador visual:", `${(1 + dbFit(pw, w(DB_CONCEPTS, tr.concept)) / 100).toFixed(2)}x`)}
+      ${card("c3", "smartphone", "TikTok challenge", badge("choreo", DB_CHOREOS, tr.choreo, "Viral tier-S", "+2"), `${dbIco("choreo", tr.choreo)} ${esc(dbName(DB_CHOREOS, tr.choreo))}`, sub("choreo", DB_CHOREOS, tr.choreo, `#${esc(dbName(DB_CHOREOS, tr.choreo).replace(/\W+/g, ""))}Challenge`), "bolt", "Engajamento Z:", `+${(dbHash(DB.gid + DB.year) % 300) + 80}K vídeos`)}
+      ${card("c4", "shuffle", "Evento aleatório K-pop", "Acontecimento", esc(ev[1]), esc(ev[2]), "campaign", "Gênero saturado:", esc(dbName(DB_GENRES, tr.cold)))}
+    </div></section>`;
+}
 // after drawing: turn the wheels, then show the year
 let dbSpinT = 0;
 function dbSpin() {
@@ -913,12 +919,14 @@ function dbSpin() {
   requestAnimationFrame(() => requestAnimationFrame(() => { for (const g of box.querySelectorAll(".db-wg")) g.style.transform = `rotate(${g.dataset.rot}deg)`; box.classList.add("go"); }));
   clearTimeout(dbSpinT); dbSpinT = setTimeout(dbSpinDone, 4400);
 }
-function dbSpinDone() {
+function dbSpinDone(fast) {
   clearTimeout(dbSpinT); const box = $("[data-db-roulette]");
   dbLocal.spun = DB && dbSpinKey();
-  const cnt = $("[data-db-count]"); if (cnt) { cnt.hidden = false; dbCountStart(); }
   if (box) { box.classList.add("done"); const sk = box.querySelector("[data-db=spinskip]"); if (sk) sk.remove(); for (const g of box.querySelectorAll(".db-wg")) { g.style.transition = "none"; g.style.transform = `rotate(${g.dataset.rot}deg)`; } }
+  const go = () => { const m = $(".st-rmodal"); if (m) { m.classList.add("out"); setTimeout(() => m.remove(), 450); } const cnt = $("[data-db-count]"); if (cnt) { cnt.hidden = false; dbCountStart(); } };
+  clearTimeout(dbSpinGo); if (fast) go(); else dbSpinGo = setTimeout(go, 1300);
 }
+let dbSpinGo = 0;
 // ---------- the year's chart, live: for about 20 s the songs climb and fall (▲▼) as the "weeks" go by, the noise
 // getting smaller, until they stop on the year's final ranking and the 1st place gets the crown
 let dbCountT = 0;
@@ -928,40 +936,49 @@ const DB_LIVE_STEPS = 14, DB_LIVE_MS = 2000, DB_LIVE_ROW = 64, DB_LIVE_LEAD = 15
 // the show's page (the numbers are filled by dbLivePaint)
 const DB_CAM = { center: ["CENTER", "Carisma S+", "stg", "Palco"], mvoc: ["VOCAL", "High note OK", "voc", "Estabilidade"], lvoc: ["VOCAL", "Harmonia OK", "voc", "Vocal"], mdan: ["DANCE", "Point hit!", "dan", "Stamina"], vis: ["VISUAL", "Viral pose", "vis", "Presença"], mrap: ["RAP", "Flow rápido", "rap", "Ritmo"], leader: ["LÍDER", "Liderança S", "stg", "Comando"] };
 function dbOnAirHtml(R, counting) {
-  return `<section class="panel st-onair"><span class="st-glow st-g1"></span><span class="st-glow st-g2"></span>
-      <div class="st-oa-l"><span class="st-air${counting ? "" : " off"}"><i></i>${counting ? "On air" : "Encerrado"}</span>
-        <div><p class="st-k cyan">Temporada ${DB.startYear + DB.year - 1} · Simulação ao vivo <span class="st-dot">·</span> <span class="st-oa-room">${dbNet.on ? `Sala ${esc(dbNet.room)}` : "Partida solo"} (${R.rows.length} agências)</span></p>
-          <h2>Comeback showdown: 30s live rush ${msym("bolt", true)}</h2></div></div>
-      <div class="st-oa-r"><div class="st-oa-box">${msym("podcasts")}<div><span class="st-k">Ouvintes simultâneos</span><b id="st-listen">—</b></div></div>
-        <div class="st-oa-box">${msym("timer")}<div class="st-oa-tw"><div class="st-oa-tt"><span class="st-k">Tempo restante</span><b id="st-time">30.0s</b></div><span class="st-oa-bar"><i id="st-tbar"></i></span></div></div>
-        ${counting ? `<div class="st-oa-ctl"><button class="st-cb" type="button" data-db="livespeed" title="Acelerar">${msym("fast_forward")}<span>1x</span></button><button class="st-cb" type="button" data-db="livepause" title="Pausar / retomar">${msym("pause")}</button><button class="st-cb st-cb-go" type="button" data-db="countskip"><span>Resultados</span>${msym("arrow_forward")}</button></div>` : ""}</div></section>`;
+  const tot = ((DB_LIVE_LEAD + DB_LIVE_STEPS * DB_LIVE_MS) / 1000).toFixed(1);
+  return `<section class="panel st-simh"><span class="st-glow st-g1"></span><span class="st-glow st-g2"></span>
+    <div class="st-simh-l"><div class="st-simh-c"><span class="st-oachip${counting ? "" : " off"}"><i></i>${counting ? "On air" : "Encerrado"} • Promoção do comeback</span><span class="st-simc2">Ano ${DB.year}/${DB.years} • Ciclo ${DB.startYear + DB.year - 1}</span><span class="st-simc2 ter">${msym("cell_tower")} K-charts seed #${dbHash(DB.gid + ":" + DB.year) % 9000 + 1000}</span></div>
+      <div class="st-simh-t"><h1>Simulação de charts &amp; tendências</h1><span>${dbNet.on ? `SALA_${esc(dbNet.room)}` : "PARTIDA_SOLO"} · ${R.rows.length} agências</span></div></div>
+    <div class="st-simh-r"><div class="st-ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><circle id="st-ring" cx="24" cy="24" r="20" stroke-dasharray="125.66" stroke-dashoffset="0"/></svg><b id="st-time">${counting ? tot : "0.0"}</b></div>
+      <div class="st-simh-tm"><div><span>Tempo de charts</span><em id="st-elapsed">${counting ? "0.0" : tot}s / ${tot}s</em></div><span class="st-simh-bar"><i id="st-tbar"${counting ? "" : ` style="width:100%"`}></i></span><small>Ouvintes simultâneos: <b id="st-listen">—</b></small></div></div></section>`;
 }
 function dbShowHtml(R, counting, spin) {
-  const me = dbMe(), f = dbForm(me), fit = Math.round(dbFormFit(me));
-  const cam = dbSlots().map((pos) => { const x = DB.idols[f[pos[0]]], c = DB_CAM[pos[0]] || ["", "", "stg", ""]; return x ? `<div class="st-cc"><span class="st-cc-b" data-p="${pos[0]}">${c[0]}</span>${dbAv(x)}<b>${esc(x.name)}</b><small data-p="${pos[0]}">${c[1]}</small><div class="st-cc-s"><span>${c[3]}</span><span>${x.s[c[2]]}%</span></div><span class="st-cc-t" data-p="${pos[0]}"><i style="width:${x.s[c[2]]}%"></i></span></div>` : ""; }).join("");
+  const me = dbMe(), f = dbForm(me), fit = Math.round(dbFormFit(me)), mi = dbMeI(), row = R.rows.find((r) => r.i === mi) || R.rows[0];
+  const star = DB.idols[f.center || f.vis || f.mvoc] || DB.idols[me.members[0]];
+  const cam = dbSlots().map((pos) => { const x = DB.idols[f[pos[0]]], c = DB_CAM[pos[0]] || ["", "", "stg", ""]; return x ? `<div class="st-cc"><span class="st-cc-b" data-p="${pos[0]}">${c[0]}</span>${dbAv(x)}<b>${esc(x.name)}</b><small data-p="${pos[0]}">${c[1]}</small></div>` : ""; }).join("");
   return `<div class="st-showwrap" data-db-count${spin ? " hidden" : ""}>
-    <div class="st-main">
+    <div class="st-simg">
       <div class="st-col">
-        <section class="panel st-chartp"><div class="st-cp-h"><div><p class="st-k cyan"><span class="st-live cyan"></span> MelOn 24hits / Billboard K-pop live</p><div class="st-cp-t"><h3>Disputa pelo #1 real-time</h3><span class="st-status-b" id="st-status">—</span></div></div>
-            <div class="st-rate">${msym("trending_up")}<div><span class="st-k">Ritmo de streaming</span><b id="st-rate">—</b></div></div></div>
-          <div class="st-cbox"><div class="st-grid"><i></i><i></i><i></i><i></i></div>
+        <section class="panel st-chartp"><div class="st-cp-h"><div><h3>${msym("ssid_chart")} Simulador de charts coreanos (tempo real)</h3><p>Oscilação de ouvintes únicos (ULs) nos 4 grandes agregadores coreanos</p></div>
+            <div class="st-tabs" role="tablist">${["MelOn 24Hits", "Genie", "Bugs", "Spotify KR"].map((n, k) => `<button type="button" role="tab" class="${(dbLocal.chartTab || 0) === k ? "on" : ""}" aria-selected="${(dbLocal.chartTab || 0) === k}" data-db="charttab" data-v="${k}">${n}</button>`).join("")}</div></div>
+          <div class="st-cbox"><div class="st-cb-top"><span>#1 Topo do chart (RAK / PAK threshold)</span><span class="cyan"><i class="st-live cyan sm"></i> <b id="st-status">—</b></span></div><div class="st-grid"><i></i><i></i><i></i><i></i></div>
             <span class="st-ann l" id="st-ann-me"></span><span class="st-ann r" id="st-ann-rv"></span>
             <div class="st-plot"><svg class="st-svg" viewBox="0 0 500 120" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="stgP" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fbabff" stop-opacity=".45"/><stop offset="1" stop-color="#fbabff" stop-opacity="0"/></linearGradient><linearGradient id="stgC" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2fd9f4" stop-opacity=".25"/><stop offset="1" stop-color="#2fd9f4" stop-opacity="0"/></linearGradient></defs>
               <path id="st-arv" fill="url(#stgC)"/><path id="st-prv" fill="none" stroke="#2fd9f4" stroke-width="2.5" stroke-dasharray="4 2" opacity=".8" vector-effect="non-scaling-stroke"/>
               <path id="st-ame" fill="url(#stgP)"/><path id="st-pme" class="st-pme" fill="none" stroke="#fbabff" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span class="st-headdot" id="st-headdot"></span></div>
-            <div class="st-xax"><span>00:00 (Início)</span><span>00:10 (Point dance)</span><span>00:20 (High note clímax)</span><span class="pink">00:30 (Encerramento)</span></div></div>
-          <div class="st-strip" id="st-strip" style="--n:${R.rows.length}"></div></section>
-        <section class="panel st-camp"><div class="st-cam-h"><h4>${msym("stadium")} Câmera de palco · monitoramento do grupo (${me.members.length} integrantes)</h4><span class="st-chip st-sync"><span class="st-live cyan sm"></span>Sincronia coreográfica ${fit}%</span></div>
-          <div class="st-cam">${cam}</div></section>
+            <div class="st-xax"><span>00:00 (Debut drop)</span><span>+10s (Viral wave)</span><span>+20s (Music core boost)</span><span class="pink">+30s (Lockdown)</span></div></div>
+          <div class="st-strip" id="st-strip"></div></section>
+        <div class="st-stats3">
+          <div class="panel st-stat pri"><span class="st-stat-ic">${msym("play_circle")}</span><div><small>Streams globais 24h</small><b id="st-streams">0</b><em class="ter">${msym("trending_up")} <span id="st-srate">+0/seg</span></em></div></div>
+          <div class="panel st-stat ter"><span class="st-stat-ic">${msym("album")}</span><div><small>Vendas Hanteo 1ª semana</small><b id="st-sales">0</b><em class="ter">${msym("verified")} <span id="st-cert">Contando…</span></em></div></div>
+          <div class="panel st-stat sec" id="st-race-me"><span class="st-stat-ic">${msym("military_tech")}</span><div><small>Music show trophies</small><div class="st-mschips" id="st-mschips"></div><em id="st-wnote">Corrida de troféus da sala</em></div></div>
+        </div>
       </div>
       <div class="st-col">
-        <section class="panel st-racep"><div class="st-race-h"><h3>${msym("military_tech", true)} Corrida de troféus da sala</h3><span class="st-k">Vitórias no ano</span></div>
-          <div class="st-rme" id="st-race-me"></div><ul class="st-race" id="st-race"></ul></section>
-        <section class="panel st-chatp"><div class="st-race-h"><h4>${msym("forum")} Chat global da sala &amp; reações</h4><span class="st-k cyan">ao vivo</span></div>
+        <section class="panel st-scam"><div class="st-scam-h"><h4>${msym("videocam")} Stage cam preview</h4><span>4K 60FPS</span></div>
+          <div class="st-scam-ph">${star && star.photo ? `<img src="${esc(star.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : star ? dbAv(star, true) : ""}<span class="st-scam-sh"></span>
+            <div class="st-scam-f"><span><i class="st-live rose sm"></i> ${esc(me.name)} broadcast booth</span><em id="st-rec">REC [00:00:00]</em></div></div>
+          <div class="st-cam">${cam}</div>
+          <div class="st-scam-k"><span>Índice de carisma da line-up</span><b>${fit} / 100</b></div><span class="st-scam-bar"><i style="width:${fit}%"></i></span></section>
+        <section class="panel st-chatp"><div class="st-race-h"><h4>${msym("forum")} Chat da live &amp; fanchants</h4><span class="st-k" id="st-mps">0 msgs/s</span></div>
           <ul class="st-chat" id="st-chat"></ul>
-          <div class="st-tags"><span class="cyan">#${esc((R.rows.find((r) => r.i === dbMeI()) || { song: "" }).song.replace(/\W+/g, ""))}_AllKill</span><span class="pink">#${esc(dbName(DB_GENRES, R.trends.genre).replace(/\W+/g, ""))}</span><span>#${esc(me.name.replace(/\W+/g, ""))}</span></div></section>
+          <div class="st-tags"><span class="cyan">#${esc((row.song || "").replace(/\W+/g, ""))}_AllKill</span><span class="pink">#${esc(dbName(DB_GENRES, R.trends.genre).replace(/\W+/g, ""))}</span><span>#${esc(me.name.replace(/\W+/g, ""))}</span></div></section>
       </div>
-    </div></div>`;
+    </div>
+    ${counting ? `<div class="panel st-ctlbar"><div class="st-ctl-l"><button class="st-cb" type="button" data-db="livepause" title="Pausar / retomar">${msym("pause")}</button><button class="st-cb st-spd" type="button" data-db="livespeed" title="Acelerar">${msym("fast_forward")}<span>1x</span></button>
+      <div class="st-ctl-s"><small>Status do ciclo</small><b id="st-cyc">Abrindo as paradas…</b></div></div>
+      <button class="st-ctl-go" type="button" data-db="countskip">Avançar para premiações e relatório ${msym("arrow_forward")}</button></div>` : ""}</div>`;
 }
 // ---------- the year's show, live (Stitch "Comeback Showdown"): 30 s in which the songs' streams climb, the places
 // change, the music show wins come one by one, the room's chat reacts; it stops on the year's final ranking
@@ -1026,8 +1043,12 @@ function dbLivePaint(L, t, done, vt) {
   const R = DB.result, mi = dbMeI(), P = L.pos[t], N = R.rows.length, T = DB_LIVE_STEPS;
   const $id = (x) => document.getElementById(x);
   const left = Math.max(0, total - vt);
-  if ($id("st-time")) $id("st-time").textContent = (left / 1000).toFixed(1) + "s";
-  if ($id("st-tbar")) $id("st-tbar").style.width = (left / total) * 100 + "%";
+  if ($id("st-time")) $id("st-time").textContent = (left / 1000).toFixed(1);
+  if ($id("st-elapsed")) $id("st-elapsed").textContent = `${((total - left) / 1000).toFixed(1)}s / ${(total / 1000).toFixed(1)}s`;
+  if ($id("st-tbar")) $id("st-tbar").style.width = ((total - left) / total) * 100 + "%";
+  if ($id("st-ring")) $id("st-ring").setAttribute("stroke-dashoffset", (125.66 * (1 - left / total)).toFixed(2));
+  if ($id("st-rec")) { const ms = Math.min(total, vt); $id("st-rec").textContent = `REC [00:${String(Math.floor(ms / 1000)).padStart(2, "0")}:${String(Math.floor((ms % 1000) / 10)).padStart(2, "0")}]`; }
+  if ($id("st-cyc")) $id("st-cyc").textContent = done || t >= T ? "Calculando premiações de final de temporada…" : t ? `Semana ${t} de ${T} nas paradas` : "Abrindo as paradas…";
   L.listen += Math.floor((Math.random() * 800 + 400) * (L.paused ? 0 : L.speed));
   if ($id("st-listen")) $id("st-listen").textContent = L.listen.toLocaleString("pt-BR");
   const tot = (u) => Object.values(L.cum[u]).reduce((a, b) => a + b, 0), rate = t > 0 ? Math.round((tot(t) - tot(t - 1)) / (DB_LIVE_MS / 1000) * (.9 + Math.random() * .2)) : 0;
@@ -1051,15 +1072,19 @@ function dbLivePaint(L, t, done, vt) {
   L.paintedT = t;
   // the standings strip
   const order = Object.keys(P).map(Number).sort((a, b) => P[a] - P[b]), Q = t > 0 ? L.pos[t - 1] : P;
-  if ($id("st-strip")) $id("st-strip").innerHTML = order.map((i, k) => { const d = Q[i] - P[i]; return `<div class="st-sc${i === mi ? " me" : ""}" style="--o:${Math.max(.45, 1 - k * .07)}"><span class="st-sc-r">#${k + 1}${k === 0 && i === mi ? " all-kill" : ""}${d > 0 ? ` <i class="up">▲${d}</i>` : d < 0 ? ` <i class="down">▼${-d}</i>` : ""}</span><b>${esc(DB.teams[i].name)}${i === mi ? " (Você)" : ""}</b><small>${dbFmtSt(L.cum[t][i])}</small></div>`; }).join("");
-  // the trophy race (music show wins)
-  const W = L.wins[t], maxW = Math.max(1, ...Object.values(L.wins[T])), byW = Object.keys(W).map(Number).sort((a, b) => W[b] - W[a] || P[a] - P[b]);
-  const myRank = byW.indexOf(mi) + 1, prevW = t > 0 ? L.wins[t - 1][mi] : 0;
-  if ($id("st-race-me")) $id("st-race-me").innerHTML = `<div class="st-rm-h"><div class="st-rm-l"><span class="st-rm-n">#${myRank}</span><div><b>Você (${esc(dbMe().name)})</b>${myRank === 1 ? ` <span class="st-lider">Líder</span>` : ""}<small>${msym("emoji_events")} vitórias em programas musicais</small></div></div><div class="st-rm-p"><b id="st-wme">${W[mi]}</b><small>/ ${maxW}</small></div></div>
-    <span class="st-rbar"><i style="width:${(W[mi] / maxW) * 100}%"></i></span>
-    <div class="st-unl"><span class="${P[mi] === 0 ? "on" : ""}">${msym("workspace_premium", true)}<b>Top 1 streaming</b><em>${P[mi] === 0 ? "Desbloqueado" : "Em disputa"}</em></span><span class="${L.cum[t][mi] >= 1e6 ? "on" : ""}">${msym("star", true)}<b>1M+ streams</b><em>${L.cum[t][mi] >= 1e6 ? "Garantido" : dbFmtSt(L.cum[t][mi])}</em></span></div>`;
+  if ($id("st-strip")) $id("st-strip").innerHTML = order.map((i, k) => { const d = Q[i] - P[i]; return `<div class="st-sc${i === mi ? " me" : ""}${k === 0 ? " top" : ""}"><span class="st-sc-n">${k + 1}</span><div><b>${esc(DB.teams[i].name)}${i === mi ? " (você)" : ""}</b><small>${L.cum[t][i].toLocaleString("pt-BR")} ULs</small></div>${d > 0 ? `<i class="up">▲${d}</i>` : d < 0 ? `<i class="down">▼${-d}</i>` : ""}</div>`; }).join("");
+  // the numbers under the chart: my streams, my first-week sales, my music show trophies
+  const W = L.wins[t], byW = Object.keys(W).map(Number).sort((a, b) => W[b] - W[a] || P[a] - P[b]), myRank = byW.indexOf(mi) + 1, prevW = t > 0 ? L.wins[t - 1][mi] : 0;
+  const row = R.rows.find((r) => r.i === mi) || {}, frac = t / T;
+  if ($id("st-streams")) $id("st-streams").textContent = (L.cum[t][mi] * 12).toLocaleString("pt-BR");
+  if ($id("st-srate")) $id("st-srate").textContent = "+" + dbFmtSt(Math.round(((L.cum[t][mi] - (t ? L.cum[t - 1][mi] : 0)) * 12) / (DB_LIVE_MS / 1000))) + "/segundo";
+  const sales = Math.round((row.sales || 0) * frac);
+  if ($id("st-sales")) $id("st-sales").textContent = sales.toLocaleString("pt-BR");
+  if ($id("st-cert")) $id("st-cert").textContent = sales >= 1e6 ? "Million seller" : sales >= 250000 ? "Certificação platina" : sales >= 100000 ? "Certificação ouro" : sales >= 30000 ? "Certificação prata" : "Contando as vendas…";
+  if ($id("st-mschips")) { const per = [0, 0, 0, 0]; for (let k = 0; k < W[mi]; k++) per[(dbHash(row.song || "") + k) % 4]++; $id("st-mschips").innerHTML = per.some(Boolean) ? DB_MSHOWS.map((n, k) => (per[k] ? `<span>${esc(n)} <b>#1${per[k] > 1 ? ` ×${per[k]}` : ""}</b></span>` : "")).join("") : `<span class="off">Nenhuma vitória ainda</span>`; }
+  if ($id("st-wnote")) $id("st-wnote").textContent = `${plural(W[mi], "vitória", "vitórias")} · #${myRank} na corrida de troféus da sala`;
   if (W[mi] > prevW && !done) { const box = $id("st-race-me"); if (box) { const f = document.createElement("span"); f.className = "db-wfly"; f.textContent = "🏆"; box.appendChild(f); setTimeout(() => f.remove(), 1500); } }
-  if ($id("st-race")) $id("st-race").innerHTML = byW.filter((i) => i !== mi).slice(0, 6).map((i) => `<li style="--o:${Math.max(.6, 1 - byW.indexOf(i) * .06)}"><span><em>#${byW.indexOf(i) + 1}</em> ${esc(DB.teams[i].name)}</span><span class="st-rb"><i style="width:${(W[i] / maxW) * 100}%"></i></span><b>${W[i]} 🏆</b></li>`).join("");
+  if ($id("st-mps")) $id("st-mps").textContent = `${(L.listen / 900).toFixed(0)} msgs/s`;
   if ($id("st-chat")) $id("st-chat").innerHTML = L.chat.map((c, k) => `<li class="${k === 0 && !done ? "new" : ""}"><div><b class="${c.c}">${c.u}</b><em>${k ? k + "s" : "agora"}</em></div><p>${esc(c.m)}</p></li>`).join("") || `<li><p>A sala está esperando o chart abrir…</p></li>`;
 }
 
@@ -1150,9 +1175,9 @@ function dbYearResultHtml() {
   const R = DB.result, mi = dbMeI(), me = R.rows.find((r) => r.i === mi) || R.rows[0], t = dbMe(), TR = (R.trains || {})[mi] || R.train;
   const key = dbSpinKey(), spin = R.trends && dbLocal.spun !== key, counting = dbLocal.counted !== key;
   const rankLi = (r) => { const tm = DB.teams[r.i]; return `<li class="${r.i === mi ? "is-me" : ""}${r.rank === 1 && !counting ? " first" : ""}" data-rk="${r.rank}" data-sc="${r.score}" data-ti="${r.i}" data-wins="${r.wins}">${counting ? `<span class="db-wc" title="Vitórias em programas musicais">🏆 <b>0</b></span>` : ""}<span class="db-rk">${r.rank === 1 ? "👑" : r.rank}</span><span class="db-rn"><b>${dbHuman(tm) && dbNet.on ? "👤 " : ""}${esc(tm.name)}</b><small>“${esc(r.song)}” · ${dbIco("genre", r.c.genre)} ${dbName(DB_GENRES, r.c.genre)} · ${dbName(DB_CONCEPTS, r.c.concept)} · ${dbName(DB_CHOREOS, r.c.choreo)}${r.happen ? " · " + esc(r.happen) : ""}</small></span><span class="db-rs"><span class="fd-track"><i style="width:${Math.max(4, Math.min(100, r.score))}%"></i></span><small>#${r.peak} · ${r.wins} vitórias</small></span></li>`; };
-  return `${dbOnAirHtml(R, counting)}
-    ${R.trends ? dbRouletteHtml(R.trends) : ""}
-    ${dbShowHtml(R, counting, spin)}
+  return `${spin && R.trends ? dbRouletteHtml(R.trends) : ""}${dbOnAirHtml(R, counting)}
+    ${R.trends ? dbTrendCardsHtml(R.trends) : ""}
+    ${dbShowHtml(R, counting, false)}
     <div class="db-yr-rest"${spin || counting ? " hidden" : ""}>
     ${dbRecapHtml(R, me, t, TR, mi, key)}</div>`;
 }
@@ -1311,7 +1336,7 @@ function dbShare(o) {
 
 
 function renderDebut() { const el = $("#debut-body"); if (!el) return; const page = debutHtml(); el.innerHTML = (dbNet.on && DB && typeof dbNetBarHtml === "function" ? dbNetBarHtml() : "") + page; if (DB && DB.phase === "auction") dbLotPaint(); if (DB && DB.phase === "final") dbHallAdd();
-  if (DB && DB.phase === "year-result") { const box = $("[data-db-roulette]"); if (box && (dbLocal.spun === dbSpinKey() || dbLocal.spinning === dbSpinKey())) { box.dataset.go = "1"; dbSpinDone(); } else if (box) dbSpin(); }
+  if (DB && DB.phase === "year-result") { const box = $("[data-db-roulette]"); if (box && (dbLocal.spun === dbSpinKey() || dbLocal.spinning === dbSpinKey())) { box.dataset.go = "1"; dbSpinDone(true); } else if (box) dbSpin(); else if ($("[data-db-count]")) dbCountStart(); }
   if (typeof hydrateArt === "function") hydrateArt(); }
 function dbRender() { if (!$("#v-debut") || $("#v-debut").hidden) return; renderDebut(); }
 document.addEventListener("change", (ev) => {
@@ -1429,7 +1454,8 @@ document.addEventListener("click", (ev) => {
   }
   else if (act === "release") { const P = dbLocal.pick || {}; if (P.genre && P.concept && P.choreo && P.train && (!(DB.offers || {})[dbMeI()] || P.offer)) { dbLocal.pick = {}; dbDo({ a: "pick", c: P }); } }
   else if (act === "share") dbShareOpen();
-  else if (act === "spinskip") dbSpinDone();
+  else if (act === "spinskip") dbSpinDone(true);
+  else if (act === "charttab") { dbLocal.chartTab = Number(b.dataset.v) || 0; for (const x of document.querySelectorAll("[data-db=charttab]")) { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); } }
   else if (act === "countskip") dbCountDone();
   else if (act === "livespeed" && dbLocal.live) { dbLocal.live.speed = dbLocal.live.speed === 1 ? 2 : 1; b.querySelector("span:last-child").textContent = dbLocal.live.speed + "x"; b.classList.toggle("on", dbLocal.live.speed === 2); }
   else if (act === "livepause" && dbLocal.live) { dbLocal.live.paused = !dbLocal.live.paused; b.querySelector(".msym").textContent = dbLocal.live.paused ? "play_arrow" : "pause"; b.classList.toggle("on", dbLocal.live.paused); }
