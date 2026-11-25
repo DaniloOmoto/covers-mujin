@@ -17,6 +17,7 @@
 // POST /api/settings?hit=1  { v, first } -> counts one page view (and one visitor on the first one of the day)  (public)
 // GET  /api/settings?stats=1&days=30     -> { days: [{ date, views, visitors, votes, answers, v: { section: n } }] } (password)
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
+// PUT /api/settings  { debutBatch: [{ key, s, ... } | { key, reset: true }] } -> many idols at once (CSV import) (password)
 // PUT /api/settings  { gameOn: true | false } -> the Idol Draft open to every visitor (otherwise only in the UAENA mode) (password)
 // PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
 import { readCache, STATS_PREFIX, STAT_VIEWS, statDay, statInc } from "./_lib.js";
@@ -237,6 +238,17 @@ export default async function handler(req, res) {
           } catch (e) { console.warn("blob upload", e && e.message); }
         }
         return send(res, 200, { url: data, stored: "inline" });
+      }
+      if (body.debutBatch !== undefined) { // the CSV import of the Idols tab: every change in one go, undone together
+        const list = Array.isArray(body.debutBatch) ? body.debutBatch.slice(0, 800) : [];
+        if (!list.length) return send(res, 400, { error: "Nenhuma mudança para salvar." });
+        const raw = await db.hget(SETTINGS_KEY, "debutidols"); let cur = cleanDebutIdols(parse(raw)), n = 0;
+        const names = [];
+        for (const c of list) { const r = applyDebutIdol(cur, c || {}); if (r.error) continue; cur = r.idols; n++; if (names.length < 40) names.push(String((c && c.label) || r.key).slice(0, 80)); }
+        if (!n) return send(res, 400, { error: "Nenhuma linha válida." });
+        await db.hset(SETTINGS_KEY, { debutidols: JSON.stringify(cur) });
+        await logChange(req, withUndo({ area: "debut", action: "editado", title: `Idols do Idol Draft: ${n} ${n === 1 ? "idol importado" : "idols importados"} (CSV)`, details: names.length < n ? [...names, `… e mais ${n - names.length}`] : names }, [fieldOp(SETTINGS_KEY, "debutidols", raw, cur)]));
+        return send(res, 200, { debutIdols: cur, applied: n });
       }
       if (body.debutIdol !== undefined) {
         const raw = await db.hget(SETTINGS_KEY, "debutidols"), before = cleanDebutIdols(parse(raw)), r = applyDebutIdol(before, body.debutIdol);

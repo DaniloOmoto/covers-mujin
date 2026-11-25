@@ -14,8 +14,8 @@ async function dbeOpen() {
 function dbeIdols() {
   const seen = new Map();
   for (const g of [...state.groups.values(), ...(dbSeedGroups || [])]) for (const m of g.members || []) {
-    const name = String(m.name || "").trim(), k = dbAdjKey(name, g.name); if (!name || seen.has(k)) continue;
-    const base = dbIdol(name, g.name); seen.set(k, { key: k, base, now: dbAdjusted(base), adj: (dbAdj || {})[k] || null });
+    const gn = dbGameGroup(g.name), name = dbGameName(m.name, gn), k = dbAdjKey(name, gn); if (!name || seen.has(k)) continue;
+    const base = dbIdol(name, gn); seen.set(k, { key: k, base, now: dbAdjusted(base), adj: (dbAdj || {})[k] || null });
   }
   for (const e of DB_EXTRA) { const k = dbAdjKey(e.name, e.group); if (!seen.has(k)) { const base = { ...dbIdol(e.name, e.group), solo: e.solo }; seen.set(k, { key: k, base, now: { ...dbAdjusted(base), solo: e.solo }, adj: (dbAdj || {})[k] || null }); } }
   for (const [k, o] of Object.entries(dbAdj || {})) if (o.add && !seen.has(k)) { const base = dbIdol(o.n, o.g); seen.set(k, { key: k, base, now: dbAdjusted(base), adj: o, added: true }); }
@@ -67,9 +67,10 @@ function dbeRender() {
   el.innerHTML = `<div class="dbx">
     <header class="dbx-head"><div><p class="dbx-kick"><span>Idol Draft · banco de idols</span><i></i> Live do Tohr</p><h1>Idols do Idol Draft</h1>
         <p>Atributos, fotos e raridade de cada idol do jogo. O que muda aqui vale para todas as partidas novas, em qualquer navegador.</p></div>
-      <div class="dbx-head-a"><button class="dbx-btn" type="button" data-dbe="csv">${msym("download")} Exportar tabela (CSV)</button>${ro ? "" : `<button class="dbx-btn pri" type="button" data-dbe="adding">${msym(dbe.adding ? "close" : "person_add")} ${dbe.adding ? "Fechar" : "Adicionar idol"}</button>`}</div></header>
+      <div class="dbx-head-a"><button class="dbx-btn" type="button" data-dbe="csv">${msym("download")} Exportar tabela (CSV)</button>${ro ? "" : `<label class="dbx-btn">${msym("upload_file")} Importar CSV<input type="file" accept=".csv,text/csv,.txt" hidden data-dbe-csv></label>`}${ro ? "" : `<button class="dbx-btn pri" type="button" data-dbe="adding">${msym(dbe.adding ? "close" : "person_add")} ${dbe.adding ? "Fechar" : "Adicionar idol"}</button>`}</div></header>
     ${ro ? `<p class="dbx-lock">${msym("lock")} Entre para editar (botão “Entrar para editar”) para salvar mudanças.</p>` : ""}
     <div class="dbx-kpis">${kpi("badge", "pink", inGame.length, "Idols no jogo")}${kpi("groups", "vio", new Set(inGame.map((x) => x.base.group)).size, "Grupos representados")}${kpi("monitoring", "cyan", fmtN(avg, 1), "Média geral (no jogo)")}${kpi("tune", "gold", nAdj, "Ajustados, adicionados ou excluídos")}</div>
+    ${dbe.imp && !ro ? dbeImpHtml() : ""}
     ${dbe.adding && !ro ? `<section class="dbx-panel">${dbeNewHtml(groups)}</section>` : ""}
     <section class="dbx-panel dbx-filters">
       <div class="dbx-frow"><label class="dbx-search">${msym("search")}<input type="search" id="dbe-q" value="${esc(dbe.q)}" placeholder="Buscar por nome do idol ou grupo… (ex.: Chen, Karina, EXO)" aria-label="Buscar idol ou grupo"></label>
@@ -241,6 +242,8 @@ document.addEventListener("click", async (ev) => {
   else if (act === "f") { dbe[b.dataset.f] = b.dataset.v; dbe.page = 1; dbeRender(); }
   else if (act === "page") { dbe.page = Number(b.dataset.v) || 1; dbeRender(); const g = $(".dbx-filters"); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" }); }
   else if (act === "csv") dbeCsv();
+  else if (act === "impno") { dbe.imp = null; dbeRender(); }
+  else if (act === "impgo") dbeImpApply();
   else if (act === "adding") { dbe.adding = !dbe.adding; dbeRender(); if (dbe.adding) { const i = $("[data-dbe-new] [name=n]"); if (i) i.focus(); } }
   else if (act === "reset") {
     const x = dbeIdols().find((i) => i.key === key);
@@ -298,4 +301,74 @@ function dbeCsv() {
   }
   const blob = new Blob(["\ufeff" + rows.map((r) => r.map(q).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
   downloadBlob(blob, "idols-idol-draft.csv"); toast("Tabela exportada.");
+}
+
+// ---------- importing a CSV to fix the numbers: the same columns as the export (Idol, Grupo, Vocal, Dança, Rap,
+// Visual, Palco, Geral no jogo; ";" or "," between them). A row whose attributes changed sets them; a row where only
+// "Geral no jogo" changed scales the five attributes to it. Shown first, saved only on "Aplicar".
+function dbeParseCsv(text) {
+  text = text.replace(/^\ufeff/, "");
+  const first = text.split(/\r?\n/)[0] || "", sep = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ";" : (first.match(/\t/) ? "\t" : ",");
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((x) => String(x).trim()));
+}
+function dbeImport(text) {
+  const rows = dbeParseCsv(text); if (rows.length < 2) return { err: "O arquivo não tem linhas de idols." };
+  const h = rows[0].map((x) => normText(x).replace(/[^a-z]/g, "")), col = (...names) => h.findIndex((x) => names.some((n) => x.startsWith(n)));
+  const ci = { name: col("idol", "nome", "name"), group: col("grupo", "group"), voc: col("vocal", "voc"), dan: col("danca", "dan", "dance"), rap: col("rap"), vis: col("visual", "vis"), stg: col("palco", "pal", "stage", "stg"), ovr: col("geral", "ovr", "overall") };
+  if (ci.name < 0 || ci.group < 0) return { err: "Não achei as colunas Idol e Grupo na primeira linha." };
+  const all = dbeIdols(), byKey = new Map(all.map((x) => [x.key, x])), changes = [], missing = [], bad = [];
+  for (const r of rows.slice(1)) {
+    const n = String(r[ci.name] || "").trim(), g0 = String(r[ci.group] || "").trim(); if (!n || !g0) continue;
+    const g = dbGameGroup(g0), x = byKey.get(dbAdjKey(dbGameName(n, g), g)); if (!x) { missing.push(`${n} (${g0})`); continue; }
+    const cur = x.now.s, s = {}; let typed = false, ok = true;
+    for (const [k] of DB_STATS) { const v = ci[k] >= 0 ? String(r[ci[k]] || "").trim() : ""; if (!v) { s[k] = cur[k]; continue; } const num = Math.round(Number(v.replace(",", "."))); if (!Number.isFinite(num) || num < 1 || num > 99) ok = false; else { s[k] = num; typed = true; } }
+    if (!ok) { bad.push(`${n} (${g0})`); continue; }
+    let next = s;
+    const same = DB_STATS.every(([k]) => s[k] === cur[k]), ovr = ci.ovr >= 0 ? Math.round(Number(String(r[ci.ovr] || "").replace(",", "."))) : NaN;
+    if (same && Number.isFinite(ovr) && ovr >= 40 && ovr <= 99 && ovr !== dbeShown(cur)) next = dbeScaleTo(cur, ovr);
+    else if (same || !typed) continue;
+    if (DB_STATS.every(([k]) => next[k] === cur[k])) continue;
+    changes.push({ x, s: next });
+  }
+  return { changes, missing, bad };
+}
+const dbeImpHtml = () => {
+  const I = dbe.imp; if (I.err) return `<section class="dbx-panel dbx-imp"><h3>${msym("error")} Importar CSV</h3><p>${esc(I.err)}</p><div class="dbx-sh-a"><button class="dbx-btn" type="button" data-dbe="impno">Fechar</button></div></section>`;
+  const L = { voc: "VOC", dan: "DAN", rap: "RAP", vis: "VIS", stg: "PAL" };
+  return `<section class="dbx-panel dbx-imp"><h3>${msym("upload_file")} Importar CSV: ${esc(I.file)}</h3>
+    <p>${I.changes.length ? `<b>${plural(I.changes.length, "idol muda", "idols mudam")}</b>. Confira e clique em Aplicar.` : "Nenhum número diferente do que já está no jogo."}${I.missing.length ? ` ${plural(I.missing.length, "linha não encontrada", "linhas não encontradas")} no jogo.` : ""}${I.bad.length ? ` ${plural(I.bad.length, "linha com número inválido", "linhas com número inválido")} (fora de 1 a 99).` : ""}</p>
+    ${I.changes.length ? `<ul class="dbx-imp-l">${I.changes.slice(0, 200).map(({ x, s }) => `<li><b>${esc(x.now.name)}</b> <small>${esc(x.now.group)}</small> <span>${DB_STATS.filter(([k]) => s[k] !== x.now.s[k]).map(([k]) => `${L[k]} ${x.now.s[k]}→<em>${s[k]}</em>`).join(" · ")}</span> <i>geral ${dbeShown(x.now.s)}→${dbeShown(s)}</i></li>`).join("")}</ul>` : ""}
+    ${I.missing.length ? `<details><summary>Não encontrados (${I.missing.length})</summary><p class="hint">${esc(I.missing.slice(0, 80).join(", "))}${I.missing.length > 80 ? "…" : ""}</p></details>` : ""}
+    ${I.bad.length ? `<details><summary>Com número inválido (${I.bad.length})</summary><p class="hint">${esc(I.bad.join(", "))}</p></details>` : ""}
+    <div class="dbx-sh-a">${I.changes.length ? `<button class="dbx-btn pri" type="button" data-dbe="impgo"${dbe.busy === "imp" ? " disabled" : ""}>${msym("check")} Aplicar ${I.changes.length}</button>` : ""}<button class="dbx-btn" type="button" data-dbe="impno">Cancelar</button></div></section>`;
+};
+document.addEventListener("change", async (ev) => {
+  const t = ev.target; if (!t.matches || !t.matches("[data-dbe-csv]")) return;
+  const file = t.files && t.files[0]; t.value = ""; if (!file) return;
+  if (file.size > 2e6) { toast("Arquivo grande demais (até 2 MB)."); return; }
+  dbe.imp = { file: file.name, ...dbeImport(await file.text()) }; dbeRender();
+  const p = $(".dbx-imp"); if (p) p.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+async function dbeImpApply() {
+  const I = dbe.imp; if (!I || !I.changes.length) return;
+  dbe.busy = "imp"; dbeRender();
+  // each idol keeps what else it had (photo, added by hand, out of the game); back to the game's numbers = no adjustment
+  const list = I.changes.map(({ x, s }) => {
+    const sameBase = DB_STATS.every(([k]) => s[k] === x.base.s[k]), o = { ...(x.adj || {}) }; delete o.s;
+    if (sameBase && !Object.keys(o).length) return { key: x.key, reset: true, label: `${x.now.name} (${x.now.group})` };
+    return { key: x.key, ...o, ...(sameBase ? {} : { s }), label: `${x.now.name} (${x.now.group})` };
+  });
+  try { const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ debutBatch: list }) }); dbAdj = j.debutIdols || {}; toast(`${plural(j.applied || list.length, "idol atualizado", "idols atualizados")}. Vale para as próximas partidas.`); dbe.imp = null; }
+  catch (e) { toast(errMsg(e)); }
+  dbe.busy = null; dbeRender();
 }

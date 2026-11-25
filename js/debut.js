@@ -63,7 +63,7 @@ const DB_GIRL = ["i-dle", "(g)i-dle", "gidle", "ive", "sistar", "le sserafim", "
   "aespa", "newjeans", "njz", "red velvet", "mamamoo", "apink", "gfriend", "kep1er", "loona", "artms", "dreamcatcher", "everglow", "weeekly", "billlie", "h1-key", "hearts2hearts",
   "qwer", "unis", "fifty fifty", "vcha", "2ne1", "wonder girls", "f(x)", "t-ara", "aoa", "exid", "oh my girl", "lovelyz", "clc", "brave girls", "secret", "miss a", "4minute",
   "rainbow", "kara", "after school", "girl's day", "nature", "cignature", "lightsum", "xg", "badvillain", "say my name", "ifeye", "izone", "iz*one", "everglow", "woo!ah!", "tri.be"];
-const DB_BOY = ["stray kids", "txt", "tomorrow x together", "exo", "monsta x", "seventeen", "wayv", "enhypen", "highlight", "beast", "ateez", "btob", "boynextdoor", "nexz",
+const DB_BOY = ["nct", "stray kids", "txt", "tomorrow x together", "exo", "monsta x", "seventeen", "wayv", "enhypen", "highlight", "beast", "ateez", "btob", "boynextdoor", "nexz",
   "day6", "cortis", "p1harmony", "kickflip", "tws", "alpha drive one", "got7", "riize", "idntt", "xdinary heroes", "nct 127", "nct dream", "nct", "nct wish", "tunexx",
   "xikers", "bts", "shinee", "big bang", "bigbang", "super junior", "zerobaseone", "zb1", "the boyz", "treasure", "ikon", "winner", "astro", "vixx", "infinite", "2pm",
   "b.a.p", "sf9", "pentagon", "cravity", "oneus", "verivery", "tempest", "evnne", "&team", "8turn", "the wind", "ampers&one", "younite", "n.flying", "the rose", "lucy",
@@ -114,13 +114,20 @@ function dbStarBoost(x) {
 }
 // an idol the editors took out of the game
 const dbOut = (k) => !!(dbAdj && dbAdj[k] && dbAdj[k].x);
+// in the game, NCT's units are one group, "NCT" (the Grupos tab keeps NCT 127, NCT DREAM and WayV): a member of two
+// units (Mark, Haechan) is one idol
+const DB_GROUP_MERGE = { "nct 127": "NCT", "nct dream": "NCT", "wayv": "NCT", "nct u": "NCT", "nct wish": "NCT" };
+// the same idol written two ways (in the Grupos tab or the seed): one idol in the game
+const DB_NAME_ALIAS = { "mark lee|nct": "Mark", "seo dahyun|triples": "Dahyun", "an xin|alpha drive one": "Anxin" };
+const dbGameGroup = (g) => DB_GROUP_MERGE[normText(g).replace(/\s+/g, " ")] || g;
+const dbGameName = (n, g) => { const name = String(n || "").trim(); return DB_NAME_ALIAS[dbAdjKey(name, g)] || name; };
 async function dbPool() {
   await Promise.all([dbAdjLoad(), dbStatsLoad()]);
   if (!dbSeedGroups) { try { const r = await fetch("/data/seed-groups.json"); dbSeedGroups = r.ok ? await r.json() : []; } catch (e) { dbSeedGroups = []; } }
   const seen = new Map();
   for (const g of [...state.groups.values(), ...dbSeedGroups]) for (const m of g.members || []) {
-    const name = String(m.name || "").trim(), k = dbAdjKey(name, g.name); if (!name || seen.has(k) || dbOut(k)) continue;
-    seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(name, g.name)), kind: dbGroupKind(g.name) }));
+    const gn = dbGameGroup(g.name), name = dbGameName(m.name, gn), k = dbAdjKey(name, gn); if (!name || seen.has(k) || dbOut(k)) continue;
+    seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(name, gn)), kind: dbGroupKind(gn) }));
   }
   for (const e of DB_EXTRA) { const k = dbAdjKey(e.name, e.group); if (!seen.has(k) && !dbOut(k)) seen.set(k, dbStarBoost({ ...dbAdjusted(dbIdol(e.name, e.group)), kind: e.kind, solo: e.solo })); }
   // the idols the editors added by hand (Idols do Debut)
