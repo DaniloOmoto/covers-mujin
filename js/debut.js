@@ -952,7 +952,7 @@ function dbStageCfgHtml(P) {
     const stats = dbLocal.tacStats ? `<div class="st-tac-st">${DB_STATS.map(([s2, l]) => `<span><em>${l.slice(0, 3)}</em><b>${x.s[s2]}</b></span>`).join("")}</div>` : "";
     return `<div class="st-sc2 ${c}${k === core ? " core" : ""}${k === front ? " front" : ""}" data-db-drag="${k}" data-db-idol="${esc(id)}" tabindex="0" role="button" aria-label="${esc(pos[1])}: ${esc(x.name)}, encaixe ${v}. Ver atributos">${flag}
       <span class="st-sc2-av db-grip" title="Arraste para outra posição">${dbAv(x)}<i>${DB_STAT_SHORT[st]} ${x.s[st]}</i></span>
-      <b>${esc(x.name)} <small>(${esc(pos[1])})</small></b><p>${esc(pos[3])}</p>${DB.year > 1 || fv ? `<span class="st-fat ${fl[0]}">${msym("monitor_heart")} ${fl[1]} · ${fv}%</span>` : ""}${stats}
+      <b>${esc(x.name)} <small>${esc(pos[1])}</small></b><p>${esc(pos[3])}</p>${DB.year > 1 || fv ? `<span class="st-fat ${fl[0]}">${msym("monitor_heart")} ${fl[1]} · ${fv}%</span>` : ""}${stats}
       <div class="st-sc2-f"><span>Encaixe${k === front && P.genre ? " " + esc(dbName(DB_GENRES, P.genre)) : ""}</span><em class="${v >= 90 ? "top" : v < 62 ? "low" : ""}">${v}% ${fitLbl(v)}</em></div></div>`;
   };
   // the stage bonus: who holds the main position of what the chosen genre asks most
@@ -1731,6 +1731,17 @@ document.addEventListener("click", (ev) => {
   const pb = ev.target.closest && ev.target.closest("[data-dbp]");
   if (pb) { if (pb.dataset.dbp === "move" && pb.dataset.from) dbSwapPos(pb.dataset.from, pb.dataset.k); dbIdolPopClose(); return; }
   if (ev.target.id === "db-pop") return dbIdolPopClose();
+  // on a phone, the formation by taps: tap a card, then another position, and the two swap places (tapping the chosen
+  // card again shows its attributes)
+  const slot = ev.target.closest && ev.target.closest("[data-db-drag]");
+  if (slot && matchMedia("(max-width: 640px)").matches && Date.now() - dbDragAt >= 300 && !ev.target.closest("button, select, a")) {
+    const k = slot.dataset.dbDrag, ph = DB && DB.phase + ":" + DB.year, cur = dbLocal.pickSlot && dbLocal.pickSlot.ph === ph ? dbLocal.pickSlot.k : null;
+    for (const el of document.querySelectorAll(".db-pick")) el.classList.remove("db-pick");
+    if (cur && cur !== k) { dbLocal.pickSlot = null; dbSwapPos(cur, k); return; }
+    if (cur === k) { dbLocal.pickSlot = null; if (slot.dataset.dbIdol) dbIdolPop(slot.dataset.dbIdol); return; }
+    if (!slot.dataset.dbIdol) return;
+    dbLocal.pickSlot = { k, ph }; slot.classList.add("db-pick"); toast("Toque em outra posição para trocar (ou de novo para ver os atributos)."); return;
+  }
   const c = ev.target.closest && ev.target.closest("[data-db-idol]");
   if (!c || Date.now() - dbDragAt < 300 || ev.target.closest("button, select, a")) return;
   dbIdolPop(c.dataset.dbIdol);

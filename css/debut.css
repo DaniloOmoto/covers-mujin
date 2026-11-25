@@ -1968,3 +1968,67 @@
 #v-debut .st-an-none { margin: 0; font-size: 12px; color: var(--c-on-var); }
 @media (max-width: 900px) { #v-debut .st-an { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { #v-debut .st-an-crit, #v-debut .st-an-mods { padding: 14px; } #v-debut .st-an-h p b { font-size: 26px; } }
+
+/* ================================================================ mobile formation (Stitch "Mapa coreográfico") */
+@media (max-width: 640px) {
+  /* the tiers' labels */
+  #v-debut :is(.st-arena, .st-stage2-a) { gap: 8px; padding: 10px 8px; }
+  #v-debut .st-arena > .st-arow, #v-debut .st-stage2-a > .st-stage2-r { flex-direction: column; align-items: center; gap: 6px; }
+  #v-debut :is(.st-arena > .st-arow, .st-stage2-a > .st-stage2-r)::before { content: "• Fundo do palco"; display: block; width: 100%; text-align: center; font: 700 10px var(--st-body); letter-spacing: .14em; text-transform: uppercase; color: var(--c-sec); }
+  #v-debut :is(.st-arena > .st-arow:nth-of-type(2), .st-stage2-a > .st-stage2-r:nth-of-type(2))::before { content: "• Linha intermediária"; color: var(--c-ter); }
+  #v-debut :is(.st-arena > .st-arow:nth-of-type(3), .st-stage2-a > .st-stage2-r:nth-of-type(3))::before { content: "• Frente de câmera · ribalta"; color: var(--c-pri); }
+  #v-debut .st-arena > .st-front, #v-debut .st-stage2-a > .st-stage2-k.front, #v-debut .st-stage2-lip { display: none; }
+  #v-debut .st-stage2-r.n3, #v-debut .st-stage2-r.n2, #v-debut .st-arow.n3, #v-debut .st-arow.n2 { display: grid !important; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 6px; width: 100%; }
+  #v-debut .st-stage2-r.n2, #v-debut .st-arow.n2 { --cols: 2; }
+  #v-debut :is(.st-stage2-r, .st-arow):is(.n2, .n3)::before { grid-column: 1 / -1; }
+  /* the photo: a small portrait with the number on its corner */
+  #v-debut :is(.st-sc2-av, .st-tac-av) .db-pic, #v-debut :is(.st-sc2-av, .st-tac-av) .db-pic .av, #v-debut :is(.st-sc2-av, .st-tac-av) .db-av { width: 46px !important; height: 54px !important; border-radius: 8px !important; padding: 0; background: none; box-shadow: none; }
+  #v-debut :is(.st-sc2-av, .st-tac-av) img { border-radius: 8px; }
+  #v-debut :is(.st-sc2-av, .st-tac-av) i { left: auto; right: -6px; bottom: -6px; transform: none; padding: 0 4px; border-radius: 4px; font-size: 9px; }
+
+  /* ---- the year (st-sc2) ---- */
+  #v-debut .st-sc2, #v-debut .st-sc2.front { position: relative; width: 100%; max-width: none; flex: none; padding: 8px; border-radius: 12px; background: var(--c-high); border: 0; box-shadow: none; }
+  #v-debut .st-sc2.core { background: var(--c-highest); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-ter) 35%, transparent); }
+  #v-debut .st-sc2.front { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-pri) 45%, transparent); }
+  #v-debut .st-sc2-flag { display: none; }
+  /* single-card tiers: horizontal */
+  #v-debut .st-stage2-r.n1 .st-sc2 { max-width: 290px; display: grid; grid-template-columns: 52px 1fr; grid-template-areas: "av name" "av desc" "av foot"; column-gap: 10px; row-gap: 0; text-align: left; align-items: center; }
+  #v-debut .st-stage2-r.n1 .st-sc2-av { grid-area: av; margin: 0; }
+  #v-debut .st-stage2-r.n1 .st-sc2 > b { grid-area: name; font-size: 15px; display: flex; justify-content: space-between; gap: 6px; }
+  #v-debut .st-stage2-r.n1 .st-sc2 > b small { display: inline-block; font-size: 9px; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--x) 25%, transparent); color: var(--x); text-transform: uppercase; }
+  #v-debut .st-stage2-r.n1 .st-sc2 > p { grid-area: desc; display: block; margin: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #v-debut .st-stage2-r.n1 .st-sc2-f { grid-area: foot; display: flex; margin: 4px 0 0; padding: 0; border: 0; }
+  /* three-card tiers: vertical */
+  #v-debut :is(.st-stage2-r.n2, .st-stage2-r.n3) .st-sc2 { align-items: center; text-align: center; padding: 8px 4px; }
+  #v-debut :is(.st-stage2-r.n2, .st-stage2-r.n3) .st-sc2 > b { font-size: 13px; }
+  #v-debut :is(.st-stage2-r.n2, .st-stage2-r.n3) .st-sc2 > b small { order: -1; display: block; font-size: 9px; text-transform: uppercase; }
+  #v-debut :is(.st-stage2-r.n2, .st-stage2-r.n3) .st-sc2-f { display: flex; flex-direction: column; align-items: center; gap: 0; margin-top: 4px; padding: 0; border: 0; }
+  #v-debut .st-sc2-f span { font-size: 9px; }
+  #v-debut .st-sc2-f em { font-size: 10px; }
+
+  /* ---- the reveal (st-tac) ---- */
+  #v-debut .st-tac, #v-debut .st-tac.core { width: 100%; max-width: none; padding: 8px; border-radius: 12px; background: var(--c-high); border: 0; box-shadow: none; backdrop-filter: none; }
+  #v-debut .st-tac.core { background: var(--c-highest); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-ter) 35%, transparent); }
+  #v-debut .st-arow.n1 .st-tac { max-width: 290px; }
+  #v-debut .st-tac-top { gap: 10px; }
+  #v-debut .st-tac h3 { font-size: 15px; } #v-debut .st-tac.core h3 { font-size: 15px; }
+  #v-debut .st-tac-top p { font-size: 11px; }
+  #v-debut .st-tac-pos { font-size: 9px; } #v-debut .st-tac-pos em { display: none; }
+  #v-debut .st-tac-m { margin-top: 6px; }
+  #v-debut :is(.st-arow.n2, .st-arow.n3) .st-tac-top { flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+  #v-debut :is(.st-arow.n2, .st-arow.n3) .st-tac-top > div { width: 100%; }
+  #v-debut :is(.st-arow.n2, .st-arow.n3) .st-tac-top p, #v-debut :is(.st-arow.n2, .st-arow.n3) .st-tac .st-fat { display: none; }
+  #v-debut :is(.st-arow.n2, .st-arow.n3) .st-tac h3 { font-size: 13px; }
+  #v-debut :is(.st-arow.n2, .st-arow.n3) .st-tac-m { flex-direction: column; align-items: center; font-size: 9px; }
+  #v-debut .st-rvh .st-rv-syn { gap: 6px; }
+
+  /* tap to swap */
+  #v-debut [data-db-drag].db-pick { box-shadow: 0 0 0 2px var(--c-pri), 0 0 18px rgba(225, 78, 246, .45) !important; background: var(--c-bright) !important; }
+}
+#v-debut .st-sc2 > b small::before { content: "("; } #v-debut .st-sc2 > b small::after { content: ")"; }
+@media (max-width: 640px) {
+  #v-debut .st-sc2 > b small::before, #v-debut .st-sc2 > b small::after { content: none; }
+  #v-debut :is(.st-sc2-av, .st-tac-av) .db-pic { background: var(--c-cont) !important; border: 2px solid var(--x) !important; overflow: hidden; }
+  #v-debut :is(.st-sc2-av, .st-tac-av) .db-pic .av, #v-debut :is(.st-sc2-av, .st-tac-av) .db-pic .db-av { width: 100% !important; height: 100% !important; display: grid; place-items: center; }
+  #v-debut :is(.st-sc2-av, .st-tac-av) { display: inline-block; }
+}
