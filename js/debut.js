@@ -723,38 +723,55 @@ function dbSpinDone() {
   const cnt = $("[data-db-count]"); if (cnt) { cnt.hidden = false; dbCountStart(); }
   if (box) { box.classList.add("done"); const h = box.querySelector("h2"); if (h) h.textContent = "🎲 As tendências do ano saíram"; const sk = box.querySelector("[data-db=spinskip]"); if (sk) sk.remove(); for (const g of box.querySelectorAll(".db-wg")) { g.style.transition = "none"; g.style.transform = `rotate(${g.dataset.rot}deg)`; } }
 }
-// ---------- the year's ranking, told like a music show: from the last place up, one at a time, the 1st one last
+// ---------- the year's chart, live: for about 20 s the songs climb and fall (▲▼) as the "weeks" go by, the noise
+// getting smaller, until they stop on the year's final ranking and the 1st place gets the crown
 let dbCountT = 0;
+const DB_LIVE_STEPS = 10, DB_LIVE_MS = 2000, DB_LIVE_ROW = 64;
 function dbCountStart() {
   const key = dbSpinKey();
   if (dbLocal.counted === key || dbLocal.counting === key) return dbCountDone();
+  const box = $(".db-live"); if (!box) return dbCountDone();
   dbLocal.counting = key;
-  const items = [...document.querySelectorAll(".db-countlist li")].sort((a, b) => Number(b.dataset.rk) - Number(a.dataset.rk)), now = $(".db-countnow");
-  let k = 0;
-  const step = () => {
-    const li = items[k++]; if (!li) return dbCountDone();
-    li.classList.remove("hid"); li.classList.add("in");
-    if (now) now.textContent = li.dataset.rk === "1" ? `👑 E o 1º lugar do ano é… ${li.querySelector(".db-rn b").textContent}!` : `${li.dataset.rk}º lugar: ${li.querySelector(".db-rn b").textContent}`;
-    dbCountT = setTimeout(step, k === items.length ? 1600 : items[k] && items[k].dataset.rk === "1" ? 1500 : 650);
+  const lis = [...box.querySelectorAll("li")], sc = lis.map((li) => Number(li.dataset.sc)), fin = lis.map((li) => Number(li.dataset.rk)), now = $(".db-countnow");
+  box.style.height = lis.length * DB_LIVE_ROW + "px";
+  let prev = null, t = 0;
+  const order = (t) => {
+    const v = lis.map((li, i) => ({ i, v: t >= DB_LIVE_STEPS ? -fin[i] : sc[i] + (Math.random() * 2 - 1) * 24 * (1 - t / DB_LIVE_STEPS) }));
+    v.sort((a, b) => b.v - a.v); const pos = []; v.forEach((x, k) => (pos[x.i] = k)); return pos;
   };
-  dbCountT = setTimeout(step, 400);
+  const apply = (pos) => {
+    lis.forEach((li, i) => {
+      li.style.transform = `translateY(${pos[i] * DB_LIVE_ROW}px)`;
+      const d = prev ? prev[i] - pos[i] : 0, rk = li.querySelector(".db-rk");
+      if (rk) rk.innerHTML = `${pos[i] + 1}${d > 0 ? `<i class="up">▲${d}</i>` : d < 0 ? `<i class="down">▼${-d}</i>` : ""}`;
+      li.classList.toggle("lead", pos[i] === 0);
+    });
+    prev = pos;
+  };
+  const step = () => {
+    t++; apply(order(t));
+    if (now) now.textContent = t >= DB_LIVE_STEPS ? `👑 1º lugar do ano: ${lis[fin.indexOf(1)].querySelector(".db-rn b").textContent}!` : `📈 Semana ${t + 1} de ${DB_LIVE_STEPS + 1} · ⏱ ${Math.max(0, (DB_LIVE_STEPS - t) * DB_LIVE_MS / 1000)} s`;
+    if (t >= DB_LIVE_STEPS) { const w = lis[fin.indexOf(1)]; if (w) w.classList.add("first", "crown"); dbCountT = setTimeout(dbCountDone, 2600); }
+    else dbCountT = setTimeout(step, DB_LIVE_MS);
+  };
+  apply(order(0)); if (now) now.textContent = `📈 Semana 1 de ${DB_LIVE_STEPS + 1} · ⏱ ${DB_LIVE_STEPS * DB_LIVE_MS / 1000} s`;
+  dbCountT = setTimeout(step, 1500);
 }
 function dbCountDone() {
   clearTimeout(dbCountT); if (!DB) return;
-  dbLocal.counted = dbSpinKey();
-  for (const li of document.querySelectorAll(".db-countlist li.hid")) li.classList.remove("hid");
-  const sk = $("[data-db=countskip]"); if (sk) sk.parentElement.remove();
+  const key = dbSpinKey();
+  if (dbLocal.counted !== key) { dbLocal.counted = key; dbRender(); return; } // drawn again: the final ranking, standing still
   const rest = $(".db-yr-rest"); if (rest) rest.hidden = false;
 }
 function dbYearResultHtml() {
   const R = DB.result, mi = dbMeI(), me = R.rows.find((r) => r.i === mi) || R.rows[0], t = dbMe(), TR = (R.trains || {})[mi] || R.train;
   const key = dbSpinKey(), spin = R.trends && dbLocal.spun !== key, counting = dbLocal.counted !== key;
-  const rankLi = (r) => { const tm = DB.teams[r.i]; return `<li class="${r.i === mi ? "is-me" : ""}${counting ? " hid" : ""}${r.rank === 1 ? " first" : ""}" data-rk="${r.rank}"><span class="db-rk">${r.rank === 1 ? "👑" : r.rank}</span><span class="db-rn"><b>${dbHuman(tm) && dbNet.on ? "👤 " : ""}${esc(tm.name)}</b><small>“${esc(r.song)}” · ${dbIco("genre", r.c.genre)} ${dbName(DB_GENRES, r.c.genre)} · ${dbName(DB_CONCEPTS, r.c.concept)} · ${dbName(DB_CHOREOS, r.c.choreo)}${r.happen ? " · " + esc(r.happen) : ""}</small></span><span class="db-rs"><span class="fd-track"><i style="width:${Math.max(4, Math.min(100, r.score))}%"></i></span><small>#${r.peak} · ${r.wins} vitórias</small></span></li>`; };
+  const rankLi = (r) => { const tm = DB.teams[r.i]; return `<li class="${r.i === mi ? "is-me" : ""}${r.rank === 1 && !counting ? " first" : ""}" data-rk="${r.rank}" data-sc="${r.score}"><span class="db-rk">${r.rank === 1 ? "👑" : r.rank}</span><span class="db-rn"><b>${dbHuman(tm) && dbNet.on ? "👤 " : ""}${esc(tm.name)}</b><small>“${esc(r.song)}” · ${dbIco("genre", r.c.genre)} ${dbName(DB_GENRES, r.c.genre)} · ${dbName(DB_CONCEPTS, r.c.concept)} · ${dbName(DB_CHOREOS, r.c.choreo)}${r.happen ? " · " + esc(r.happen) : ""}</small></span><span class="db-rs"><span class="fd-track"><i style="width:${Math.max(4, Math.min(100, r.score))}%"></i></span><small>#${r.peak} · ${r.wins} vitórias</small></span></li>`; };
   return `${R.trends ? dbRouletteHtml(R.trends) : ""}
-    <section class="panel db-count" data-db-count${spin ? " hidden" : ""}><div class="panel-head"><h2>📺 Ranking do ano${counting ? ": a contagem" : ""}</h2></div>
-      <p class="db-countnow" aria-live="polite"></p>
-      <ol class="db-rank db-countlist">${R.rows.map(rankLi).join("")}</ol>
-      ${counting ? `<div class="db-acts"><button class="btn ghost" type="button" data-db="countskip">Mostrar tudo</button></div>` : ""}</section>
+    <section class="panel db-count" data-db-count${spin ? " hidden" : ""}><div class="panel-head"><h2>${counting ? "📈 Chart ao vivo" : "📺 Ranking do ano"}</h2></div>
+      ${counting ? `<p class="db-countnow" aria-live="polite">As músicas do ano entram no chart…</p>` : ""}
+      <ol class="db-rank db-countlist${counting ? " db-live" : ""}">${(counting ? dbShuffle(R.rows.slice()) : R.rows).map(rankLi).join("")}</ol>
+      ${counting ? `<div class="db-acts"><button class="btn ghost" type="button" data-db="countskip">Pular para o resultado</button></div>` : ""}</section>
     <div class="db-yr-rest"${spin || counting ? " hidden" : ""}>
     <section class="panel db-yearhead"><p class="db-kicker">Ano ${DB.year} de ${DB.years} · ${DB.startYear + DB.year - 1}</p>
       <h2>“${esc(me.song)}”: ${me.rank}º lugar no ano</h2>

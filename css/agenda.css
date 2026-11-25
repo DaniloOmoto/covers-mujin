@@ -1538,3 +1538,15 @@ body.db-dragging, body.db-dragging * { cursor: grabbing !important; user-select:
 .db-shot-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .db-shot-radar { flex: none; }
 .db-shot-tro { font-size: 26px !important; letter-spacing: 2px !important; text-transform: none !important; opacity: 1 !important; margin: 6px 0 14px !important; }
+/* Debut: the live chart */
+.db-live { position: relative; }
+.db-live li { position: absolute; left: 0; right: 0; top: 0; height: 58px; box-sizing: border-box; overflow: hidden; transition: transform .8s cubic-bezier(.3, .8, .25, 1), background .3s; }
+.db-live li .db-rn small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.db-live li .db-rk { display: flex; flex-direction: column; align-items: center; line-height: 1.1; min-width: 34px; }
+.db-live li .db-rk i { font-style: normal; font-size: 10.5px; font-weight: 800; }
+.db-live li .db-rk i.up { color: #22c55e; }
+.db-live li .db-rk i.down { color: #ef4444; }
+.db-live li.lead { background: color-mix(in srgb, #f5b301 10%, transparent); }
+.db-live li.crown { animation: dbCrown 1.4s ease-out 2; }
+@media (prefers-reduced-motion: reduce) { .db-live li { transition-duration: .01s; } }
+.db-live .db-rs { visibility: hidden; }
