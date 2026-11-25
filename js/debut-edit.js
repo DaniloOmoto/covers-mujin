@@ -52,7 +52,7 @@ function dbeNewHtml(groups) {
       <label class="field"><span>Tipo</span><select name="k">${DBE_KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
     </div>
     <div class="dbe-stats">${DB_STATS.map(([k, l]) => `<label><span>${l}</span><input type="number" name="${k}" min="1" max="99" step="1" placeholder="auto"></label>`).join("")}</div>
-    <div class="dbe-photo"><label class="field dbe-url"><span>Foto (endereço da imagem, https://…)</span><input type="text" inputmode="url" name="p" placeholder="Vazio = automática"></label>${dbeUpHtml("")}</div>
+    <div class="dbe-photo"><label class="field dbe-url"><span>Foto (endereço da imagem, https://…)</span><input type="text" inputmode="url" name="p" placeholder="Vazio = foto padrão do jogo"></label>${dbeUpHtml("")}</div>
     <p class="hint">Atributo em branco: o jogo inventa a partir do nome, como faz com os outros. “Pelo nome do grupo” usa a lista de girl e boy groups do jogo; um grupo que não está nela só entra nas partidas “Misto”.</p>
     <div class="db-acts"><button class="btn sm primary" type="submit"${dbe.busy === "new" ? " disabled" : ""}>Adicionar ao jogo</button></div>
   </form>`;
@@ -64,7 +64,7 @@ function dbeCard(x, ro) {
     <div class="dbe-top">${dbAv(n, true)}<div><b>${esc(n.name)}</b><small>${esc(n.group)} · geral ${n.ovr}${out ? ` · <span class="dbe-tag out">excluído do jogo</span>` : x.added ? ` · <span class="dbe-tag">adicionado</span>` : x.adj ? ` · <span class="dbe-tag">ajustado</span>` : ""}</small></div></div>
     <div class="dbe-stats">${DB_STATS.map(([k, l]) => `<label><span>${l}</span><input type="number" name="${k}" min="1" max="99" step="1" value="${n.s[k]}"${dis}>${x.base.s[k] !== n.s[k] ? `<small title="Número do jogo">jogo: ${x.base.s[k]}</small>` : ""}</label>`).join("")}</div>
     ${x.added ? `<label class="field dbe-url"><span>Tipo</span><select name="k"${dis}>${DBE_KINDS.map(([v, l]) => `<option value="${v}"${(x.adj.k || "") === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
-    <div class="dbe-photo"><label class="field dbe-url"><span>Foto (endereço da imagem, https://…)</span><input type="text" inputmode="url" name="p" value="${esc((x.adj && x.adj.p) || "")}" placeholder="Vazio = automática"${dis}></label>${ro ? "" : dbeUpHtml(x.key)}</div>
+    <div class="dbe-photo"><label class="field dbe-url"><span>Foto (endereço da imagem, https://…)</span><input type="text" inputmode="url" name="p" value="${esc((x.adj && x.adj.p) || "")}" placeholder="Vazio = foto padrão do jogo"${dis}></label>${ro ? "" : dbeUpHtml(x.key)}</div>
     ${pics ? `<div class="dbe-pics">${pics.length ? pics.map((o) => `<button type="button" class="pick-opt${o.wiki ? " wiki" : ""}" data-dbe="usepic" data-url="${esc(o.url)}" title="${esc(o.label || "")}"><img src="${esc(o.url)}" alt="" loading="lazy">${o.wiki ? `<i>W</i>` : ""}</button>`).join("") : `<span class="hint">Nenhuma foto encontrada. Cole o endereço de uma imagem acima.</span>`}</div>` : ""}
     <div class="db-acts">${ro ? "" : `<button class="btn sm primary" type="submit"${dbe.busy === x.key ? " disabled" : ""}>Salvar</button>`}
       <button class="btn sm ghost" type="button" data-dbe="pics"${dis}>${pics === null ? "Buscando…" : "Buscar fotos"}</button>

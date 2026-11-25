@@ -85,10 +85,13 @@ function dbAdjusted(x) {
 }
 // the attributes researched for the idols of the site's groups (data/debut-stats.json: the positions in each
 // group's profile on kprofiles.com, how big the group is, and what fans agree about the best-known names)
-let dbStatsSeed = null;
+let dbStatsSeed = null, dbPhotos = {};
 async function dbStatsLoad() {
   if (dbStatsSeed) return;
+  // the game's own idol photos (data/debut-photos.json: "<idol>|<group>" -> /assets/idols/<group>/<idol>.webp, 360×480)
+  const ph = fetch("/data/debut-photos.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   try { const r = await fetch("/data/debut-stats.json"); dbStatsSeed = r.ok ? (await r.json()).stats || {} : {}; } catch (e) { dbStatsSeed = {}; }
+  dbPhotos = (await ph) || {};
 }
 // idols of the game who are not in a group of the Grupos tab: IU (soloist) and two icon groups, BLACKPINK and BTS
 const DB_EXTRA = [
@@ -123,6 +126,10 @@ async function dbPool() {
 const dbOvr = (s) => Math.min(99, Math.round((s.voc + s.dan + s.rap + s.vis + s.stg) / 5 + Math.max(s.voc, s.dan, s.rap, s.vis, s.stg) / 10));
 // an idol: the researched attributes when there are some, otherwise made up from the name (always the same)
 function dbIdol(name, group) {
+  const x = dbIdolBase(name, group), ph = dbPhotos[dbAdjKey(name, group)];
+  return ph ? { ...x, photo: ph } : x;
+}
+function dbIdolBase(name, group) {
   const real = dbStatsSeed && dbStatsSeed[dbAdjKey(name, group)];
   if (real) {
     const s = { ...real }, main = DB_STATS.map(([k]) => k).sort((a, b) => s[b] - s[a])[0];
