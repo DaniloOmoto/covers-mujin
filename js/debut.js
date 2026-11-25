@@ -1849,7 +1849,25 @@ document.addEventListener("click", (ev) => {
 // a game left in the middle of the auction goes on from the same lot (only where the game runs)
 function dbResume() { if (typeof dbNetBoot === "function" && dbNetBoot()) return; if (!dbAuth()) return; if (DB && DB.phase === "auction") { if (DB.lot) { DB.lot.ends = Math.max(DB.lot.ends, Date.now() + DB_LOT_MS); dbTick(); } else dbNextLot(); } }
 
-// the game is in the menu only in the UAENA mode (js/easter-iu.js); an invitation link opens it anyway
+// the game is in the menu in the UAENA mode (js/easter-iu.js), or for everyone when an editor opens it (Planilha tab:
+// "Idol Draft para todos", saved on the server); an invitation link opens it anyway
+const dbOpenToMe = () => document.documentElement.hasAttribute("data-iu") || document.documentElement.hasAttribute("data-gameon");
+function dbGameOn(on) {
+  const was = document.documentElement.hasAttribute("data-gameon");
+  document.documentElement.toggleAttribute("data-gameon", on); state.gameOn = on;
+  try { localStorage.setItem("mujin_gameon", on ? "1" : ""); } catch (e) {}
+  const b = document.getElementById("game-toggle"), st = document.getElementById("game-state");
+  if (b) { b.textContent = on ? "Desligar para todos" : "Ligar para todos"; b.classList.toggle("primary", !on); b.disabled = false; }
+  if (st) st.innerHTML = on ? "<b>Ligado:</b> a aba Idol Draft aparece no menu para todos os visitantes." : "<b>Desligado:</b> a aba só aparece com o Modo UAENA ligado (ou por um link de convite de sala).";
+  // a visitor who opened the page on #debut before the setting arrived
+  if (on && !was && location.hash === "#debut" && $("#v-debut") && $("#v-debut").hidden) switchView("debut");
+}
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest && ev.target.closest("#game-toggle"); if (!b) return;
+  const next = !state.gameOn; b.disabled = true;
+  try { const j = await api("/api/settings", { method: "PUT", body: JSON.stringify({ gameOn: next }) }); dbGameOn(!!j.gameOn); toast(j.gameOn ? "Idol Draft liberado para todos os visitantes." : "Idol Draft voltou a aparecer só no modo UAENA."); }
+  catch (e) { b.disabled = false; toast(errMsg(e)); }
+});
 function dbUnlock() {}
 
 // ...and "omoto" opens the hidden tab where the editors adjust each idol (js/debut-edit.js)
