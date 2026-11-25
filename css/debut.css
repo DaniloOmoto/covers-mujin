@@ -2544,3 +2544,11 @@
 #v-debut .st-mschips span.off strong { color: var(--c-outline); font-weight: 600; }
 #v-debut .st-odds2-g h4.st-odds2-pak { margin-top: 12px; }
 #v-debut .st-odds2-g li b.up { white-space: nowrap; }
+
+/* the year's show: the chart across the whole width; under it the numbers (stacked) and the stage cam side by side */
+#v-debut .st-simg.st-simg2 { display: flex; flex-direction: column; align-items: stretch; gap: 24px; }
+#v-debut .st-simrow { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 24px; align-items: start; }
+#v-debut .st-simrow > .st-stats3 { margin: 0; }
+#v-debut .st-simrow > .st-scam { margin: 0; }
+@media (max-width: 1100px) { #v-debut .st-simrow { grid-template-columns: 1fr; } }
+#v-debut .st-simg2 .st-strip { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }

@@ -1436,8 +1436,7 @@ function dbShowHtml(R, counting, spin) {
   const star = DB.idols[f.center || f.vis || f.mvoc] || DB.idols[me.members[0]];
   const cam = dbSlots().map((pos) => { const x = DB.idols[f[pos[0]]], c = DB_CAM[pos[0]] || ["", "", "stg", ""]; return x ? `<div class="st-cc"><span class="st-cc-b" data-p="${pos[0]}">${c[0]}</span>${dbAv(x)}<b>${esc(x.name)}</b><small data-p="${pos[0]}">${c[1]}</small></div>` : ""; }).join("");
   return `<div class="st-showwrap" data-db-count${spin ? " hidden" : ""}>
-    <div class="st-simg">
-      <div class="st-col">
+    <div class="st-simg st-simg2">
         <section class="panel st-chartp"><div class="st-cp-h"><div><h3>${msym("ssid_chart")} Simulador de charts coreanos (tempo real)</h3><p>Oscilação de ouvintes únicos (ULs) nos 4 grandes agregadores coreanos</p></div>
             <div class="st-tabs" role="tablist">${["MelOn 24Hits", "Genie", "Bugs", "Spotify KR"].map((n, k) => `<button type="button" role="tab" class="${(dbLocal.chartTab || 0) === k ? "on" : ""}" aria-selected="${(dbLocal.chartTab || 0) === k}" data-db="charttab" data-v="${k}">${n}</button>`).join("")}</div></div>
           <div class="st-cbox"><div class="st-cb-top"><span>#1 Topo do chart (RAK / PAK threshold)</span><span class="cyan"><i class="st-live cyan sm"></i> <b id="st-status">—</b></span></div><div class="st-grid"><i></i><i></i><i></i><i></i></div>
@@ -1447,22 +1446,18 @@ function dbShowHtml(R, counting, spin) {
               <path id="st-ame" fill="url(#stgP)"/><path id="st-pme" class="st-pme" fill="none" stroke="#fbabff" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span class="st-headdot" id="st-headdot"></span><div class="st-evms" id="st-evms"></div></div><div class="st-evban" id="st-evban" aria-live="polite"></div>
             <div class="st-xax"><span>00:00 (Debut drop)</span><span>+10s (Viral wave)</span><span>+20s (Music core boost)</span><span class="pink">+30s (Lockdown)</span></div></div>
           <div class="st-legend" id="st-legend"></div><div class="st-strip" id="st-strip"></div></section>
+        <div class="st-simrow">
         <div class="st-stats3">
           <div class="panel st-stat pri"><span class="st-stat-ic">${msym("play_circle")}</span><div><small>Streams globais 24h</small><b id="st-streams">0</b><em class="ter">${msym("trending_up")} <span id="st-srate">+0/seg</span></em></div></div>
           <div class="panel st-stat ter"><span class="st-stat-ic">${msym("album")}</span><div><small>Vendas Hanteo 1ª semana</small><b id="st-sales">0</b><em class="ter">${msym("verified")} <span id="st-cert">Contando…</span></em></div></div>
           <div class="panel st-stat sec" id="st-race-me"><span class="st-stat-ic">${msym("military_tech")}</span><div><small>Music show trophies</small><b id="st-wtot">0</b><em class="sec" id="st-wnote">Corrida de troféus da sala</em><div class="st-mschips" id="st-mschips"></div></div></div>
         </div>
-      </div>
-      <div class="st-col">
         <section class="panel st-scam"><div class="st-scam-h"><h4>${msym("videocam")} Stage cam preview</h4><span>4K 60FPS</span></div>
           <div class="st-scam-ph">${star && star.photo ? `<img src="${esc(star.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : star ? dbAv(star, true) : ""}<span class="st-scam-sh"></span>
             <div class="st-scam-f"><span><i class="st-live rose sm"></i> ${esc(me.name)} broadcast booth</span><em id="st-rec">REC [00:00:00]</em></div></div>
           <div class="st-cam">${cam}</div>
           <div class="st-scam-k"><span>Índice de carisma da line-up</span><b>${fit} / 100</b></div><span class="st-scam-bar"><i style="width:${fit}%"></i></span></section>
-        <section class="panel st-chatp"><div class="st-race-h"><h4>${msym("forum")} Chat da live &amp; fanchants</h4><span class="st-k" id="st-mps">0 msgs/s</span></div>
-          <ul class="st-chat" id="st-chat"></ul>
-          <div class="st-tags"><span class="cyan">#${esc((row.song || "").replace(/\W+/g, ""))}_AllKill</span><span class="pink">#${esc(dbName(DB_GENRES, R.trends.genre).replace(/\W+/g, ""))}</span><span>#${esc(me.name.replace(/\W+/g, ""))}</span></div></section>
-      </div>
+        </div>
     </div>
     ${counting ? `<div class="panel st-ctlbar"><div class="st-ctl-l"><button class="st-cb" type="button" data-db="livepause" title="Pausar / retomar">${msym("pause")}</button><button class="st-cb st-spd" type="button" data-db="livespeed" title="Velocidade: 1x, 2x ou 4x">${msym("fast_forward")}<span>${(dbLocal.live && dbLocal.live.speed) || 1}x</span></button>
       <div class="st-ctl-s"><small>Status do ciclo</small><b id="st-cyc">Abrindo as paradas…</b></div></div>
