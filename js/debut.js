@@ -194,6 +194,22 @@ function dbLoad() { try { const j = JSON.parse(localStorage.getItem(DB_SAVE) || 
 // the players' groups: in a solo game the first; with friends, one per person (pid), the rest are bots
 const dbHuman = (t) => !!(t && (t.me || t.human));
 const dbHumans = () => DB.teams.map((t, i) => (dbHuman(t) ? i : -1)).filter((i) => i >= 0);
+// a player who is playing right now: with friends, whoever dropped out of the room (t.away) is played by a bot until
+// they come back
+const dbPlays = (t) => dbHuman(t) && !t.away;
+const dbWaiting = () => dbHumans().filter((i) => dbPlays(DB.teams[i]));
+// what a bot would pay for an idol: its strength, how much the bot still needs and a bit of taste
+const dbBotVal = (t, idol) => Math.round(Math.max(1, (idol.ovr - 58) * .9 * dbK()) * (.75 + dbR() * .6) * (dbNeed(t) > 0 ? 1 : 0) * (1 + (DB.setup.size - dbNeed(t)) * .05));
+// after someone drops out (or comes back): the round goes on without waiting for them
+function dbCheckRound() {
+  if (!DB || !dbAuth()) return;
+  if (DB.phase === "auction" && DB.lot) {
+    DB.teams.forEach((t, i) => { if (dbHuman(t) && t.away && !DB.lot.val[i]) DB.lot.val[i] = dbBotVal(t, DB.idols[DB.lot.id]); });
+    dbUpdPassed(); dbTick();
+  } else if (DB.phase === "year" && dbWaiting().every((i) => (DB.picks || {})[i])) return dbRunYear(DB.picks || {});
+  else if ((DB.phase === "reveal" || DB.phase === "year-result") && dbWaiting().every((i) => (DB.ready || {})[i])) { if (DB.phase === "reveal") DB.year = 0; return dbNextYear(); }
+  dbChanged();
+}
 const dbMeI = () => (dbNet.on ? DB.teams.findIndex((t) => t.pid === dbNet.pid) : 0);
 const dbMe = () => DB.teams[Math.max(0, dbMeI())];
 const dbIsMe = (t) => t === dbMe();
@@ -238,17 +254,18 @@ const dbWorth = (idol) => Math.max(1, Math.round((idol.ovr - 58) * .9 * dbK()));
 function dbNeed(t) { return DB.setup.size - t.members.length; }
 const dbMax = (t) => Math.max(0, t.budget - Math.max(0, dbNeed(t) - 1)); // keep 1 for each slot still open
 function dbNextLot() {
+  if (!DB || DB.phase !== "auction") return; // the game was left meanwhile
   const open = DB.teams.filter((t) => dbNeed(t) > 0);
   if (!open.length || !DB.pool.length) return dbEndAuction();
   const id = DB.pool.shift(), idol = DB.idols[id];
   DB.lot = { id, bid: 0, lead: -1, ends: Date.now() + DB_LOT_MS, pass: {}, n: ++DB.lotN };
   dbUpdPassed();
-  // what each bot would pay for this idol: its strength, how much the bot still needs and a bit of taste
-  DB.lot.val = DB.teams.map((t) => (dbHuman(t) ? 0 : Math.round(Math.max(1, (idol.ovr - 58) * .9 * dbK()) * (.75 + dbR() * .6) * (dbNeed(t) > 0 ? 1 : 0) * (1 + (DB.setup.size - dbNeed(t)) * .05))));
+  // what each bot (and each player a bot stands in for) would pay for this idol
+  DB.lot.val = DB.teams.map((t) => (dbPlays(t) ? 0 : dbBotVal(t, idol)));
   dbChanged(); dbTick();
 }
 // every player is out of this lot (passed or with a full group): the bots finish it quickly
-function dbUpdPassed() { const L = DB.lot; if (L) L.passed = dbHumans().every((i) => (L.pass || {})[i] || dbNeed(DB.teams[i]) <= 0); }
+function dbUpdPassed() { const L = DB.lot; if (L) L.passed = dbWaiting().every((i) => (L.pass || {})[i] || dbNeed(DB.teams[i]) <= 0); }
 const dbIPassed = () => !!(DB.lot && ((DB.lot.pass || {})[dbMeI()] || (!dbNet.on && DB.lot.passed && !DB.lot.pass)));
 function dbBid(ti, amount) {
   const L = DB.lot, t = DB.teams[ti]; if (!L || dbNeed(t) <= 0) return false;
@@ -263,13 +280,13 @@ function dbTick() {
   const L = DB.lot, now = Date.now();
   // the bots: each may raise when it isn't leading and the price is under what it would pay
   for (let i = 0; i < DB.teams.length; i++) {
-    if (L.lead === i || dbHuman(DB.teams[i])) continue;
-    const t = DB.teams[i], cap = Math.min(L.val[i], dbMax(t));
+    if (L.lead === i || dbPlays(DB.teams[i])) continue;
+    const t = DB.teams[i], cap = Math.min(L.val[i] || 0, dbMax(t));
     // a bot jumps part of the way to what it would pay, so a lot doesn't drag one coin at a time
     if (cap > L.bid && dbR() < (L.passed ? .8 : .5)) { dbBid(i, L.bid + Math.max(1, Math.round((cap - L.bid) * (.15 + dbR() * .35)))); DB.log.unshift(`${t.name} deu ${L.bid}`); DB.log = DB.log.slice(0, 8); break; }
   }
   // everyone else is out: the lot ends sooner
-  const anyLeft = DB.teams.some((t, i) => i !== L.lead && !dbHuman(t) && Math.min(L.val[i], dbMax(t)) > L.bid);
+  const anyLeft = DB.teams.some((t, i) => i !== L.lead && !dbPlays(t) && Math.min(L.val[i] || 0, dbMax(t)) > L.bid);
   if (L.passed && !anyLeft) L.ends = Math.min(L.ends, now + 400);
   if (now >= L.ends) return dbCloseLot();
   dbLotPaint(); dbTimer = setTimeout(dbTick, L.passed ? 140 : 380);
@@ -417,7 +434,7 @@ const DB_OFFERS = [
 // picks: { team index: choice } of the players (a player missing, when the host didn't wait, is chosen by the game)
 function dbRunYear(picks) {
   // 1. every group chooses (the rivals only know last year's trends, like you); 2. the year's trends are drawn; 3. the year
-  const choices = DB.teams.map((t, i) => (picks[i] && picks[i].train ? picks[i] : dbHuman(t) ? dbRandChoice(t) : dbBotChoice(t, DB.lastTrends, t.hist[t.hist.length - 1])));
+  const choices = DB.teams.map((t, i) => (picks[i] && picks[i].train ? picks[i] : dbPlays(t) ? dbRandChoice(t) : dbBotChoice(t, DB.lastTrends, t.hist[t.hist.length - 1])));
   // the investments: paid now, if the cash allows, in the order of the list
   const bought = DB.teams.map((t, i) => { let cash = dbCash(t); const got = []; for (const [id] of DB_BUYS) if ((choices[i].buy || []).includes(id) && cash >= dbBuyCost(id)) { cash -= dbBuyCost(id); got.push(id); } t.cash = cash; return got; });
   DB.teams.forEach((t, i) => dbFatigue(t, bought[i]));
@@ -530,22 +547,23 @@ function dbNextYear() {
 // the others' actions through the room)
 function dbAct(ti, a) {
   const t = DB.teams[ti]; if (!t || !dbHuman(t)) return;
+  if (t.away) t.away = false; // an action: the player is back
   const L = DB.lot;
   if (a.a === "bid" && DB.phase === "auction" && L && L.n === a.n) { if (dbBid(ti, L.bid + Math.max(1, Number(a.v) || 1))) { DB.log.unshift(`${t.name} deu ${L.bid}`); DB.log = DB.log.slice(0, 8); dbSave(); dbLotPaint(); } return; }
   if (a.a === "pass" && DB.phase === "auction" && L && L.n === a.n) { L.pass = { ...(L.pass || {}), [ti]: true }; dbUpdPassed(); dbChanged(); dbTick(); return; }
-  if (a.a === "autofill" && DB.phase === "auction") { dbAutofill(ti); dbChanged(); if (!DB.teams.some((x) => dbNeed(x) > 0)) { clearTimeout(dbTimer); if (DB.lot) DB.pool.unshift(DB.lot.id); DB.lot = null; dbEndAuction(); } else dbTick(); return; }
+  if (a.a === "autofill" && DB.phase === "auction" && !dbNet.on) { /* solo only: with friends everyone bids */ dbAutofill(ti); dbChanged(); if (!DB.teams.some((x) => dbNeed(x) > 0)) { clearTimeout(dbTimer); if (DB.lot) DB.pool.unshift(DB.lot.id); DB.lot = null; dbEndAuction(); } else dbTick(); return; }
   if (a.a === "form" && a.form && typeof a.form === "object") {
     const f = {}, used = new Set(); for (const [k] of dbSlots()) { const id = a.form[k]; if (id && t.members.includes(id) && !used.has(id)) { f[k] = id; used.add(id); } }
     t.form = DB.phase === "auction" ? f : dbForm({ ...t, form: f }); dbChanged(); return;
   }
   if (a.a === "pick" && DB.phase === "year" && a.c && a.c.genre && a.c.concept && a.c.choreo && a.c.train) {
     DB.picks = { ...(DB.picks || {}), [ti]: a.c };
-    if (dbHumans().every((i) => DB.picks[i])) dbRunYear(DB.picks); else dbChanged();
+    if (dbWaiting().every((i) => DB.picks[i])) dbRunYear(DB.picks); else dbChanged();
     return;
   }
   if (a.a === "ready" && (DB.phase === "reveal" || DB.phase === "year-result")) {
     DB.ready = { ...(DB.ready || {}), [ti]: true };
-    if (dbHumans().every((i) => DB.ready[i])) { if (DB.phase === "reveal") DB.year = 0; dbNextYear(); } else dbChanged();
+    if (dbWaiting().every((i) => DB.ready[i])) { if (DB.phase === "reveal") DB.year = 0; dbNextYear(); } else dbChanged();
     return;
   }
   if (a.a === "force" && dbAuth()) { // the host doesn't wait for whoever is missing
@@ -696,8 +714,8 @@ function dbSetupHtml() {
           ${sel("rivals", "Grupos rivais (bots)", [3, 5, 7].map((n) => [n, `${n} rivais (${n + 1} no total)`, n === 5]))}
           ${sel("extra", "Idols extras no leilão", [2, 3, 4, 5].map((n) => [n, `+${n} por grupo`, n === 3]))}
           ${sel("coins", "Moedas iniciais", [[50, "50 moedas (hardcore)"], [100, "100 moedas (padrão)", 1], [150, "150 moedas (farto)"], [200, "200 moedas"], [300, "300 moedas (whale)"]])}
-          ${sel("hide", "Atributos no leilão", [["", "Visíveis (estratégico)", 1], ["1", "Escondidos (blind draft)"]])}
-          ${sel("years", "Duração da carreira", DB_YEARS.map((n) => [n, `${n} anos${n === 15 ? " (padrão)" : n <= 8 ? " (rápida)" : ""}`, n === 15]), "wide")}
+          ${sel("hide", "Atributos no leilão", [["", "Visíveis (estratégico)"], ["1", "Escondidos (blind draft, padrão)", 1]])}
+          ${sel("years", "Duração da carreira", DB_YEARS.map((n) => [n, `${n} anos${n === 10 ? " (padrão)" : n <= 8 ? " (rápida)" : ""}`, n === 10]), "wide")}
         </div>
         <button class="st-go" type="submit">${msym("gavel")} Começar o leilão</button>
       </form>
@@ -725,7 +743,7 @@ function dbAuctionHtml() {
         <div><p class="st-bar-t">${L ? `Lote ${L.n}${DB.lots ? ` de ${DB.lots}` : ""}` : "Leilão"} <span class="st-dot">·</span> <span class="st-bar-s">${DB.pool.length} idols ainda na fila de leilão</span></p>
           <p class="st-bar-sub">${dbNet.on ? `Sala ${esc(dbNet.room)} · ${dbHumans().length} produtores` : "Partida solo"} · ${DB.setup.hide ? "Atributos escondidos" : "Draft sincronizado"}</p></div></div>
       <div class="st-bar-r"><span class="st-wallet"><span class="st-wico">${msym("account_balance_wallet")}</span><span><small>${dbPd(me) ? `${esc(dbPd(me))} · ` : ""}${esc(me.name)}</small><b>${me.budget} <i>moedas</i> · <em>${me.members.length}/${DB.setup.size} vagas</em></b></span></span>
-        ${dbNeed(me) > 0 ? `<button class="btn st-auto" type="button" data-db="autofill" title="O jogo escolhe os melhores idols que cabem no seu orçamento">${msym("smart_toy")} Completar grupo auto</button>` : ""}</div></section>
+        ${dbNeed(me) > 0 && !dbNet.on ? `<button class="btn st-auto" type="button" data-db="autofill" title="O jogo escolhe os melhores idols que cabem no seu orçamento">${msym("smart_toy")} Completar grupo auto</button>` : ""}</div></section>
     <div class="st-auction">
       <section class="panel st-lot">${idol ? `
         <div class="st-hammer"><div class="st-hammer-l"><span class="db-clock st-ring" id="db-clock"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="db-ck-bg" cx="24" cy="24" r="20"/><circle class="db-ck-fg" id="db-ring" cx="24" cy="24" r="20" pathLength="100"/></svg><span><b id="db-secs">9</b><small>seg</small></span></span>
@@ -859,9 +877,11 @@ function dbFormHtml() {
     <div class="db-acts"><button class="btn ghost" type="button" data-db="autoform">Montar automaticamente</button></div>`;
 }
 // who the game is waiting for (with friends): "Aguardando: A, B" and, for the host, a button not to wait
+// what is still missing in the year's choices: [[key, label]]
+const dbPickMissing = (P, offer) => [["genre", "ritmo"], ["concept", "conceito"], ["choreo", "coreografia"], ["train", "treino"], ...(offer ? [["offer", "a proposta do ano (no topo da página)"]] : [])].filter(([k]) => !P[k]);
 function dbWaitHtml(done, label) {
   if (!dbNet.on) return "";
-  const missing = dbHumans().filter((i) => !(done || {})[i]).map((i) => DB.teams[i].name);
+  const missing = dbWaiting().filter((i) => !(done || {})[i]).map((i) => DB.teams[i].name);
   if (!missing.length) return "";
   return `<div class="db-wait st-mpwait"><span>⏳</span><p>${label || "Aguardando"}: <b>${missing.map(esc).join(", ")}</b> <em>(aguardando ${missing.length > 1 ? "os outros jogadores" : "o outro jogador"}…)</em></p>${dbNet.host ? `<button class="btn sm ghost" type="button" data-db="force">${msym("fast_forward")} Seguir sem esperar</button>` : ""}</div>`;
 }
@@ -1007,6 +1027,7 @@ function dbYearHtml() {
   const lab = (ic, c, t, sel) => `<div class="st-lab"><label>${msym(ic)}<span class="${c}"></span>${t}</label>${sel ? `<span>Selecionado: <b class="${c}">${esc(sel)}</b></span>` : ""}</div>`;
   const sel = P.buy || [], spent = sel.reduce((a, id) => a + dbBuyCost(id), 0), BC = { train: "gold", mv: "sec", tour: "cyan" };
   const ok = P.genre && P.concept && P.choreo && P.train && (!o || P.offer);
+  const miss = dbPickMissing(P, !!o).map(([, l]) => l);
   // fatigue forecast and the expected training gain, for the header, the training and the condition box
   const fNow = Math.round(dbFatAvg(me)), fNext = Math.max(0, Math.min(100, Math.round(fNow + dbFatLoad(sel) + 2))), fLbl = dbFatLabel(fNext);
   const risk = me.members.filter((id) => Math.min(100, dbFat(id) + dbFatLoad(sel) + 2) > 60).length;
@@ -1038,7 +1059,7 @@ function dbYearHtml() {
           <div class="st-cond-f"><small>Opcional. ${spent ? `Após os investimentos sobram <b>${cash - spent} moedas</b>.` : `Caixa: <b>${cash} moedas</b>.`}</small><small class="ter">As vendas do single rendem mais moedas no fim do ano.</small></div></div></div></div>
     ${dbStageCfgHtml(P)}
     <div class="st-cfg-f st-cfg2-f"><p>${msym("warning")}<span><b>Atenção:</b> repetir o mesmo gênero ou conceito de ${last ? yr - 1 : "um ano para o outro"} cansa o público e a crítica. Os rivais também escolhem sem saber as tendências.</span></p>
-      <div class="st-cfg2-b"><button class="st-sbtn" type="button" data-db="auto">Escolher por mim (IA)</button>${dbNet.on ? "" : `<button class="st-sbtn" type="button" data-db="skip" title="O jogo escolhe por você até a graduação">Simular até o fim</button>`}<button class="st-launch" type="button" data-db="release"${ok ? "" : " disabled"}>${msym("play_arrow", 1)} Lançar o comeback e sortear</button></div></div>
+      <div class="st-cfg2-b"><button class="st-sbtn" type="button" data-db="auto">Escolher por mim (IA)</button>${dbNet.on ? "" : `<button class="st-sbtn" type="button" data-db="skip" title="O jogo escolhe por você até a graduação">Simular até o fim</button>`}<button class="st-launch" type="button" data-db="release"${ok ? "" : ` aria-disabled="true" title="Falta escolher: ${esc(miss.join(", "))}"`}>${msym("play_arrow", 1)} Lançar o comeback e sortear</button>${ok ? "" : `<small class="st-miss">${msym("info")} Falta escolher: <b>${esc(miss.join(", "))}</b></small>`}</div></div>
     ${dbWaitHtml(DB.picks, "Ainda escolhendo")}</section>`;
   return `${head}${offer}${cfg}${career}`;
 }
@@ -1625,7 +1646,9 @@ function dbShare(o) {
 }
 
 
-function renderDebut() { const el = $("#debut-body"); if (!el) return; const page = debutHtml(); el.innerHTML = (dbNet.on && DB && typeof dbNetBarHtml === "function" ? dbNetBarHtml() : "") + page; if (DB && DB.phase === "auction") dbLotPaint(); if (DB && DB.phase === "final") dbHallAdd();
+// solo: leave the game at any moment (two clicks, the game is lost)
+const dbQuitBarHtml = () => `<div class="st-quitbar"><span>${msym("smart_toy")} Partida solo contra bots · ${esc(dbMe().name)}${dbPd(dbMe()) ? ` · ${esc(dbPd(dbMe()))}` : ""}</span><button class="btn sm ghost${dbLocal.quitArm ? " danger" : ""}" type="button" data-db="quit">${msym("logout")} ${dbLocal.quitArm ? "Sair mesmo? A partida será perdida" : "Sair da partida"}</button></div>`;
+function renderDebut() { const el = $("#debut-body"); if (!el) return; const page = debutHtml(); el.innerHTML = (dbNet.on && DB && typeof dbNetBarHtml === "function" ? dbNetBarHtml() : !dbNet.on && DB && DB.phase !== "final" ? dbQuitBarHtml() : "") + page; if (DB && DB.phase === "auction") dbLotPaint(); if (DB && DB.phase === "final") dbHallAdd();
   // when the auction starts, once per game: bring it into view (on a phone, the idol card right under the site's bar,
   // so the idol, the clock and the buttons are on the same screen)
   if (DB && DB.phase === "auction" && dbLocal.auctionSeen !== (DB.gid || "solo") && $(".st-show")) {
@@ -1802,19 +1825,31 @@ document.addEventListener("click", (ev) => {
     while (true) { dbRunYear({ 0: dbBotChoice({ ...dbMe(), style: { trend: .5 } }, DB.lastTrends, dbMe().hist[dbMe().hist.length - 1]) }); if (DB.year >= DB.years) break; DB.year++; }
     dbFinish();
   }
-  else if (act === "release") { const P = dbLocal.pick || {}; if (P.genre && P.concept && P.choreo && P.train && (!(DB.offers || {})[dbMeI()] || P.offer)) { dbLocal.pick = {}; dbDo({ a: "pick", c: P }); } }
+  else if (act === "release") {
+    const P = dbLocal.pick || {}, miss = dbPickMissing(P, !!(DB.offers || {})[dbMeI()]);
+    if (!miss.length) { dbLocal.pick = {}; dbDo({ a: "pick", c: P }); return; }
+    // something is still missing (often the year's offer, at the top of the page): say what and go there
+    toast("Falta escolher: " + miss.map(([, l]) => l).join(", ") + ".");
+    const el = document.querySelector(`#v-debut [data-db="pick"][data-k="${miss[0][0]}"]`), box = el && (el.closest(".db-offer, .st-blk, .st-trbox") || el);
+    if (box) { box.scrollIntoView({ behavior: "smooth", block: "center" }); box.classList.remove("st-flash"); void box.offsetWidth; box.classList.add("st-flash"); }
+  }
   else if (act === "share") dbShareOpen();
   else if (act === "spinskip") dbSpinDone(true);
   else if (act === "charttab") { dbLocal.chartTab = Number(b.dataset.v) || 0; for (const x of document.querySelectorAll("[data-db=charttab]")) { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); } }
   else if (act === "countskip") dbCountDone();
   else if (act === "livespeed" && dbLocal.live) { dbLocal.live.speed = dbLocal.live.speed === 1 ? 2 : 1; b.querySelector("span:last-child").textContent = dbLocal.live.speed + "x"; b.classList.toggle("on", dbLocal.live.speed === 2); }
   else if (act === "livepause" && dbLocal.live) { dbLocal.live.paused = !dbLocal.live.paused; b.querySelector(".msym").textContent = dbLocal.live.paused ? "play_arrow" : "pause"; b.classList.toggle("on", dbLocal.live.paused); }
+  else if (act === "quit") {
+    if (!dbLocal.quitArm) { dbLocal.quitArm = true; dbRender(); clearTimeout(dbLocal.quitT); dbLocal.quitT = setTimeout(() => { dbLocal.quitArm = false; if (DB) dbRender(); }, 4000); return; }
+    dbLocal.quitArm = false; clearTimeout(dbTimer); clearTimeout(dbLocal.quitT); clearTimeout(dbSpinT); clearTimeout(dbSpinGo); clearInterval(dbCountT); if (dbLocal.live) dbLocal.live.paused = true; dbLocal.live = null;
+    DB = null; dbSave(); renderDebut(); window.scrollTo && window.scrollTo(0, 0); toast("Você saiu da partida.");
+  }
   else if (act === "new") { if (dbNet.on && typeof dbNetLeave === "function") return dbNetLeave(); DB = null; dbSave(); renderDebut(); window.scrollTo && window.scrollTo(0, 0); }
 });
 // a game left in the middle of the auction goes on from the same lot (only where the game runs)
 function dbResume() { if (typeof dbNetBoot === "function" && dbNetBoot()) return; if (!dbAuth()) return; if (DB && DB.phase === "auction") { if (DB.lot) { DB.lot.ends = Math.max(DB.lot.ends, Date.now() + DB_LOT_MS); dbTick(); } else dbNextLot(); } }
 
-// the game is public: the tab is always in the menu (dbUnlock is kept for the invitation links)
+// the game is in the menu only in the UAENA mode (js/easter-iu.js); an invitation link opens it anyway
 function dbUnlock() {}
 
 // ...and "omoto" opens the hidden tab where the editors adjust each idol (js/debut-edit.js)

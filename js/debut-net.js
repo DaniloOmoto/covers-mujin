@@ -137,7 +137,7 @@ async function dbnOnMsg(name, d, from) {
     if (!d.lobby.players.some((p) => p.pid === dbNet.pid) && !d.lobby.started) dbnSend("hello", { name: dbn.name, pd: dbn.pd }); // the host doesn't know me yet
     dbnRemember(); dbRender(); return;
   }
-  if (name === "deny") { dbn.err = d.why === "started" ? "Essa partida já começou sem você." : d.why === "full" ? `A sala está cheia (${DBN_MAX} jogadores).` : "Não foi possível entrar na sala."; dbnStop(true); dbRender(); return; }
+  if (name === "deny") { dbn.err = d.why === "started" ? "Essa partida já começou sem você." : d.why === "full" ? `A sala está cheia (${d.max || DBN_MAX} jogadores).` : "Não foi possível entrar na sala."; dbnStop(true); dbRender(); return; }
   if (name === "closed") { dbn.err = "O anfitrião encerrou a sala."; dbnStop(true); DB = null; dbRender(); return; }
   if (name === "state") {
     if (d.seq <= dbn.applied) return;
@@ -170,7 +170,7 @@ function dbnHello(pid, d) {
     return;
   }
   if (!L.players.some((p) => p.pid === pid)) {
-    if (L.players.length >= DBN_MAX) return dbnSend("deny", { to: pid, why: "full" });
+    if (L.players.length >= dbnMax(L)) return dbnSend("deny", { to: pid, why: "full", max: dbnMax(L) });
     let nm = name, k = 2; while (L.players.some((p) => normText(p.name) === normText(nm))) nm = name.slice(0, 21) + " " + k++;
     L.players.push({ pid, name: nm, pd, at: Date.now() });
   }
@@ -205,14 +205,33 @@ async function dbnConnect(room, host, name, pd) {
   } catch (e) { dbn.err = e.message || "Não foi possível conectar."; dbn.t = null; dbRender(); return false; }
   clearInterval(dbn.paintT);
   dbn.paintT = setInterval(() => { if (dbNet.on && !dbNet.host && DB && DB.phase === "auction" && DB.lot && !$("#v-debut").hidden) dbLotPaint(); }, 200);
+  clearInterval(dbn.awayT); dbn.seen = {}; dbn.since = Date.now();
+  if (host) dbn.awayT = setInterval(dbnAwayCheck, 2000);
   dbnRemember();
   return true;
 }
-async function dbnCreate(name, pd) {
+// host, during the game: a player out of the room for more than DBN_AWAY is played by a bot (bids, the year's
+// choices, ready) until they come back; a quick reload doesn't count
+const DBN_AWAY = 25000;
+function dbnAwayCheck() {
+  if (!dbNet.on || !dbNet.host || !DB || !dbn.lobby || !dbn.lobby.started) return;
+  const now = Date.now(); let changed = false;
+  for (const t of DB.teams) {
+    if (!t.human || t.pid === dbNet.pid) continue;
+    if (dbn.here.has(t.pid)) dbn.seen[t.pid] = now;
+    const away = !dbn.here.has(t.pid) && now - (dbn.seen[t.pid] || dbn.since) > DBN_AWAY;
+    if (!!t.away !== away) { t.away = away; changed = true; if (typeof toast === "function") toast(away ? `${t.name} caiu da sala: um bot joga por ${t.pd || "ele"} até voltar.` : `${t.name} voltou para a sala.`); }
+  }
+  if (changed) dbCheckRound();
+}
+// how many players the room takes (the host's slider, 2 to DBN_MAX)
+const dbnMax = (L) => Math.max(2, Math.min(DBN_MAX, Number(L && L.max) || DBN_MAX));
+const dbnSlider = (name, v, min, attrs = "") => `<span class="dbn-slider"><input type="range" name="${name}" min="${min}" max="${DBN_MAX}" step="1" value="${v}" ${attrs} aria-label="Número de jogadores"><output>${v}</output></span>`;
+async function dbnCreate(name, pd, max) {
   const ok = await dbnConnect(dbnCode(), true, name, pd); if (!ok) return;
   DB = null;
-  dbn.lobby = { host: dbNet.pid, started: false, players: [{ pid: dbNet.pid, name, pd: pd || "" }],
-    setup: { kind: "mixed", size: 5, rivals: 2, extra: 3, coins: 100, hide: false, years: 15, turn: 60 } };
+  dbn.lobby = { host: dbNet.pid, started: false, max: Math.max(2, Math.min(DBN_MAX, Number(max) || 4)), players: [{ pid: dbNet.pid, name, pd: pd || "" }],
+    setup: { kind: "mixed", size: 5, rivals: 2, extra: 3, coins: 100, hide: true, years: 10, turn: 60 } };
   dbnLobby(); dbRender();
 }
 async function dbnJoin(code, name, pd) {
@@ -228,7 +247,7 @@ async function dbnJoin(code, name, pd) {
   }, 3000);
 }
 function dbnStop(keepErr) {
-  clearInterval(dbn.paintT); clearInterval(dbn.helloT); clearTimeout(dbn.pushT);
+  clearInterval(dbn.paintT); clearInterval(dbn.awayT); clearInterval(dbn.helloT); clearTimeout(dbn.pushT);
   if (dbn.t) { try { dbn.t.close(); } catch (e) {} }
   dbn.t = null; if (!keepErr) dbn.err = "";
   dbNet = { on: false, host: false, pid: dbNet.pid, room: "", skew: 0 };
@@ -272,6 +291,7 @@ function dbNetSetupHtml() {
         <form class="st-netbox" data-dbn-create><div class="st-netbox-t pri">${msym("add_circle")} Criar sala</div>
 <label class="st-fld"><span>Seu nome (produtor)</span><input type="text" name="pd" maxlength="28" required placeholder="Ex.: PD Tohr" value="${esc((saved && saved.pd) || "")}"></label>
           <label class="st-fld"><span>Nome do grupo</span><input type="text" name="name" maxlength="24" required placeholder="Ex.: LUNAVERSE" value="${esc((saved && saved.name) || "")}"></label>
+          <label class="st-fld"><span>Jogadores na sala</span>${dbnSlider("max", 4, 2)}</label>
           <p class="st-netbox-n">As regras (integrantes, bots, idols extras, moedas, duração) são escolhidas na sala, antes de começar.</p>
           <button class="st-go sm" type="submit">${msym("cell_tower")} Criar sala &amp; gerar código</button></form>
         <form class="st-netbox" data-dbn-join><div class="st-netbox-t sec">${msym("login")} Entrar na sala</div>
@@ -305,7 +325,8 @@ function dbNetHtml() {
       <p>Mande o link para os amigos: <a href="${esc(dbnLink())}">${esc(dbnLink())}</a> <button class="btn sm ghost" type="button" data-dbn="copy">Copiar link</button></p>
       ${dbn.err ? `<p class="db-wait">⚠️ ${esc(dbn.err)}</p>` : ""}</section>
     <div class="dbn-grid">
-      <section class="panel"><div class="panel-head"><h2>Jogadores</h2><span class="pill">${n} de ${DBN_MAX}</span></div>
+      <section class="panel"><div class="panel-head"><h2>Jogadores</h2><span class="pill">${n} de ${dbnMax(L)}</span></div>
+        ${host && !L.started ? `<label class="field dbn-maxf"><span>Vagas para jogadores</span>${dbnSlider("max", dbnMax(L), Math.max(2, n), "data-dbn-max")}</label>` : ""}
         <ul class="dbn-players">${L.players.map((p) => `<li><span class="dbn-dot${dbn.here.has(p.pid) ? " on" : ""}" title="${dbn.here.has(p.pid) ? "conectado" : "desconectado"}"></span><b>${esc(p.name)}</b>${p.pd ? ` <small class="dbn-pd">${esc(p.pd)}</small>` : ""}${p.pid === L.host ? ` <small>👑 anfitrião</small>` : ""}${p.pid === dbNet.pid ? ` <small>você</small>` : ""}<span class="dbn-st${p.pid === L.host || p.ready ? " ok" : ""}">${p.pid === L.host ? "cria a sala" : p.ready ? "✓ pronto" : "⏳ não está pronto"}</span></li>`).join("")}</ul>
         <p class="hint">${S.rivals ? `Mais ${plural(Number(S.rivals), "grupo de bots", "grupos de bots")} na geração.` : "Sem bots: só os jogadores."} ${typeof dbLotCalc === "function" ? dbLotCalc(n + Number(S.rivals || 0), Number(S.size) || 5, Number(S.extra) || 3) + "." : ""}</p></section>
       <section class="panel"><div class="panel-head"><h2>Regras</h2></div>
@@ -332,10 +353,11 @@ function dbNetBarHtml() {
   };
   // who is done in this step (the bots always are), for the count and the progress bar
   const step = DB.phase === "year" ? DB.picks || {} : DB.phase === "reveal" || DB.phase === "year-result" ? DB.ready || {} : null;
-  const done = (t, i) => !t.human || (step ? !!step[i] : dbNeed(t) <= 0);
+  const done = (t, i) => !t.human || t.away || (step ? !!step[i] : dbNeed(t) <= 0);
   const nDone = DB.teams.filter((t, i) => done(t, i)).length, pct = Math.round((nDone / DB.teams.length) * 100);
   const chip = (t, i) => {
     const on = !t.human || dbn.here.has(t.pid), ok = done(t, i), [, l] = st(t, i), me = t.pid === dbNet.pid;
+    if (t.away) return `<span class="dbn-chip st-mpc off bot" title="Desconectado: um bot joga por ele até voltar">🤖 <b>${esc(t.name)}</b> <em>(bot no lugar)</em></span>`;
     const cls = !on ? "off" : ok ? "ok" : step ? "wait" : "";
     return `<span class="dbn-chip st-mpc ${cls}" title="${!t.human ? "bot" : on ? "conectado" : "desconectado"}">${!on ? "⌛" : ok ? "" : step ? "⌛" : ""} <b>${esc(t.name)}${me ? " (você)" : ""}</b>${ok ? " ✓" : step && on ? ` <em>(${DB.phase === "year" ? "escolhendo" : "não está pronto"})</em>` : !on ? ` <em>(desconectado)</em>` : l ? ` <em>${l}</em>` : ""}</span>`;
   };
@@ -354,12 +376,15 @@ document.addEventListener("submit", (ev) => {
   const c = ev.target.closest && ev.target.closest("[data-dbn-create]"), j = ev.target.closest && ev.target.closest("[data-dbn-join]");
   if (!c && !j) return;
   ev.preventDefault();
-  if (c) return dbnCreate(c.name.value.trim().slice(0, 24) || "Meu grupo", c.pd.value.trim().slice(0, 28));
+  if (c) return dbnCreate(c.name.value.trim().slice(0, 24) || "Meu grupo", c.pd.value.trim().slice(0, 28), Number(c.max.value));
   const code = j.code.value.trim().toUpperCase();
   if (!/^[A-Z0-9]{5}$/.test(code)) { toast("O código da sala tem 5 letras ou números."); return; }
   dbn.joinCode = ""; dbnJoin(code, j.name.value.trim().slice(0, 24) || "Grupo", j.pd.value.trim().slice(0, 28));
 });
+// the sliders show their number while dragged; in the lobby, letting go saves the room's size
+document.addEventListener("input", (ev) => { const o = ev.target.closest && ev.target.closest(".dbn-slider"); if (o) o.querySelector("output").textContent = ev.target.value; });
 document.addEventListener("change", (ev) => {
+  if (ev.target.matches && ev.target.matches("[data-dbn-max]") && dbNet.host && dbn.lobby) { dbn.lobby.max = Math.max(dbn.lobby.players.length, 2, Math.min(DBN_MAX, Number(ev.target.value) || DBN_MAX)); dbnLobby(); dbRender(); return; }
   const s = ev.target.closest && ev.target.closest("[data-dbn-rule]"); if (!s || !dbNet.host || !dbn.lobby) return;
   const k = s.dataset.dbnRule, v = s.value;
   dbn.lobby.setup = { ...dbn.lobby.setup, [k]: k === "hide" ? v === "true" : k === "kind" ? v : Number(v) };
