@@ -212,7 +212,7 @@ async function dbnCreate(name) {
   const ok = await dbnConnect(dbnCode(), true, name); if (!ok) return;
   DB = null;
   dbn.lobby = { host: dbNet.pid, started: false, players: [{ pid: dbNet.pid, name }],
-    setup: { kind: "mixed", size: 5, rivals: 2, lots: 80, coins: 100, hide: false, years: "rand", turn: 60 } };
+    setup: { kind: "mixed", size: 5, rivals: 2, extra: 3, coins: 100, hide: false, years: 15, turn: 60 } };
   dbnLobby(); dbRender();
 }
 async function dbnJoin(code, name) {
@@ -278,11 +278,11 @@ const DBN_RULES = [
   ["kind", "Tipo de grupo", DB_KINDS],
   ["size", "Integrantes", [3, 4, 5, 6, 7].map((n) => [n, String(n)])],
   ["rivals", "Grupos de bots", [0, 1, 2, 3, 4, 5, 6, 7].map((n) => [n, n ? String(n) : "Nenhum"])],
-  ["lots", "Lotes de idols", [[30, "30"], [50, "50"], [80, "80"], [120, "120"], ["all", "Todos"]]],
+  ["extra", "Idols extras no leilão", [2, 3, 4, 5].map((n) => [n, `+${n} por grupo`])],
   ["coins", "Moedas iniciais", [50, 100, 150, 200, 300].map((n) => [n, String(n)])],
   ["hide", "Atributos no leilão", [[false, "Visíveis"], [true, "Escondidos até o fim do leilão"]]],
   ["turn", "Tempo por rodada", [[0, "Sem limite"], [30, "30 s"], [60, "1 min"], [90, "1 min 30 s"], [120, "2 min"], [180, "3 min"]]],
-  ["years", "Duração da carreira", [["rand", "Sorteada (15 a 17 anos)"], ["15", "15 anos"], ["16", "16 anos"], ["17", "17 anos"]]],
+  ["years", "Duração da carreira", DB_YEARS.map((n) => [n, `${n} anos`])],
 ];
 // the room before the game (and while connecting, or after being left out); "" = draw the game itself
 function dbNetHtml() {
@@ -343,7 +343,7 @@ document.addEventListener("submit", (ev) => {
 document.addEventListener("change", (ev) => {
   const s = ev.target.closest && ev.target.closest("[data-dbn-rule]"); if (!s || !dbNet.host || !dbn.lobby) return;
   const k = s.dataset.dbnRule, v = s.value;
-  dbn.lobby.setup = { ...dbn.lobby.setup, [k]: k === "hide" ? v === "true" : k === "years" || (k === "lots" && v === "all") || k === "kind" ? v : Number(v) };
+  dbn.lobby.setup = { ...dbn.lobby.setup, [k]: k === "hide" ? v === "true" : k === "kind" ? v : Number(v) };
   dbnLobby(); dbRender();
 });
 document.addEventListener("click", async (ev) => {

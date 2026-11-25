@@ -3,7 +3,7 @@
 // 1. Montar: the group's name, how many members, how many rival groups (bots) and how long the career lasts.
 // 2. Leilão: the idols of the site's Grupos (and the suggested list) come up one at a time, with a timer; everyone has
 //    100 moedas, the highest bid takes the idol. The bots bid by what each idol is worth to them.
-// 3. Carreira: 15 to 17 years, debut to graduation. Every year you choose the comeback's genre, concept and
+// 3. Carreira: 5 to 20 years (chosen), debut to graduation. Every year you choose the comeback's genre, concept and
 //    choreography (the rivals choose too); only then the game draws the year's trends (the genre, the concept and the
 //    choreography in fashion, a saturated genre and an event of the year), and the year is simulated: charts, music show wins, battles
 //    against the rivals, fandom, events, and the year-end awards.
@@ -11,6 +11,8 @@
 // The idols' attributes are made up for the game, the same every time for the same name (a seed from the name).
 
 const DB_SAVE = "mujin_debut_save", DB_HALL = "mujin_debut_hall";
+// the career lengths to choose from
+const DB_YEARS = [5, 8, 10, 13, 15, 20];
 const DB_STATS = [["voc", "Vocal"], ["dan", "Dança"], ["rap", "Rap"], ["vis", "Visual"], ["stg", "Palco"]];
 // what each choice asks of the group: weights over the five attributes
 const DB_GENRES = [
@@ -184,13 +186,15 @@ async function dbStart(setup, humans) {
   const people = humans && humans.length ? humans : null;
   const kind = setup.kind || "mixed", pool = dbShuffle((await dbPool()).filter((x) => kind === "mixed" || x.kind === kind));
   const nTeams = (people ? people.length : 1) + setup.rivals;
-  if (pool.length < nTeams * setup.size + 4) { toast(`Ainda não há idols suficientes${kind === "mixed" ? "" : kind === "girl" ? " de girl groups" : " de boy groups"} nos Grupos para esta partida. Tente menos rivais ou um grupo menor.`); return; }
+  const extra = Math.max(2, Math.min(5, Number(setup.extra) || 3));
+  if (pool.length < nTeams * (setup.size + 2)) { toast(`Ainda não há idols suficientes${kind === "mixed" ? "" : kind === "girl" ? " de girl groups" : " de boy groups"} nos Grupos para esta partida. Tente menos rivais ou um grupo menor.`); return; }
   const taken = new Set((people || []).map((h) => normText(h.name)));
   const bots = dbShuffle(DB_BOT_NAMES.filter((n) => !taken.has(normText(n)))).slice(0, setup.rivals);
   const need = nTeams * setup.size, coins = setup.coins || 100;
-  const lots = Math.min(pool.length, Math.max(need + 4, setup.lots === "all" ? pool.length : Number(setup.lots) || 160));
+  // the lots: each group's line-up plus a few extra idols per group (2 to 5), so nobody is left without a choice
+  const lots = Math.min(pool.length, setup.lots != null && setup.extra == null ? Math.max(need + 4, setup.lots === "all" ? pool.length : Number(setup.lots) || 160) : nTeams * (setup.size + extra));
   DB = {
-    phase: "auction", setup, years: setup.years === "rand" ? 15 + Math.floor(dbR() * 3) : Number(setup.years), year: 0, startYear: new Date().getFullYear(),
+    phase: "auction", setup, years: setup.years === "rand" ? 15 + Math.floor(dbR() * 3) : Math.max(3, Math.min(20, Number(setup.years) || 15)), year: 0, startYear: new Date().getFullYear(),
     gid: Date.now().toString(36) + Math.floor(dbR() * 1e6).toString(36), picks: {}, ready: {},
     teams: [...(people ? people.map((h) => ({ name: h.name, human: true, pid: h.pid, budget: coins, members: [], fandom: 1000, hist: [], awards: [] }))
       : [{ name: setup.name || "Meu grupo", me: true, budget: coins, members: [], fandom: 1000, hist: [], awards: [] }]),
@@ -320,11 +324,11 @@ function dbRandChoice(t, part) {
     offer: off ? P.offer || (dbR() < .5 ? "yes" : "no") : undefined, buy: P.buy || [], auto: true };
 }
 function dbTrain(t, k, mult = 1) {
-  const late = DB.year > DB.years - 4, out = [];
+  const late = DB.year > DB.years - dbLateN(), out = [];
   for (const id of t.members) {
     // the young ones grow faster, in the first 4 years only: a Promessa (geral under 74) gains 60% more, a Destaque
     // (under 82) 20% more
-    const early = DB.year <= 4, x = DB.idols[id], from = x.s[k], young = !early ? 1 : x.ovr < 74 ? 1.6 : x.ovr < 82 ? 1.2 : 1, gain = Math.max(1, Math.round(((100 - from) * .1 + dbR() * 2) * mult * young));
+    const early = DB.year <= dbEarlyN(), x = DB.idols[id], from = x.s[k], young = !early ? 1 : x.ovr < 74 ? 1.6 : x.ovr < 82 ? 1.2 : 1, gain = Math.max(1, Math.round(((100 - from) * .1 + dbR() * 2) * mult * young));
     x.s[k] = Math.min(99, from + gain);
     if (late) for (const [o] of DB_STATS) if (o !== k && dbR() < .5) x.s[o] = Math.max(30, x.s[o] - 1);
     out.push({ id, from, to: x.s[k], young: young > 1.3 }); x.ovr = dbOvr(x.s);
@@ -521,6 +525,9 @@ function dbTurnTick() {
 setInterval(dbTurnTick, 500);
 // this player's action: run here, or sent to the host
 function dbDo(a) { if (dbAuth()) dbAct(dbMeI(), a); else if (typeof dbNetSend === "function") dbNetSend(a); }
+// the growth years (Promessas grow faster) and the last years (the attributes wear a little) follow the career's length
+const dbEarlyN = () => (DB.years >= 10 ? 4 : DB.years >= 8 ? 3 : 2);
+const dbLateN = () => (DB.years >= 13 ? 4 : DB.years >= 8 ? 3 : 1);
 function dbLegacy(t) {
   const h = t.hist, aw = t.awards;
   return Math.round(aw.filter((a) => a.name.startsWith("Daesang")).length * 60 + aw.filter((a) => a.name === "Bonsang").length * 12 + aw.filter((a) => a.name === "Melhor performance").length * 20
@@ -605,7 +612,7 @@ function debutHtml() {
 function dbSetupHtml() {
   let hall = []; try { hall = JSON.parse(localStorage.getItem(DB_HALL) || "[]"); } catch (e) {}
   return `<section class="panel db-hero"><div><h2>Monte um grupo de K-pop e viva a carreira dele</h2>
-      <p>Você começa com as moedas escolhidas (100, por padrão). Os idols entram em leilão um por um contra grupos rivais (bots): quem der o maior lance leva. Com o grupo pronto, você define a formação (Líder, Main Vocal, Main Dancer, Center…), como a escalação de um time. Depois, de 15 a 17 anos de carreira, do debut à graduação: a cada ano você escolhe o gênero, o conceito e a coreografia do comeback, o jogo sorteia as tendências do ano e simula paradas, programas musicais, batalhas e premiações.</p>
+      <p>Você começa com as moedas escolhidas (100, por padrão). Os idols entram em leilão um por um contra grupos rivais (bots): quem der o maior lance leva. Com o grupo pronto, você define a formação (Líder, Main Vocal, Main Dancer, Center…), como a escalação de um time. Depois, de 5 a 20 anos de carreira (você escolhe), do debut à graduação: a cada ano você escolhe o gênero, o conceito e a coreografia do comeback, o jogo sorteia as tendências do ano e simula paradas, programas musicais, batalhas e premiações.</p>
       <p class="hint">Os atributos dos idols são inventados para o jogo (sempre os mesmos para cada nome). Os idols vêm da aba Grupos.</p></div></section>
     ${typeof dbNetSetupHtml === "function" ? dbNetSetupHtml() : ""}
     <form class="panel db-setup" data-db-setup><h3 class="db-mode">Jogar sozinho, contra bots</h3>
@@ -614,10 +621,10 @@ function dbSetupHtml() {
         <label class="field"><span>Tipo de grupo</span><select name="kind">${DB_KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
         <label class="field"><span>Integrantes</span><select name="size"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option></select></label>
         <label class="field"><span>Grupos rivais</span><select name="rivals"><option>3</option><option selected>5</option><option>7</option></select></label>
-        <label class="field"><span>Lotes de idols</span><select name="lots"><option>30</option><option>50</option><option selected>80</option><option>120</option><option value="all">Todos</option></select></label>
+        <label class="field"><span>Idols extras no leilão</span><select name="extra">${[2, 3, 4, 5].map((n) => `<option value="${n}"${n === 3 ? " selected" : ""}>+${n} por grupo</option>`).join("")}</select></label>
         <label class="field"><span>Moedas iniciais</span><select name="coins"><option>50</option><option selected>100</option><option>150</option><option>200</option><option>300</option></select></label>
         <label class="field"><span>Atributos no leilão</span><select name="hide"><option value="">Visíveis</option><option value="1">Escondidos até o fim do leilão</option></select></label>
-        <label class="field"><span>Duração da carreira</span><select name="years"><option value="rand" selected>Sorteada (15 a 17 anos)</option><option value="15">15 anos</option><option value="16">16 anos</option><option value="17">17 anos</option></select></label>
+        <label class="field"><span>Duração da carreira</span><select name="years">${DB_YEARS.map((n) => `<option value="${n}"${n === 15 ? " selected" : ""}>${n} anos</option>`).join("")}</select></label>
       </div>
       <button class="btn primary" type="submit">Começar o leilão</button>
     </form>
@@ -856,7 +863,7 @@ function dbYearHtml() {
     <div class="st-g2c">
       <div class="st-blk">${lab("fitness_center", "green", "Treino pré-comeback")}
         <div class="st-trains" role="radiogroup" aria-label="Treino">${DB_STATS.map(([id, l]) => opt("train", id, `${dbIco("train", id)} ${l}`, "green")).join("")}</div>
-        <p class="st-note">💡 O grupo inteiro foca neste atributo antes do comeback. Cada integrante ganha de <strong class="green">+1 a +6</strong> (quem está mais fraco ganha mais; nos 4 primeiros anos as promessas, com geral abaixo de 74, ganham 60% a mais e os destaques 20%), até 99. Nos últimos 4 anos os outros atributos caem um pouco.</p></div>
+        <p class="st-note">💡 O grupo inteiro foca neste atributo antes do comeback. Cada integrante ganha de <strong class="green">+1 a +6</strong> (quem está mais fraco ganha mais; nos ${dbEarlyN()} primeiros anos as promessas, com geral abaixo de 74, ganham 60% a mais e os destaques 20%), até 99. Nos últimos ${plural(dbLateN(), "ano", "anos")} os outros atributos caem um pouco.</p></div>
       <div class="st-blk">${lab("paid", "gold", "Investimentos opcionais da agência")}
         <div class="st-buys">${DB_BUYS.map(([id, label, , desc]) => { const on = sel.includes(id), cost = dbBuyCost(id), can = on || cash - spent >= cost; return `<button type="button" role="checkbox" aria-checked="${on}" class="st-buy ${BC[id]}${on ? " on" : ""}" data-db="buy" data-v="${id}"${can ? "" : " disabled"}><span class="st-buy-h"><b>${({ train: "Treino intensivo", mv: "Clipe premium", tour: "Turnê prévia" })[id] || esc(label.replace(/^\S+\s/, ""))}</b><em>${cost} 🪙</em></span><small>${esc(desc)}.</small>${on ? `<i class="msym" aria-hidden="true">check_circle</i>` : ""}</button>`; }).join("")}</div>
         <p class="st-note">Opcional. ${spent ? `Depois dos investimentos sobram <b class="gold">${cash - spent}</b> moedas.` : `Caixa: <b class="gold">${cash}</b> moedas.`} As vendas de cada ano rendem mais moedas.</p></div></div>
@@ -1335,7 +1342,7 @@ document.addEventListener("submit", async (ev) => {
   const f = ev.target.closest && ev.target.closest("[data-db-setup]"); if (!f) return;
   ev.preventDefault();
   if (dbNet.on) return;
-  await dbStart({ name: f.name.value.trim().slice(0, 24) || "Meu grupo", size: Number(f.size.value), rivals: Number(f.rivals.value), kind: f.kind.value, hide: f.hide.value === "1", lots: f.lots.value === "all" ? "all" : Number(f.lots.value), coins: Number(f.coins.value) || 100, years: f.years.value });
+  await dbStart({ name: f.name.value.trim().slice(0, 24) || "Meu grupo", size: Number(f.size.value), rivals: Number(f.rivals.value), kind: f.kind.value, hide: f.hide.value === "1", extra: Number(f.extra.value) || 3, coins: Number(f.coins.value) || 100, years: f.years.value });
 });
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest && ev.target.closest("[data-db]"); if (!b || !DB) return;
