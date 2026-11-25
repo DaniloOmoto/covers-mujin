@@ -2124,3 +2124,9 @@
   #v-debut .st-rivals .st-rlist { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 2px; }
   #v-debut .st-rivals .st-logh, #v-debut .st-rivals .st-log { flex: none; }
 }
+
+/* the room's size: a slider with its number */
+#v-debut .dbn-slider { display: flex; align-items: center; gap: 12px; }
+#v-debut .dbn-slider input[type=range] { flex: 1; min-width: 0; accent-color: var(--c-pri); height: 24px; padding: 0; background: none; border: 0; box-shadow: none; }
+#v-debut .dbn-slider output { min-width: 2.2em; padding: 2px 8px; border-radius: 999px; text-align: center; font-family: var(--st-head); font-weight: 800; color: var(--c-pri); background: var(--c-cont); }
+#v-debut .dbn-maxf { margin: 4px 0 8px; }
