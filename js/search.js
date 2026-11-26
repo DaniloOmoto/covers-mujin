@@ -33,13 +33,12 @@ const GS_PAGES = [
   ["planilha", "Planilha", "Dados, revisão, backups e modificações", "planilha excel backup modificacoes revisao dados exportar"],
   ["arquivo", "Arquivo de agendas", "As semanas anteriores, com busca", "arquivo agendas antigas semanas anteriores historico lives"],
   ["formularios", "Formulários", "Pesquisas com várias perguntas", "formularios pesquisa questionario respostas"],
-  ["debut", "Idol Draft", "O jogo: leilão de idols e a carreira de um grupo de K-pop", "jogo idol draft debut leilao idols grupo carreira kpop game"],
   ["historico", "Histórico dos conteúdos", "Episódios vistos e jogos por mês", "historico reacts conteudos vistos jogados grafico"],
 ];
 // what changes all the time (agenda, polls, videos…): read fresh on every search
 function gsLive() {
   const items = [], add = (it) => items.push({ n: 0, ...it, text: normText(it.text || it.label) });
-  for (const [id, label, sub, words] of GS_PAGES) if ((id !== "historico" || state.agenda) && (id !== "debut" || dbOpenToMe())) add({ kind: "page", id, label, sub, text: label + " " + words });
+  for (const [id, label, sub, words] of GS_PAGES) if ((id !== "historico" || state.agenda)) add({ kind: "page", id, label, sub, text: label + " " + words });
   if (document.documentElement.hasAttribute("data-iu") || document.documentElement.hasAttribute("data-pal")) add({ kind: "page", id: "palette", label: "IU's Palette", sub: "O talk show da IU e o Color Switch", text: "iu palette color switch" });
   if (typeof agData === "function" && state.agLoaded) {
     const a = agData();
