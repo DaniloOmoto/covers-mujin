@@ -2554,3 +2554,5 @@
 #v-debut .st-simrow > .st-scam { margin: 0; }
 @media (max-width: 1100px) { #v-debut .st-simrow { grid-template-columns: 1fr; } }
 #v-debut .st-simg2 .st-strip { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+#v-debut .st-tm-offer u[data-db-idol] { cursor: pointer; border-radius: 4px; }
+#v-debut .st-tm-offer u[data-db-idol]:hover, #v-debut .st-tm-offer u[data-db-idol]:focus-visible { background: rgba(255, 255, 255, .08); outline: none; }
