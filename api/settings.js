@@ -19,7 +19,6 @@
 // GET /api/settings?favs=1             -> { favs: [episode ids] }  the editors' favorite episodes  (password)
 // PUT /api/settings  { debutBatch: [{ key, s, ... } | { key, reset: true }] } -> many idols at once (CSV import) (password)
 // PUT /api/settings  { debutGroupOff: { group, off } } -> switches a whole group off (or back on) in the Idol Draft (password)
-// PUT /api/settings  { gameOn: true | false } -> the Idol Draft open to every visitor (otherwise only in the UAENA mode) (password)
 // PUT /api/settings  { favs: { add, remove } } -> changes them, returns { favs }                   (password)
 import { readCache, STATS_PREFIX, STAT_VIEWS, statDay, statInc } from "./_lib.js";
 import { redis, send, checkAuth, isEditor, readBody, requireDb, SETTINGS_KEY, cleanMarathon, cleanAgenda, cleanArtistAliases } from "./_lib.js";
@@ -202,7 +201,7 @@ export default async function handler(req, res) {
       const editor = isEditor(req), now = brNow();
       // scheduled banners stay hidden from visitors until their time
       const specials = cleanSpecials(parse(all.specials)).filter((e) => editor || !e.pubAt || e.pubAt <= now);
-      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)), specials, spLayout: cleanSpLayout(parse(all.splayout)), gameOn: parse(all.gameon) === true, artistAliases: cleanArtistAliases(parse(all.artistaliases)), ytPromo: cleanPromo(parse(all.ytpromo)), agLayout: cleanAgLayout(parse(all.aglayout)),
+      return send(res, 200, { marathon: cleanMarathon(parse(all.marathon)) || { skip: [] }, agenda: cleanAgenda(parse(all.agenda)), palette: cleanPalette(parse(all.palette)), specials, spLayout: cleanSpLayout(parse(all.splayout)), artistAliases: cleanArtistAliases(parse(all.artistaliases)), ytPromo: cleanPromo(parse(all.ytpromo)), agLayout: cleanAgLayout(parse(all.aglayout)),
         ...(editor ? { agSched: cleanSched(parse(all.agsched)) } : {}) }, editor ? { "Cache-Control": "no-store" } : readCache(req));
     }
     if (!checkAuth(req, res)) return;
@@ -335,12 +334,6 @@ export default async function handler(req, res) {
         if (cur && !have.has(cur.week[0].date)) found.set(cur.week[0].date, cur.week);
         await archiveWeeks(db, [...found.values()]);
         return send(res, 200, { added: found.size, read });
-      }
-      if (body.gameOn !== undefined) {
-        const raw = await db.hget(SETTINGS_KEY, "gameon"), next = body.gameOn === true;
-        await db.hset(SETTINGS_KEY, { gameon: JSON.stringify(next) });
-        await logChange(req, withUndo({ area: "debut", action: "editado", title: next ? "Idol Draft liberado para todos" : "Idol Draft só no modo UAENA", details: [] }, [fieldOp(SETTINGS_KEY, "gameon", raw, next)]));
-        return send(res, 200, { gameOn: next });
       }
       if (body.spLayout !== undefined) {
         const raw = await db.hget(SETTINGS_KEY, "splayout"), next = cleanSpLayout(body.spLayout);
