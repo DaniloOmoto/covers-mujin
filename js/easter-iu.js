@@ -136,8 +136,6 @@ if (lsGet("mujin_pal_tab", "") === "1") document.documentElement.setAttribute("d
 // lilac mode: the colors come from css (:root[data-iu]); a badge in the top bar shows it is on and turns it off
 function iuMode(on) {
   document.documentElement.toggleAttribute("data-iu", on);
-  // the Idol Draft lives in the UAENA mode: turning it off leaves the game's page (not a room with friends)
-  if (!on && typeof dbNet !== "undefined" && !dbNet.on && !document.documentElement.hasAttribute("data-gameon") && $("#v-debut") && !$("#v-debut").hidden) { try { history.replaceState(null, "", "#agenda"); } catch (e) {} switchView("agenda"); }
   lsSet("mujin_uaena", on ? "1" : "");
   let b = document.querySelector(".iu-mode");
   if (on && !b) {
